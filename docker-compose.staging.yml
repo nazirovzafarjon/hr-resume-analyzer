@@ -67,5 +67,7 @@ services:
         required: true
   prometheus:
     container_name: ra-staging-prometheus
+  alertmanager:
+    container_name: ra-staging-alertmanager
   grafana:
     container_name: ra-staging-grafana

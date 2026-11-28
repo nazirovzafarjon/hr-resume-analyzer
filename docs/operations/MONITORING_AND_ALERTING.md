@@ -191,4 +191,37 @@ When `LOG_FORMAT=json` or `DEBUG=false`, logs are emitted as single-line JSON:
 | **HighCeleryTaskFailures** | `Failures > 0.5/s` for 3m | `WARNING` | Check worker logs, inspect Redis broker connectivity |
 | **AIProviderErrorRate** | `AI errors > 0.2/s` for 3m | `WARNING` | Check upstream provider status (OpenRouter, Groq, Gemini) |
 | **CeleryWorkerDown** | a worker's `up == 0` for 2m | `CRITICAL` | `docker compose ps`, worker logs; its queue is not being processed |
-| **BackupFailure** | Last backup > 25h | `CRITICAL` | Inspect backup cron logs and disk space |
+
+The backup service is not a Prometheus target: a failed or missed nightly
+backup shows as an **unhealthy `backup` container** (`docker compose ps`, last
+good run older than 26 hours); see the backup guide.
+
+---
+
+## 8. Alert Delivery (Telegram)
+
+Prometheus evaluates the rules above and sends firing alerts to the
+`alertmanager` service, which groups them and posts them to one Telegram
+chat through a bot. Set in `.env`:
+
+| Variable | Value |
+| :--- | :--- |
+| `ALERT_TELEGRAM_CHAT_ID` | Your numeric Telegram id, or a group's (starts with `-100`) |
+| `ALERT_TELEGRAM_BOT_TOKEN` | Optional; defaults to `TELEGRAM_BOT_TOKEN`, the app's own bot |
+
+To find the chat id, stop the bot service (it reads the bot's updates
+itself), send the bot a message, and read `"chat":{"id":...}` from
+`https://api.telegram.org/bot<token>/getUpdates`. In a group, add the bot
+first. Then `sh scripts/deploy.sh` (or recreate `alertmanager`).
+
+- The configuration is written at start by `monitoring/alertmanager/entrypoint.sh`
+  and checked with `amtool`; CI checks it with and without Telegram.
+- Alerts are grouped by name, repeated every 4 hours while they fire, and a
+  "resolved" message follows. A critical alert holds back the warnings of the
+  same instance.
+- Without a chat id, alerts are only kept in Alertmanager (a warning is
+  logged at every start).
+
+Check the path end to end: stop the API for two minutes
+(`docker compose -f docker-compose.prod.yml stop api`, then `start api`);
+`APIInstanceDown` arrives in the chat and resolves after the restart.

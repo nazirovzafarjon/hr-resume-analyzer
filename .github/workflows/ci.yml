@@ -293,7 +293,19 @@ jobs:
         run: |
           shellcheck --severity=warning deploy/certbot/certbot-entrypoint.sh \
             deploy/nginx/40-reload-on-certificate-change.sh scripts/staging-rehearsal.sh \
-            scripts/backup/*.sh
+            scripts/deploy.sh scripts/backup/*.sh monitoring/alertmanager/entrypoint.sh
+
+      - name: Check the Alertmanager configuration (with and without Telegram)
+        run: |
+          image=$(docker compose -f docker-compose.prod.yml config --images | grep '^prom/alertmanager:')
+          # The entrypoint writes the configuration and checks it with amtool;
+          # --version then makes Alertmanager exit instead of serving.
+          for env in "-e ALERT_TELEGRAM_BOT_TOKEN=123:ci -e ALERT_TELEGRAM_CHAT_ID=-1001" ""; do
+            # shellcheck disable=SC2086  # $env is a list of docker flags
+            docker run --rm $env --entrypoint sh \
+              -v "$PWD/monitoring/alertmanager/entrypoint.sh:/etc/alertmanager/entrypoint.sh:ro" \
+              "$image" /etc/alertmanager/entrypoint.sh --version
+          done
 
       - name: Test backup retention (in the backup service's image)
         run: |
