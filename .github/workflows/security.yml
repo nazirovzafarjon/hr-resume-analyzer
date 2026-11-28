@@ -119,10 +119,16 @@ jobs:
           sudo tar -xzf "$ARCHIVE" -C /usr/local/bin trivy
           trivy --version
 
-      - name: Run Trivy vulnerability scan
+      # Report fixable HIGH and CRITICAL findings for every image, and fail on
+      # fixable CRITICAL ones. HIGH stays a report: this check is required on
+      # main, and a newly published HIGH upstream should not block every PR
+      # until the next rebuild (the images apply OS security updates at build
+      # time, and Dependabot bumps the base images and packages).
+      - name: Run Trivy vulnerability scan (fails on fixable CRITICAL)
         run: |
+          failed=""
           for image in resume-analyzer-backend resume-analyzer-crm resume-analyzer-landing; do
-            echo "::group::$image"
+            echo "::group::$image (CRITICAL, HIGH)"
             trivy image \
               --severity CRITICAL,HIGH \
               --ignore-unfixed \
@@ -131,4 +137,18 @@ jobs:
               --exit-code 0 \
               "$image:local"
             echo "::endgroup::"
+            if ! trivy image --quiet \
+              --severity CRITICAL \
+              --ignore-unfixed \
+              --vuln-type os,library \
+              --format table \
+              --exit-code 1 \
+              "$image:local" > /dev/null; then
+              echo "::error::$image has fixable CRITICAL vulnerabilities (see the report above)"
+              failed="$failed $image"
+            fi
           done
+          if [ -n "$failed" ]; then
+            echo "Fixable CRITICAL vulnerabilities in:$failed"
+            exit 1
+          fi

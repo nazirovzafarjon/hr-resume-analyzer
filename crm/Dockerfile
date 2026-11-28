@@ -20,6 +20,10 @@ RUN npm run build
 # Stage 2: Serve with minimal hardened Nginx
 FROM nginx:1.31-alpine AS runner
 
+# Apply pending Alpine security updates: the base image lags behind them
+# (e.g. libxml2), the same as the backend image's apt-get upgrade.
+RUN apk upgrade --no-cache
+
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
