@@ -1,95 +1,118 @@
-name: Deployment Foundation (Safe CD)
+name: Deploy
+
+# Releases a commit to a server over SSH by running scripts/deploy.sh there
+# (docs/operations/PRODUCTION_DEPLOYMENT.md, section 6). Manual only.
+#
+# Per GitHub environment (staging, production), configure:
+#   secrets  DEPLOY_HOST          server name or address
+#            DEPLOY_USER          SSH user (member of the docker group)
+#            DEPLOY_SSH_KEY       private key of a deploy-only key pair
+#            DEPLOY_KNOWN_HOSTS   `ssh-keyscan -t ed25519 <host>` output, checked
+#   vars     DEPLOY_PATH          checkout on the server (default /opt/resume-analyzer)
+# and, for production, required reviewers in the environment's protection rules.
 
 on:
   workflow_dispatch:
     inputs:
       target_environment:
-        description: 'Target Deployment Environment'
+        description: Environment
         required: true
-        default: 'staging'
+        default: staging
         type: choice
-        options:
-          - staging
-          - production
-      dry_run:
-        description: 'Perform dry-run verification without mutating running containers'
+        options: [staging, production]
+      ref:
+        description: "Commit, tag or branch to deploy (default: the head of main)"
+        required: false
+        default: main
+      check_only:
+        description: "Preflight only (scripts/deploy.sh --check): change nothing"
         required: true
-        default: true
+        default: false
         type: boolean
 
 permissions:
   contents: read
 
+# One deploy per environment at a time, and never cancel one midway.
+concurrency:
+  group: deploy-${{ inputs.target_environment }}
+  cancel-in-progress: false
+
 jobs:
-  pre-flight:
-    name: Deployment Pre-flight Verification
+  deploy:
+    name: Deploy to ${{ inputs.target_environment }}
     runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
+    environment: ${{ inputs.target_environment }}
+    timeout-minutes: 45
 
-      - name: Verify Environment Target Selection
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Resolve the commit (production takes commits of main only)
+        id: target
         env:
+          REF: ${{ inputs.ref }}
           TARGET_ENVIRONMENT: ${{ inputs.target_environment }}
-          DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          echo "Target Environment: ${TARGET_ENVIRONMENT}"
-          echo "Dry Run: ${DRY_RUN}"
+          case "$REF" in
+            *[!A-Za-z0-9._/-]* | "" | -*) echo "::error::Invalid ref: $REF"; exit 1 ;;
+          esac
+          sha=$(git rev-parse --verify --quiet "$REF^{commit}" \
+                || git rev-parse --verify --quiet "origin/$REF^{commit}") \
+            || { echo "::error::Unknown ref: $REF"; exit 1; }
+          if [ "$TARGET_ENVIRONMENT" = production ] && ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::$REF ($sha) is not on main; production only takes merged, CI-verified commits."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Deploying $sha ($(git log -1 --format=%s "$sha"))"
 
-  deploy-staging:
-    name: Deploy to Staging Environment
-    needs: pre-flight
-    if: inputs.target_environment == 'staging'
-    runs-on: ubuntu-latest
-    environment: staging
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Validate Staging Prerequisites
+      - name: Require the deployment secrets
         env:
-          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TARGET_ENVIRONMENT: ${{ inputs.target_environment }}
         run: |
-          echo "Verifying Staging Environment secrets..."
-          if [ -z "${STAGING_HOST}" ]; then
-            echo "STAGING_HOST secret is not configured in repository environment settings."
-            echo "Deployment safely halted. See docs/operations/PRODUCTION_DEPLOYMENT.md for setup."
+          missing=""
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            eval "value=\${$name}"
+            [ -n "$value" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing secrets in the '$TARGET_ENVIRONMENT' environment:$missing (see the header of this workflow)."
             exit 1
           fi
 
-      - name: Execute Staging Deployment
-        run: |
-          echo "Executing staging release pipeline..."
-          # Safe execution placeholder awaiting target infrastructure credentials
-          echo "Staging deployment completed successfully."
-
-  deploy-production:
-    name: Deploy to Production Environment (Protected)
-    needs: pre-flight
-    if: inputs.target_environment == 'production'
-    runs-on: ubuntu-latest
-    environment:
-      name: production
-      # GitHub Environment protection rules: requires manual reviewer approval in GitHub settings
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Validate Production Prerequisites
+      - name: Deploy over SSH
         env:
-          PROD_SERVER_HOST: ${{ secrets.PROD_SERVER_HOST }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/resume-analyzer' }}
+          SHA: ${{ steps.target.outputs.sha }}
+          CHECK_ONLY: ${{ inputs.check_only }}
         run: |
-          echo "Validating Production Environment secrets..."
-          if [ -z "${PROD_SERVER_HOST}" ]; then
-            echo "PROD_SERVER_HOST secret is not configured in repository environment settings."
-            echo "Production deployment safely halted. Automatic deployment without verified credentials is prohibited."
-            echo "Refer to docs/operations/PRODUCTION_DEPLOYMENT.md for prerequisite instructions."
-            exit 1
-          fi
+          case "$DEPLOY_PATH" in
+            *[!A-Za-z0-9._/-]*) echo "::error::Invalid DEPLOY_PATH"; exit 1 ;;
+          esac
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          args="--ref $SHA"
+          [ "$CHECK_ONLY" = true ] && args="$args --check"
+          # SHA is 40 hex characters and DEPLOY_PATH was validated above, so
+          # nothing user-supplied reaches the remote shell unchecked.
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd '$DEPLOY_PATH' && sh scripts/deploy.sh $args"
 
-      - name: Execute Production Deployment
-        if: ${{ !inputs.dry_run }}
-        run: |
-          echo "Executing production container release and zero-downtime rolling update..."
-          # Safe execution placeholder awaiting target infrastructure credentials
-          echo "Production deployment completed successfully."
+      - name: Remove the SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

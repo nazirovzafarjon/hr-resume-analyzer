@@ -1,14 +1,14 @@
 #!/bin/sh
 # Rehearse a production deployment locally with docker-compose.prod.yml.
 #
-#   sh scripts/staging-rehearsal.sh up     build, migrate, start, smoke-test
+#   sh scripts/staging-rehearsal.sh up     deploy (scripts/deploy.sh), smoke-test
 #   sh scripts/staging-rehearsal.sh check  smoke-test the running rehearsal
 #   sh scripts/staging-rehearsal.sh down   stop it and delete its volumes
 #
 # Uses app.localhost / localhost on ports 8480 (HTTP) and 8443 (HTTPS) with a
 # self-signed certificate, and its own `.env.staging` (random secrets, created
-# on first run, gitignored). It follows docs/operations/PRODUCTION_DEPLOYMENT.md:
-# migrations run explicitly before the services start.
+# on first run, gitignored). `up` deploys with scripts/deploy.sh, the same
+# command a production release runs, so every rehearsal also tests it.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -156,12 +156,9 @@ except urllib.error.HTTPError as exc:
 case "${1:-up}" in
   up)
     write_env
-    compose config --quiet
-    compose build
-    compose up -d --wait postgres redis  # healthy, not just started: a fresh volume runs initdb first
-    echo "Running migrations (pre-deployment step)"
-    compose run --rm --no-deps api python -m app.core.migrations
-    compose up -d
+    MSYS_NO_PATHCONV=1 \
+      COMPOSE="docker compose -p ra-staging -f docker-compose.prod.yml -f docker-compose.staging.yml --env-file .env.staging" \
+      sh scripts/deploy.sh
     echo "Waiting for nginx"
     for _ in $(seq 1 60); do
       https "$APP" / -o /dev/null -w '%{http_code}' 2>/dev/null | grep -q 200 && break

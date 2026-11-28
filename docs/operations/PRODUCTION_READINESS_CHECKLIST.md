@@ -1,85 +1,79 @@
-# Phase 1 Production Readiness Checklist
+# Production Readiness Checklist
 
-This checklist tracks the operational readiness of the Resume Analyzer SaaS platform, categorizing every production control by its true verification state.
-
----
+The state of every production control, and how it is verified. "Verified"
+means checked by CI or by the production rehearsal
+(`scripts/staging-rehearsal.sh up`, which deploys `docker-compose.prod.yml`
+with `scripts/deploy.sh` on a developer machine and runs its smoke checks),
+not only written down.
 
 ## 1. Status Legend
 
-- ✅ **Implemented & Verified:** Developed, integrated, and proven via automated tests and manual verification.
-- 🟡 **Implemented (Requires External Configuration):** Ready in code/config, awaiting external SaaS credentials, DNS, or server provisioning.
-- ℹ️ **Known Limitation:** Documented architectural trade-off acceptable for Phase 1.
-- ❌ **Not Implemented:** Reserved for subsequent roadmap phases (Phase 2 / Phase 3).
+- ✅ **Verified:** implemented, and checked by CI or the rehearsal.
+- 🟡 **Needs an external decision or account:** ready in code; waits for a
+  server, a domain, a paid service or a credential.
+- ℹ️ **Known limitation:** a documented trade-off.
+- ❌ **Not implemented yet.**
 
 ---
 
-## 2. CI/CD Automation
+## 2. CI/CD
 
-| Check | Status | Verification Evidence |
+| Check | Status | Evidence |
 | :--- | :---: | :--- |
-| **Automated Backend CI Workflow** | ✅ Verified | `.github/workflows/ci.yml` runs Python 3.12, PostgreSQL & Redis services |
-| **Linting & Code Style Enforcement** | ✅ Verified | Ruff configured in `pyproject.toml`, passes 100% clean |
-| **Backend Unit & API Test Suite** | ✅ Verified | 1,000 pytest tests passing in CI |
-| **Celery & Redis Integration Tests** | ✅ Verified | `test_celery_integration.py` verifies real Redis broker, non-eager delivery, routing, and outbox |
-| **Automated CRM Frontend CI** | ✅ Verified | `npm run lint`, `typecheck`, `test` (110 vitest tests), and `build` passing |
-| **Automated Landing Frontend CI** | ✅ Verified | `npm run typecheck` and `npm run build` passing |
-| **Dependency Security Scanning** | ✅ Verified | `.github/workflows/security.yml` runs `pip-audit` and `npm audit` |
-| **Secret Scanning Enforcement** | ✅ Verified | `.github/workflows/security.yml` runs Gitleaks |
-| **Container Vulnerability Scanning** | ✅ Verified | `.github/workflows/security.yml` runs Trivy container scanner |
-| **Automated Dependabot Config** | ✅ Verified | `.github/dependabot.yml` covers GitHub Actions, pip, npm, and Docker |
-| **Safe CD Deployment Gate** | ✅ Verified | `.github/workflows/deploy.yml` requires manual approval, prevents unverified target deploys |
+| Backend tests and lint | ✅ | `ci.yml`: ruff, ~1,300 pytest tests on Postgres 16 and Redis 7, Python version read from `backend/Dockerfile` |
+| CRM and landing | ✅ | `ci.yml`: lint, typecheck, vitest, build; landing prerender output and nginx routing checked |
+| Production configuration | ✅ | `ci.yml` (`deploy-config`): compose resolves from the `.env` template, `promtool check config`, `nginx -t` on the rendered template, shellcheck, backup retention test |
+| Security scanning | ✅ | `security.yml`: pip-audit, npm audit, Gitleaks, Trivy (fails on fixable CRITICAL) |
+| Dependency updates | ✅ | Dependabot: Actions, pip, npm, Dockerfiles, compose images; data-store and monitoring majors are held for manual upgrades |
+| Protected main | ✅ | Ruleset: required checks, branch up to date before merge |
+| Deployment | 🟡 | `scripts/deploy.sh` (rehearsed) and `deploy.yml` (SSH, production only from `main`, reviewers); needs a server and the `DEPLOY_*` secrets |
 
 ---
 
-## 3. Database Backup & Disaster Recovery
+## 3. Backups & Disaster Recovery
 
-| Check | Status | Verification Evidence |
+| Check | Status | Evidence |
 | :--- | :---: | :--- |
-| **Automated PostgreSQL Logical Backups** | ✅ Verified | `scripts/backup/backup_postgres.sh` creates `-Fc` custom dumps |
-| **Cryptographic Integrity Checksums** | ✅ Verified | SHA256 checksums generated and verified for each backup |
-| **Archive Structure Verification** | ✅ Verified | `pg_restore --list` verifies TOC before accepting backup |
-| **Configurable Retention Policy** | ✅ Verified | Enforces daily (7d), weekly (4w), and monthly (3m) pruning |
-| **Retention Safety Invariant** | ✅ Verified | Safety lock prevents pruning if <= 1 valid backup remains |
-| **Safe Restoration Script** | ✅ Verified | `scripts/backup/restore_postgres.sh` requires explicit `--target-db`, rejects prod overwrite |
-| **Isolated Database Restoration Test** | ✅ Verified | `test_backup_restore.py` tested dump, checksum, isolated restore, and query fidelity |
-| **Upload Storage Backup Strategy** | ✅ Verified | `scripts/backup/backup_uploads.sh` and `restore_uploads.sh` preserve resumes |
-| **Point-in-Time Discrepancy Protocol** | ℹ️ Known Limitation | Coordinated DB & upload snapshot risks documented; object storage planned for Phase 2 |
-| **Off-site Backup Replication** | 🟡 Requires External Config | Requires S3 / Cloudflare R2 bucket credentials and cron synchronization |
+| Scheduled database and uploads backups | ✅ | `backup` service, daily at `BACKUP_TIME`; first run on start (rehearsal) |
+| Grandfather-father-son retention | ✅ | `scripts/backup/retention.sh`, `test_retention.sh` in CI; the newest backup is never deleted |
+| Archive verification and checksums | ✅ | `pg_restore --list` before a dump is kept, SHA256 per file, `.partial` until verified |
+| Nightly restore drill | ✅ | `verify_restore.sh` restores into a scratch database and compares the schema revision (rehearsal) |
+| All-or-nothing restore | ✅ | `restore_postgres.sh`: one transaction, `--exit-on-error`; refuses the live database without `--force-production-overwrite` |
+| Backup before each migration | ✅ | `scripts/deploy.sh` |
+| Missed or failed backups visible | ✅ | `backup` container unhealthy after 26 h without a good run |
+| Off-site copies | 🟡 | Needs a storage account (S3-compatible bucket); backups are on the same server until then |
+| Database and uploads at the same instant | ℹ️ | Dumped one after the other; see the backup guide, section 7.2 |
 
 ---
 
 ## 4. Monitoring & Observability
 
-| Check | Status | Verification Evidence |
+| Check | Status | Evidence |
 | :--- | :---: | :--- |
-| **FastAPI Exception Tracking (Sentry)** | ✅ Verified | `app/core/sentry.py` initializes optionally when `SENTRY_DSN` is set |
-| **Sentry Credential & PII Scrubbing** | ✅ Verified | `test_observability.py` confirms headers, tokens, passwords, and resumes are redacted |
-| **Frontend Error Boundary (CRM)** | ✅ Verified | `ErrorBoundary.tsx` traps runtime errors and routes to `reportError()` |
-| **Prometheus Metrics Exposition** | ✅ Verified | `GET /metrics` exposes request counts, durations, DB pool, and Celery metrics |
-| **Metric Cardinality Protection** | ✅ Verified | `_normalize_path()` masks IDs and UUIDs, preventing memory leaks |
-| **Distinct Health Checks** | ✅ Verified | `/health/liveness` (process) vs `/health/readiness` (DB, Redis, storage) |
-| **Structured JSON Logging** | ✅ Verified | `app/core/logging_config.py` emits single-line JSON with correlation IDs |
-| **Log Credential Masking** | ✅ Verified | `test_observability.py` validates Bearer tokens and passwords are masked |
-| **Grafana Operational Dashboards** | ✅ Verified | Provisioned dashboards for API, Celery, Database, and Business metrics |
-| **Prometheus Alert Rules** | ✅ Verified | `monitoring/prometheus/alerts.yml` covers downtime, 5xx spikes, and pool saturation |
-| **Sentry Project Provisioning** | 🟡 Requires External Config | Requires project owner to configure DSN in Sentry account |
+| Metrics: API | ✅ | HTTP and DB pool metrics, scraped by Prometheus (rehearsal) |
+| Metrics: workers | ✅ | Task, AI provider, resume and batch metrics from the 5 workers (multiprocess mode, rehearsal) |
+| Dashboards | ✅ | 4 Grafana dashboards provisioned with a fixed data source uid (rehearsal) |
+| Alert rules | ✅ | 7 rules (API down, 5xx, latency, DB pool, task failures, AI errors, worker down), `promtool` in CI |
+| Alert delivery | ❌ | No Alertmanager yet: alerts show in Prometheus only, nobody is notified |
+| Error tracking (Sentry) | 🟡 | Integrated with PII scrubbing; needs a Sentry project DSN |
+| Health checks | ✅ | Every long-running service has one that tests the service itself (rehearsal: no container unhealthy) |
+| Structured logs | ✅ | JSON logs with request ids; tokens and passwords masked (tests) |
 
 ---
 
-## 5. Docker & Production Infrastructure Hardening
+## 5. Infrastructure & Security
 
-| Check | Status | Verification Evidence |
+| Check | Status | Evidence |
 | :--- | :---: | :--- |
-| **Non-root Container Execution** | ✅ Verified | `backend/Dockerfile` runs as `appuser` (UID 10001, GID 10001) |
-| **Frontend Production Dockerfiles** | ✅ Verified | `crm/Dockerfile` and `landing/Dockerfile` multi-stage Nginx builds |
-| **Docker Ignore Isolation** | ✅ Verified | `.dockerignore` files prevent `.git`, `.venv`, and secrets from entering image layers |
-| **Container Health Checks** | ✅ Verified | Health checks configured across API, Postgres, Redis, and Web servers |
-| **Celery Memory & Task Recycling** | ✅ Verified | `--max-tasks-per-child=100` and `--max-memory-per-child=250000` prevent memory bloat |
-| **Worker Graceful Shutdown Timeout** | ✅ Verified | `stop_grace_period: 60s` allows in-flight tasks to complete before termination |
-| **Redis AOF Persistence** | ✅ Verified | `redis-server --appendonly yes` enabled in compose |
-| **Private Infrastructure Networking** | ✅ Verified | `docker-compose.prod.yml` isolates PostgreSQL and Redis from public exposure |
-| **Resource Limits (CPU / Memory)** | ✅ Verified | Configured under `deploy.resources.limits` and `reservations` |
-| **Nginx Edge TLS Configuration** | ✅ Verified | `deploy/nginx/conf.d/default.conf` configures modern TLS, HSTS, 25MB body limit |
-| **Production Secrets Generation** | 🟡 Requires External Config | Production server requires random `SECRET_KEY` and Fernet encryption key |
-| **Production TLS Certificate Issue** | 🟡 Requires External Config | Requires Certbot / Let's Encrypt run against live public domain DNS |
-| **Verified Email Domain (Resend)** | 🟡 Requires External Config | Requires SPF/DKIM DNS record verification on custom domain in Resend dashboard |
+| Required configuration enforced | ✅ | `docker compose` refuses missing secrets and domains; the API refuses a weak `SECRET_KEY` |
+| TLS | ✅ / 🟡 | Automatic Let's Encrypt with renewal and nginx reload; rehearsed with the placeholder certificate, the real one needs DNS pointing at the server |
+| Security headers | ✅ | Once per response, including avatars (rehearsal) |
+| Real client addresses | ✅ | Rate limits per visitor; a forged `X-Forwarded-For` is ignored (rehearsal) |
+| Rolling updates | ✅ | nginx follows recreated containers (rehearsal) |
+| Private services | ✅ | Only nginx publishes ports; Postgres, Redis, API and metrics stay internal |
+| Non-root API and workers | ✅ | `backend/Dockerfile` (`appuser`) |
+| Resource limits, worker recycling, graceful stop | ✅ | `docker-compose.prod.yml` |
+| Server | 🟡 | A host for the stack (see section 2 of the deployment guide) |
+| Domains | 🟡 | `APP_DOMAIN` and `SITE_DOMAIN` with DNS records |
+| Email domain | 🟡 | `EMAIL_FROM` on a domain verified in Resend (SPF/DKIM) |
+| Telegram bot | 🟡 | `TELEGRAM_BOT_TOKEN` from BotFather |

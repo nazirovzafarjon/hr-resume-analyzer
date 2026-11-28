@@ -48,3 +48,6 @@ Thumbs.db
 .idea/
 *.sublime-project
 *.sublime-workspace
+
+# Release log written by scripts/deploy.sh on the server
+.deploy-history

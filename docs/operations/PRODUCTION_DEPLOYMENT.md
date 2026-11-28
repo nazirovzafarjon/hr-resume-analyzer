@@ -137,6 +137,11 @@ The `certbot` service manages one certificate for `APP_DOMAIN` and
 
 ## 5. Deployment & Database Initialization
 
+> [!TIP]
+> Sections 5.2 to 5.5 are what `sh scripts/deploy.sh` does in one command
+> (section 6), for the first deploy as for every later one. They are spelled
+> out here to explain each step and to help when one fails.
+
 ### 5.1 Clone Repository
 ```bash
 sudo git clone https://github.com/your-org/hr-resume-analyzer.git /opt/resume-analyzer
@@ -210,28 +215,59 @@ source, container health and the logs.
 
 ---
 
-## 6. Upgrade & Zero-Downtime Rolling Update
+## 6. Releasing a New Version
+
+### 6.1 `scripts/deploy.sh`
+Every release, the first one included, is one command on the server:
 
 ```bash
-# 1. Pull latest code
 cd /opt/resume-analyzer
-git pull origin main
-
-# 2. Build updated images
-docker compose -f docker-compose.prod.yml build
-
-# 3. Apply any additive database migrations (a no-op when there are none)
-docker compose -f docker-compose.prod.yml run --rm api python -m app.core.migrations
-
-# 4. Gracefully restart workers (waiting for in-flight tasks to acknowledge)
-docker compose -f docker-compose.prod.yml up -d --no-deps worker-ai worker-batch worker-notifications worker-exports worker-default celery-beat
-
-# 5. Update API container
-docker compose -f docker-compose.prod.yml up -d --no-deps api
-
-# 6. Update Frontends & Nginx
-docker compose -f docker-compose.prod.yml up -d --no-deps crm landing nginx
+sh scripts/deploy.sh --ref main            # or a tag / commit
+sh scripts/deploy.sh --ref main --check    # preflight only, changes nothing
 ```
+
+It runs the steps of section 5 and stops at the first failure:
+
+1. **Preflight:** docker compose v2 present, the compose file resolves with
+   `.env`, no local changes in the checkout, the ref exists, at least 3 GB free.
+2. **Checkout** the commit (detached).
+3. **Build** the images (`--pull` for current base images). A failed build
+   leaves the running release untouched.
+4. **Data stores** healthy (`up -d --wait postgres redis`).
+5. **Backup** the database (when the backup service runs), so the state
+   before the migration can always be restored.
+6. **Migrate** with `python -m app.core.migrations`. A failure stops here,
+   with the previous release still serving.
+7. **Start** the release: `up -d --wait` recreates the changed services and
+   waits for every health check (API, workers, beat, backup, certificate).
+   nginx re-resolves the recreated containers by itself.
+8. **Smoke test:** API readiness and `nginx -t`.
+
+Each release is appended to `.deploy-history`. The script prints the command
+to return to the previous code.
+
+`scripts/staging-rehearsal.sh up` deploys through this same script, so every
+local rehearsal also tests it (section 5.6).
+
+### 6.2 From GitHub (Deploy workflow)
+`.github/workflows/deploy.yml` runs `scripts/deploy.sh` on the server over
+SSH. It is started by hand (Actions -> Deploy -> Run workflow) with the
+environment, the ref and optionally "preflight only". Production only accepts
+commits that are on `main`, which merge only with green CI. One deploy per
+environment runs at a time and is never cancelled midway.
+
+Set up once per GitHub environment (`staging`, `production`):
+
+| Kind | Name | Value |
+| :--- | :--- | :--- |
+| Secret | `DEPLOY_HOST` | Server name or address |
+| Secret | `DEPLOY_USER` | SSH user in the `docker` group, owner of the checkout |
+| Secret | `DEPLOY_SSH_KEY` | Private key of a key pair used for nothing else |
+| Secret | `DEPLOY_KNOWN_HOSTS` | `ssh-keyscan -t ed25519 <host>`, so the host key is checked |
+| Variable | `DEPLOY_PATH` | Checkout on the server (default `/opt/resume-analyzer`) |
+
+For `production`, add **required reviewers** in the environment's protection
+rules, so a release needs a second person's approval.
 
 ---
 
