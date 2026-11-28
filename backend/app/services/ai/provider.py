@@ -30,11 +30,11 @@ retry/backoff code work unchanged.
 """
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import AI_PROVIDER_BASE_URLS, settings
@@ -228,19 +228,88 @@ def cv_checks_used_today(db: Session, user_id: int) -> int:
     ) or 0
 
 
-def remaining_cv_checks(db: Session, user_id: int, cfg: dict[str, Any]) -> int | None:
-    """CV analyses ``user_id`` may still run today; ``None`` = unlimited."""
+def cv_checks_in_flight(db: Session, user_id: int, *, exclude_application_id: int | None = None) -> int:
+    """Analyses of ``user_id``'s applications that are running right now.
+
+    They have not finished, so they are not in ``ai_analysis_runs`` yet, but
+    each will use a check if it succeeds. A run "analyzing" for longer than a
+    stuck run may last (``STALE_ANALYSIS_SECONDS``) is ignored, so a crashed
+    worker does not hold a slot for the rest of the day.
+    """
+    # Imported here: application_analysis imports this module.
+    from app.models.application import AnalysisStatus, Application
+    from app.models.job import Job
+    from app.services.application_analysis import STALE_ANALYSIS_SECONDS
+
+    since = max(_today_start_utc(), datetime.now(timezone.utc) - timedelta(seconds=STALE_ANALYSIS_SECONDS))
+    query = (
+        select(func.count(Application.id))
+        .join(Job, Application.job_id == Job.id)
+        .where(
+            Job.owner_id == user_id,
+            Application.analysis_status == AnalysisStatus.ANALYZING,
+            Application.analysis_started_at >= since,
+        )
+    )
+    if exclude_application_id is not None:
+        query = query.where(Application.id != exclude_application_id)
+    return db.scalar(query) or 0
+
+
+def remaining_cv_checks(
+    db: Session, user_id: int, cfg: dict[str, Any], *, exclude_application_id: int | None = None
+) -> int | None:
+    """CV analyses ``user_id`` may still start today; ``None`` = unlimited.
+
+    Finished checks and the ones still running both count, so parallel runs
+    cannot together go past the limit.
+    """
     limit = platform_cv_limit()
     if cfg.get("source") != "default" or limit is None:
         return None
-    return max(limit - cv_checks_used_today(db, user_id), 0)
+    taken = cv_checks_used_today(db, user_id) + cv_checks_in_flight(
+        db, user_id, exclude_application_id=exclude_application_id
+    )
+    return max(limit - taken, 0)
 
 
-def ensure_cv_quota(db: Session, user_id: int, cfg: dict[str, Any]) -> None:
+def ensure_cv_quota(
+    db: Session, user_id: int, cfg: dict[str, Any], *, exclude_application_id: int | None = None
+) -> None:
     """Raise :class:`AIDailyLimitError` when today's free CV checks are used up."""
-    if remaining_cv_checks(db, user_id, cfg) == 0:
+    if remaining_cv_checks(db, user_id, cfg, exclude_application_id=exclude_application_id) == 0:
         logger.info("Daily platform AI CV limit reached: user_id=%s", user_id)
         raise AIDailyLimitError(platform_cv_limit() or 0)
+
+
+#: Namespace of the per-user advisory lock taken while reserving a CV check.
+_CV_QUOTA_LOCK = 4207
+
+
+def reserve_cv_check(db: Session, user_id: int, cfg: dict[str, Any], application: Any) -> None:
+    """Check the daily quota and mark ``application`` as analysing, atomically.
+
+    Batch items run on several workers, and a click can land while
+    auto-analysis runs: checking the quota and starting are one step under a
+    per-user transaction lock (``pg_advisory_xact_lock``), so two workers can
+    never both take the last free check. The commit releases the lock.
+    Without a limit (own provider, or limit 0) nothing is locked.
+
+    Raises:
+        AIDailyLimitError: Today's checks are taken (the caller records why
+            and commits, which also releases the lock).
+    """
+    if cfg.get("source") == "default" and platform_cv_limit() is not None:
+        if db.get_bind().dialect.name == "postgresql":
+            db.execute(text("SELECT pg_advisory_xact_lock(:ns, :uid)"), {"ns": _CV_QUOTA_LOCK, "uid": user_id})
+        ensure_cv_quota(db, user_id, cfg, exclude_application_id=application.id)
+    # Local import: the model module is light, this keeps the import order.
+    from app.models.application import AnalysisStatus
+
+    application.analysis_status = AnalysisStatus.ANALYZING
+    application.analysis_started_at = datetime.now(timezone.utc)
+    application.analysis_error = None
+    db.commit()
 
 
 def safe_error_for(cfg: dict[str, Any], exc: AIServiceError) -> AIServiceError:
