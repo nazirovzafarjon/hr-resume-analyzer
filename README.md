@@ -554,9 +554,9 @@ To run workers natively on your host machine:
    source .venv/bin/activate  # On Windows: .venv\Scripts\activate
    ```
 
-3. **Run Schema Migrations**:
+3. **Run Schema Migrations** (creates the schema on an empty database, upgrades it otherwise):
    ```bash
-   alembic upgrade head
+   python -m app.core.migrations
    ```
 
 4. **Start the FastAPI API Server**:
@@ -1549,7 +1549,11 @@ If you prefer to run migrations manually:
 cd backend
 source env/bin/activate
 
-# Apply all migrations to latest revision
+# Bring the database to the latest revision (also builds an empty database,
+# which a bare `alembic upgrade head` cannot: the chain predates Alembic)
+python -m app.core.migrations
+
+# Apply pending migrations to an existing, versioned database
 alembic upgrade head
 
 # Roll back the most recent migration

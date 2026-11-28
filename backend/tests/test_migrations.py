@@ -73,3 +73,55 @@ def test_migration_session_settings_do_not_leak_into_the_pool():
     prepare_schema(engine, auto_migrate=False)
     with engine.connect() as conn:
         assert conn.execute(text("SHOW lock_timeout")).scalar() == "0"
+
+
+# --- python -m app.core.migrations: the pre-deployment step --------------------------
+
+
+def test_migrate_command_brings_a_lagging_schema_to_head(restore_head):
+    from app.core.migrations import main
+
+    _stamp(PREVIOUS_REVISION)
+    assert main() == 0
+    assert _current_revision() == head_revision()
+
+
+def test_migrate_command_refuses_an_unversioned_schema(restore_head):
+    from app.core.migrations import main
+
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM alembic_version"))
+    assert main() == 1
+
+
+def test_migrate_command_builds_an_empty_database():
+    """The first production deploy: `alembic upgrade head` alone cannot do this,
+    because the migration chain starts from a schema older than Alembic."""
+    from sqlalchemy import create_engine, inspect
+    from app.core.migrations import main
+
+    name = "resume_analyzer_fresh_deploy_check"
+    url = engine.url  # a URL object: str() would mask the password
+    admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
+        conn.execute(text(f'CREATE DATABASE "{name}"'))
+    fresh = create_engine(url.set(database=name))
+    try:
+        # A bare `alembic upgrade head` fails on the empty database ...
+        with fresh.connect() as conn:
+            with pytest.raises(Exception, match="users"):
+                command.upgrade(_alembic_config(conn), "head")
+            conn.rollback()
+        # ... while the migrate command creates and stamps the schema.
+        assert main(fresh) == 0
+        with fresh.connect() as conn:
+            assert inspect(conn).has_table("users") and inspect(conn).has_table("applications")
+            assert MigrationContext.configure(conn).get_current_revision() == head_revision()
+        # Running it again (the next release) is a no-op.
+        assert main(fresh) == 0
+    finally:
+        fresh.dispose()
+        with admin.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
+        admin.dispose()
