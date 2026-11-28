@@ -299,23 +299,20 @@ async def run_analysis(
         _record_outcome(db, application, owner_id, {}, started, error=exc)
         raise
 
-    # Free tier: the platform key allows only a few CV checks per day. Not an
-    # AI attempt, so nothing is recorded; the row shows why, and HR can retry
-    # tomorrow or after connecting their own provider.
-    try:
-        ai_provider_service.ensure_cv_quota(db, owner_id, cfg)
-    except ai_provider_service.AIDailyLimitError as exc:
-        _mark_failed(db, application, exc.message)
-        raise
-
     job_requirements, form_answers, resume_text, resume_reason = (
         collect_analysis_inputs(application)
     )
 
-    application.analysis_status = AnalysisStatus.ANALYZING
-    application.analysis_started_at = _utcnow()
-    application.analysis_error = None
-    db.commit()
+    # Free tier: the platform key allows only a few CV checks per day. The
+    # check and "analyzing" are one locked step, counting runs still under
+    # way, so parallel runs cannot pass the limit together. Not an AI attempt,
+    # so nothing is recorded; the row shows why, and HR can retry tomorrow or
+    # after connecting their own provider.
+    try:
+        ai_provider_service.reserve_cv_check(db, owner_id, cfg, application)
+    except ai_provider_service.AIDailyLimitError as exc:
+        _mark_failed(db, application, exc.message)
+        raise
     db.refresh(application)
 
     logger.info(
@@ -402,8 +399,9 @@ def start_analysis(
         _mark_failed(db, application, exc.message)
         _record_outcome(db, application, application.job.owner_id, {}, started, error=exc)
         raise
-    # Refuse up front (nothing changed) when today's free CV checks are used up.
-    ai_provider_service.ensure_cv_quota(db, application.job.owner_id, cfg)
+    # Refuse up front (nothing changed) when today's free CV checks are used
+    # up; the worker re-checks under a lock before the AI call (reserve_cv_check).
+    ai_provider_service.ensure_cv_quota(db, application.job.owner_id, cfg, exclude_application_id=application.id)
 
     from app.services import outbox as outbox_service  # avoid an import cycle
 

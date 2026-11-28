@@ -193,3 +193,110 @@ def test_gemini_sends_api_key_in_goog_header():
 
     assert headers["x-goog-api-key"] == "AIza-test"
     assert "Authorization" not in headers
+
+
+class TestInFlightAndConcurrency:
+    """Runs that are still going count against the limit, and two workers can
+    never both take the last free check (they used to: each only counted
+    finished runs, so parallel batch items or a click during auto-analysis
+    all passed the check and the day ended above the limit)."""
+
+    @staticmethod
+    def _applications(client, application_factory, job_id, n):
+        ids = []
+        for _ in range(n):
+            response = application_factory(job_id)
+            assert response.status_code == 201, response.text
+            ids.append(response.json()["id"])
+        return ids
+
+    @staticmethod
+    def _set_running(db_session, application_id, started_at=None):
+        app = db_session.get(Application, application_id)
+        app.analysis_status = AnalysisStatus.ANALYZING
+        app.analysis_started_at = started_at or datetime.now(timezone.utc)
+        db_session.commit()
+
+    def test_running_analysis_counts_against_the_limit(self, client, db_session, application_factory, sample_job, user):
+        import asyncio
+
+        from app.services import application_analysis
+
+        running, waiting = self._applications(client, application_factory, sample_job["id"], 2)
+        _add_runs(db_session, user["id"], 1)  # 1 of 2 used ...
+        self._set_running(db_session, running)  # ... and 1 more under way
+
+        app = db_session.get(Application, waiting)
+        with patch("app.services.application_analysis.analyze_application", new_callable=AsyncMock) as analyze:
+            with pytest.raises(service.AIDailyLimitError):
+                asyncio.run(application_analysis.run_analysis(db_session, app))
+        assert analyze.await_count == 0
+        assert app.analysis_status == AnalysisStatus.FAILED
+
+    def test_a_run_does_not_count_against_itself(self, client, db_session, application_factory, sample_job, user):
+        import asyncio
+
+        from app.services import application_analysis
+
+        (claimed,) = self._applications(client, application_factory, sample_job["id"], 1)
+        _add_runs(db_session, user["id"], 1)
+        # The API marks the run as in flight before the worker picks it up.
+        app = db_session.get(Application, claimed)
+        token = application_analysis.claim_run(app)
+        db_session.commit()
+
+        with patch("app.services.application_analysis.analyze_application", new_callable=AsyncMock) as analyze:
+            analyze.return_value = ApplicationAnalysis(**ANALYSIS)
+            asyncio.run(application_analysis.run_analysis(db_session, app, claimed_at=token))
+        assert analyze.await_count == 1
+        assert app.analysis_status == AnalysisStatus.COMPLETED
+
+    def test_stale_runs_do_not_hold_the_limit(self, client, db_session, application_factory, sample_job, user):
+        crashed, waiting = self._applications(client, application_factory, sample_job["id"], 2)
+        _add_runs(db_session, user["id"], 1)
+        # A run left "analyzing" by a crashed worker long ago frees its slot.
+        self._set_running(db_session, crashed, datetime.now(timezone.utc) - timedelta(minutes=30))
+        cfg = service.resolve_for_user(db_session, user["id"])
+        assert service.remaining_cv_checks(db_session, user["id"], cfg, exclude_application_id=waiting) == 1
+
+    def test_remaining_counts_running_ones(self, client, db_session, application_factory, sample_job, user):
+        running = self._applications(client, application_factory, sample_job["id"], 1)[0]
+        self._set_running(db_session, running)
+        cfg = service.resolve_for_user(db_session, user["id"])
+        assert service.remaining_cv_checks(db_session, user["id"], cfg) == 1
+
+    def test_two_workers_cannot_both_take_the_last_check(self, client, db_session, application_factory, sample_job, user):
+        import threading
+
+        from app.core.database import SessionLocal
+
+        first, second = self._applications(client, application_factory, sample_job["id"], 2)
+        _add_runs(db_session, user["id"], 1)  # exactly one check left
+        barrier = threading.Barrier(2)
+        outcome: dict[int, str] = {}
+
+        def worker(application_id):
+            db = SessionLocal()
+            try:
+                app = db.get(Application, application_id)
+                cfg = service.resolve_for_user(db, user["id"])
+                barrier.wait()
+                try:
+                    service.reserve_cv_check(db, user["id"], cfg, app)
+                    outcome[application_id] = "started"
+                except service.AIDailyLimitError:
+                    db.rollback()
+                    outcome[application_id] = "refused"
+            finally:
+                db.close()
+
+        threads = [threading.Thread(target=worker, args=(i,)) for i in (first, second)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=30)
+
+        assert sorted(outcome.values()) == ["refused", "started"]
+        db_session.expire_all()
+        statuses = {db_session.get(Application, i).analysis_status for i in (first, second)}
+        assert AnalysisStatus.ANALYZING in statuses
