@@ -38,6 +38,12 @@ updates:
         patterns: ["eslint", "@eslint/*", "eslint-plugin-*", "globals"]
       minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # typescript-eslint 8 accepts TypeScript < 6.1 only; TypeScript 7 (the
+      # native compiler) has a new API that it does not support yet. Remove
+      # this once a typescript-eslint release supports TypeScript 7.
+      - dependency-name: "typescript"
+        versions: [">=6.1"]
 
   - package-ecosystem: "npm"
     directory: "/landing"

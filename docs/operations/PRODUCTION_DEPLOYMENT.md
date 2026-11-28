@@ -185,6 +185,11 @@ A non-zero exit code aborts the release before any container is replaced.
 docker compose -f docker-compose.prod.yml up -d
 ```
 
+The `backup` service takes the first backup right away and then one every day
+at `BACKUP_TIME`, each followed by a restore drill; see
+[DATABASE_BACKUP_AND_RECOVERY.md](DATABASE_BACKUP_AND_RECOVERY.md). Copy the
+`backups-data` volume off-site as well: it lives on the same server.
+
 ### 5.5 Verify Service Health
 ```bash
 # Container states (every service "healthy" or "running")
@@ -207,7 +212,7 @@ start) with `docker-compose.prod.yml` on a developer machine, using
 next to the development stack. It then checks HTTPS for both domains, the HTTP
 redirect, the security headers (including on avatars), that the CRM bundle
 calls a same-origin API, the certificate names, API readiness, the five
-Celery workers, beat, that rate limits apply per visitor (and a forged
+Celery workers, beat, the first backup and its restore drill, that rate limits apply per visitor (and a forged
 `X-Forwarded-For` does not bypass them), that nginx follows a recreated
 container, Prometheus targets and alert rules, the Grafana dashboards and data
 source, container health and the logs.

@@ -143,6 +143,21 @@ except urllib.error.HTTPError as exc:
   done
   [ "$code" = 200 ] && ok "nginx follows a recreated container" || bad "after recreating landing: $code (want 200)"
 
+  # Backups: the first run starts with the service (dump, uploads archive,
+  # restore drill into a scratch database); it turns healthy when it is done.
+  health=""
+  for _ in $(seq 1 60); do
+    health=$(compose ps backup --format '{{.Health}}' 2>/dev/null || true)
+    [ "$health" = healthy ] && break
+    sleep 3
+  done
+  if [ "$health" = healthy ] && compose logs backup 2>/dev/null | grep -q "Restore drill passed" \
+     && compose exec -T backup sh -c 'ls /backups/postgres/*.dump /backups/uploads/*.tar.gz' >/dev/null 2>&1; then
+    ok "backup taken (database and uploads) and restored in a drill"
+  else
+    bad "backup service: health=$health (compose logs backup)"
+  fi
+
   unhealthy=$(compose ps --format '{{.Name}} {{.Status}}' | grep -E 'unhealthy|Restarting|Exited' || true)
   [ -z "$unhealthy" ] && ok "no container unhealthy or restarting" || bad "containers: $unhealthy"
 

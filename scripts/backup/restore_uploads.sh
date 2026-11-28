@@ -65,9 +65,10 @@ fi
 # Create target directory
 mkdir -p "$TARGET_DIR"
 
-# Extract archive
+# Extract archive (backup_uploads.sh stores the directory's contents, so
+# any target directory works)
 echo "Extracting archive to ${TARGET_DIR}..."
-tar -xzf "$ARCHIVE_PATH" -C "$(dirname "$TARGET_DIR")"
+tar -xzf "$ARCHIVE_PATH" -C "$TARGET_DIR"
 
 echo "=========================================================="
 echo "[SUCCESS] Upload storage restored successfully at: $(date -u)"

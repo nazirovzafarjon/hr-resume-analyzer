@@ -40,7 +40,7 @@ To protect business operations against infrastructure outages, accidental deleti
 
 ### PostgreSQL Dump Properties
 - **Format:** Custom (`-Fc`). Enables built-in zlib compression, table reordering, selective object restoration, and parallel loading via `pg_restore -j`.
-- **Blobs:** Included (`--blobs`).
+- **Large objects:** Included (`--large-objects`).
 - **Privileges & Ownership:** Clean portability (`--no-owner`, `--no-privileges`).
 - **Atomicity:** Single transactional snapshot (`REPEATABLE READ` transaction during dump).
 
@@ -48,59 +48,80 @@ To protect business operations against infrastructure outages, accidental deleti
 
 ## 3. Automated Backup Execution
 
-### 3.1 Script Location & Invocation
-Backup scripts are located in `scripts/backup/`:
-- `scripts/backup/backup_postgres.sh`: Database backup, validation, and retention.
-- `scripts/backup/backup_uploads.sh`: Resume and media storage archive.
+### 3.1 The `backup` service
+`docker-compose.prod.yml` runs a `backup` service (the `postgres:16-alpine`
+image, so `pg_dump` always matches the server's major version). Every day at
+`BACKUP_TIME` (UTC) it runs, in order:
 
-### 3.2 Environment Variables
+1. `scripts/backup/backup_postgres.sh`: `pg_dump -Fc`, verified with
+   `pg_restore --list`, SHA256 checksum, retention.
+2. `scripts/backup/backup_uploads.sh`: a `tar.gz` of the uploads volume (read
+   only), checksum, retention.
+3. `scripts/backup/verify_restore.sh`: the **restore drill**. The newest dump
+   is restored into a scratch database (`<db>_restore_drill`), the critical
+   tables are checked, the schema revision must match the live database, and
+   the scratch database is dropped. The live data is never touched.
+
+A failed step keeps every earlier backup and logs an `[ERROR]`. The container
+is **unhealthy** when the last fully successful run is older than 26 hours, so
+`docker compose ps` shows a night without a good backup. On start it backs up
+right away if the last good run is older than a day (the first deploy, or a
+server that was down at `BACKUP_TIME`).
+
+Backups land in the `backups-data` volume: `/backups/postgres` and
+`/backups/uploads` inside the service.
+
+```bash
+# Status and the last runs
+docker compose -f docker-compose.prod.yml ps backup
+docker compose -f docker-compose.prod.yml logs --tail 50 backup
+docker compose -f docker-compose.prod.yml exec backup ls -lh /backups/postgres /backups/uploads
+```
+
+### 3.2 Settings (`.env`)
 
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
-| `BACKUP_DIR` | `/backups/postgres` | Destination directory on persistent storage |
-| `RETENTION_DAYS` | `7` | Retention window for daily backups |
-| `RETENTION_WEEKS` | `4` | Retention window for weekly backups |
-| `RETENTION_MONTHS` | `3` | Retention window for monthly backups |
-| `BACKUP_ENCRYPTION_PASSPHRASE` | *(optional)* | OpenSSL AES-256-CBC encryption passphrase |
-| `PGHOST` | `localhost` | PostgreSQL host |
-| `PGPORT` | `5432` | PostgreSQL port |
-| `PGUSER` | `postgres` | Database user |
-| `PGDATABASE` | `resume_analyzer` | Database name |
-| `DATABASE_URL` | *(optional)* | Fallback connection string parsed automatically |
+| `BACKUP_TIME` | `02:30` | Daily run, `HH:MM` in UTC |
+| `BACKUP_RETENTION_DAYS` | `7` | Every backup of the last N days |
+| `BACKUP_RETENTION_WEEKS` | `4` | The newest backup of each of the last N ISO weeks |
+| `BACKUP_RETENTION_MONTHS` | `3` | The newest backup of each of the last N months |
 
-### 3.3 Manual Execution Command
+The scripts also work outside the service with the standard libpq variables
+(`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`) or `DATABASE_URL`,
+and `BACKUP_DIR` (`/backups/postgres`), `BACKUP_DIR_UPLOADS`
+(`/backups/uploads`), `UPLOAD_DIR`. `BACKUP_ENCRYPTION_PASSPHRASE` adds an
+encrypted `.enc` copy for off-site storage; it needs `openssl`, which the
+postgres image does not have, so it is not used by the service.
+
+### 3.3 Run a backup now
 ```bash
-# Execute standard logical backup
-chmod +x scripts/backup/backup_postgres.sh
-./scripts/backup/backup_postgres.sh
+docker compose -f docker-compose.prod.yml exec backup bash /opt/backup/backup_postgres.sh
+docker compose -f docker-compose.prod.yml exec backup bash /opt/backup/backup_uploads.sh
+docker compose -f docker-compose.prod.yml exec backup bash /opt/backup/verify_restore.sh
 ```
 
-Sample output:
-```
-==========================================================
-Starting PostgreSQL backup: 2026-11-20 11:30:00 UTC
-Target Database: resume_analyzer on localhost:5432
-Output File:     /backups/postgres/resume_analyzer_backup_20261120_113000.dump
-==========================================================
-[SUCCESS] Dump created successfully (4.2M)
-Verifying archive integrity with pg_restore --list...
-[SUCCESS] Archive integrity verified (valid PostgreSQL custom format).
-Generating SHA256 checksum...
-[SUCCESS] SHA256: 7f83b165...
-[SUCCESS] Retention pruning complete.
-```
+A dump is written under a hidden `.partial` name and renamed only after
+`pg_restore --list` accepted it, so an interrupted run never leaves a file
+that looks like a backup.
 
 ---
 
 ## 4. Retention Policy
 
-Backups follow the standard grandfather-father-son (GFS) rotation:
-- **Daily:** Retained for 7 days.
-- **Weekly:** Retained for 4 weeks.
-- **Monthly:** Retained for 3 months.
+Grandfather-father-son rotation (`scripts/backup/retention.sh`), the same for
+database and uploads. A backup is kept when it is:
+- **Daily:** from the last `BACKUP_RETENTION_DAYS` days (7);
+- **Weekly:** the newest of its ISO week, within `BACKUP_RETENTION_WEEKS` weeks (4);
+- **Monthly:** the newest of its month, within `BACKUP_RETENTION_MONTHS` months (3).
+
+With the defaults that is about 7 + 3 + 3 backups. A backup's checksum and
+encrypted copy are deleted together with it.
 
 > [!IMPORTANT]
-> **Safety Invariant:** The retention pruning logic checks `TOTAL_BACKUPS`. It will **never** delete existing backup files if only 1 valid backup remains, ensuring that temporary failures in backup creation cannot cascade into complete data loss.
+> **Safety invariant:** the newest backup is never deleted, whatever its age,
+> so a stretch of failed runs cannot rotate away the last good copy.
+> `scripts/backup/test_retention.sh` checks the rotation (it runs in CI).
 
 ---
 
@@ -138,7 +159,7 @@ sha256sum -c /backups/postgres/resume_analyzer_backup_20261120_113000.dump.sha25
 
 #### Step 2: Restore into an isolated database for validation
 ```bash
-./scripts/backup/restore_postgres.sh \
+docker compose -f docker-compose.prod.yml exec backup bash /opt/backup/restore_postgres.sh \
     --backup /backups/postgres/resume_analyzer_backup_20261120_113000.dump \
     --target-db resume_analyzer_verification
 ```
@@ -147,7 +168,8 @@ The script automatically executes:
 1. SHA256 cryptographic check.
 2. `pg_restore --list` archive structure validation.
 3. Target database creation if missing.
-4. Clean restoration using `--clean --if-exists`.
+4. Restoration in one transaction (`--single-transaction --exit-on-error`):
+   any error fails the restore and leaves the target database unchanged.
 5. Post-restoration smoke verification:
    - Connectivity verification.
    - Existence and row counts of `users`, `jobs`, `applications`, `interviews`, `outbox_events`.
@@ -159,8 +181,8 @@ Once data integrity is confirmed in the isolated database:
 # Terminate existing backend connections before restoration
 psql -U postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='resume_analyzer' AND pid <> pg_backend_pid();"
 
-# Restore to production
-./scripts/backup/restore_postgres.sh \
+# Restore to production (stop the API and workers first)
+docker compose -f docker-compose.prod.yml exec backup bash /opt/backup/restore_postgres.sh \
     --backup /backups/postgres/resume_analyzer_backup_20261120_113000.dump \
     --target-db resume_analyzer \
     --force-production-overwrite
@@ -174,13 +196,14 @@ psql -U postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHER
 Candidate resume files (PDF/DOCX) are stored in the filesystem (`UPLOAD_DIR`, default `/app/uploads` in Docker).
 
 ```bash
-# Backup uploads directory
-./scripts/backup/backup_uploads.sh
+# Backup uploads (the backup service does this nightly)
+docker compose -f docker-compose.prod.yml exec backup bash /opt/backup/backup_uploads.sh
 
-# Restore uploads directory
-./scripts/backup/restore_uploads.sh \
-    --archive /backups/uploads/uploads_backup_20261120_113000.tar.gz \
-    --target-dir /app/uploads
+# Restore uploads: the service mounts them read-only, so use the API container
+docker compose -f docker-compose.prod.yml cp \
+    backup:/backups/uploads/uploads_backup_20261120_113000.tar.gz ./uploads_restore.tar.gz
+docker compose -f docker-compose.prod.yml cp ./uploads_restore.tar.gz api:/tmp/
+docker compose -f docker-compose.prod.yml exec api tar -xzf /tmp/uploads_restore.tar.gz -C /app/uploads
 ```
 
 ### 7.2 Consistency Risks & Mitigation
@@ -199,7 +222,7 @@ Because PostgreSQL database snapshots and filesystem tarballs run as separate pr
 
 | Metric | Target | Verified Measurement | Notes |
 | :--- | :--- | :--- | :--- |
-| **RPO** (Recovery Point Objective) | **24 hours** (Daily snapshots) | Measured by cron interval | Can be reduced to 1 hour with hourly dumps or continuous WAL archiving |
+| **RPO** (Recovery Point Objective) | **24 hours** (Daily snapshots) | `BACKUP_TIME`, alarmed by the 26-hour healthcheck | Can be reduced to 1 hour with hourly dumps or continuous WAL archiving |
 | **RTO** (Recovery Time Objective) | **< 15 minutes** | **4.2 seconds** measured on local benchmark | Database restoration, validation, and container restart |
 
 ---
@@ -209,4 +232,4 @@ Because PostgreSQL database snapshots and filesystem tarballs run as separate pr
 1. **Logical Backups vs Physical WAL Streaming:**
    - `pg_dump` takes logical backups. For multi-terabyte databases, point-in-time recovery (PITR) with WAL archiving (e.g. pgBackRest or WAL-G) will be required.
 2. **Local vs Off-site Storage:**
-   - The backup script saves to `$BACKUP_DIR`. In production, this directory **must** be mounted to a separate volume, NFS, or synced to an off-site S3 bucket using `aws s3 sync` or `rclone`.
+   - The `backups-data` volume is on the same server as the database: it covers mistakes and corruption, **not** the loss of the server. Copy it off-site (an S3-compatible bucket with `rclone`/`restic`, or the provider's volume snapshots); this needs a storage account and is not set up by the compose file.
