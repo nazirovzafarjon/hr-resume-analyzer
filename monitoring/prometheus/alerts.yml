@@ -33,7 +33,7 @@ groups:
 
       # 4. Database Connection Pool Saturation
       - alert: DatabasePoolSaturation
-        expr: (db_pool_checked_out / db_pool_size * 100) > 85
+        expr: (db_pool_checked_out{job="resume-analyzer-api"} / db_pool_size{job="resume-analyzer-api"} * 100) > 85
         for: 2m
         labels:
           severity: warning
@@ -60,3 +60,13 @@ groups:
         annotations:
           summary: "External AI Provider Elevated Errors"
           description: "Outbound AI requests are failing at an elevated rate for provider {{ $labels.provider }}."
+
+      # 7. A Celery worker stopped answering (its queue is no longer served)
+      - alert: CeleryWorkerDown
+        expr: up{job="resume-analyzer-workers"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Celery worker {{ $labels.instance }} is DOWN"
+          description: "Prometheus has not reached {{ $labels.instance }} for 2 minutes; the tasks of its queue are not being processed."

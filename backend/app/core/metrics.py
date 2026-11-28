@@ -6,6 +6,7 @@ without high-cardinality labels or personal identifiable information (PII).
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import Callable
 from fastapi import Request, Response
@@ -18,7 +19,9 @@ from prometheus_client import (
 )
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from app.core.config import settings
+from app.core.config import AI_PROVIDER_BASE_URLS, settings
+
+logger = logging.getLogger(__name__)
 
 # ------------------------------------------------------------------------------
 # Metric Instruments
@@ -39,10 +42,21 @@ HTTP_REQUEST_DURATION_SECONDS = Histogram(
 )
 
 # 2. Database Connection Pool Metrics
-DB_POOL_SIZE = Gauge("db_pool_size", "Current configured database connection pool size")
-DB_POOL_CHECKED_IN = Gauge("db_pool_checked_in", "Database connections currently idle in pool")
-DB_POOL_CHECKED_OUT = Gauge("db_pool_checked_out", "Database connections currently in use")
-DB_POOL_OVERFLOW = Gauge("db_pool_overflow", "Database overflow connections currently active")
+# "livesum": in the workers' multiprocess mode (celery_metrics) one series,
+# summed over the live processes, instead of one per process id. The API is
+# a single process and ignores it.
+DB_POOL_SIZE = Gauge(
+    "db_pool_size", "Current configured database connection pool size", multiprocess_mode="livesum"
+)
+DB_POOL_CHECKED_IN = Gauge(
+    "db_pool_checked_in", "Database connections currently idle in pool", multiprocess_mode="livesum"
+)
+DB_POOL_CHECKED_OUT = Gauge(
+    "db_pool_checked_out", "Database connections currently in use", multiprocess_mode="livesum"
+)
+DB_POOL_OVERFLOW = Gauge(
+    "db_pool_overflow", "Database overflow connections currently active", multiprocess_mode="livesum"
+)
 
 # 3. Celery Background Processing Metrics
 CELERY_TASK_EVENTS_TOTAL = Counter(
@@ -145,6 +159,32 @@ def update_db_pool_metrics(engine) -> None:
             DB_POOL_OVERFLOW.set(pool.overflow())
     except Exception:
         pass
+
+
+def record_ai_attempt(*, kind: str, provider: str | None, duration_ms: int | None, failed: bool) -> None:
+    """Count one AI provider attempt (and, for applications, one resume analysis).
+
+    Called from the AI monitoring hook, in the API and in the workers. The
+    provider label only takes known provider names, so a value can never
+    multiply the series; metrics never break an analysis.
+    """
+    try:
+        label = provider if provider in AI_PROVIDER_BASE_URLS else "other"
+        AI_PROVIDER_REQUESTS_TOTAL.labels(provider=label, status="error" if failed else "success").inc()
+        if duration_ms is not None:
+            AI_PROVIDER_LATENCY_SECONDS.labels(provider=label).observe(duration_ms / 1000)
+        if kind == "application":
+            RESUME_ANALYSES_TOTAL.labels(status="failed" if failed else "completed").inc()
+    except Exception:  # noqa: BLE001 -- metrics must never break analysis
+        logger.debug("Could not record AI attempt metrics", exc_info=True)
+
+
+def record_batch_finished(status: object) -> None:
+    """Count a batch analysis reaching a final status (completed, failed, cancelled)."""
+    try:
+        BATCH_ANALYSES_TOTAL.labels(status=str(getattr(status, "value", status)).lower()).inc()
+    except Exception:  # noqa: BLE001
+        logger.debug("Could not record batch metrics", exc_info=True)
 
 
 def metrics_endpoint_response() -> Response:

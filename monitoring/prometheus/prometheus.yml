@@ -14,3 +14,19 @@ scrape_configs:
         labels:
           service: "resume-analyzer-api"
           environment: "production"
+
+  # Celery workers (app/core/celery_metrics.py): task counts and durations,
+  # AI provider requests, resume and batch analyses.
+  - job_name: "resume-analyzer-workers"
+    metrics_path: "/metrics"
+    scrape_interval: 15s
+    static_configs:
+      - targets:
+          - "worker-ai:9808"
+          - "worker-batch:9808"
+          - "worker-notifications:9808"
+          - "worker-exports:9808"
+          - "worker-default:9808"
+        labels:
+          service: "resume-analyzer-workers"
+          environment: "production"
