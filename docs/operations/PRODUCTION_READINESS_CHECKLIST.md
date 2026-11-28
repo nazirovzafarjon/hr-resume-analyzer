@@ -54,7 +54,7 @@ not only written down.
 | Metrics: workers | ✅ | Task, AI provider, resume and batch metrics from the 5 workers (multiprocess mode, rehearsal) |
 | Dashboards | ✅ | 4 Grafana dashboards provisioned with a fixed data source uid (rehearsal) |
 | Alert rules | ✅ | 7 rules (API down, 5xx, latency, DB pool, task failures, AI errors, worker down), `promtool` in CI |
-| Alert delivery | ❌ | No Alertmanager yet: alerts show in Prometheus only, nobody is notified |
+| Alert delivery | ✅ / 🟡 | Alertmanager → Telegram: a stopped API reaches Alertmanager as `APIInstanceDown` (rehearsal); messages need `ALERT_TELEGRAM_CHAT_ID` and the bot token |
 | Error tracking (Sentry) | 🟡 | Integrated with PII scrubbing; needs a Sentry project DSN |
 | Health checks | ✅ | Every long-running service has one that tests the service itself (rehearsal: no container unhealthy) |
 | Structured logs | ✅ | JSON logs with request ids; tokens and passwords masked (tests) |
@@ -76,4 +76,4 @@ not only written down.
 | Server | 🟡 | A host for the stack (see section 2 of the deployment guide) |
 | Domains | 🟡 | `APP_DOMAIN` and `SITE_DOMAIN` with DNS records |
 | Email domain | 🟡 | `EMAIL_FROM` on a domain verified in Resend (SPF/DKIM) |
-| Telegram bot | 🟡 | `TELEGRAM_BOT_TOKEN` from BotFather |
+| Telegram bot | 🟡 | `TELEGRAM_BOT_TOKEN` from BotFather, `COMPOSE_PROFILES=telegram` |

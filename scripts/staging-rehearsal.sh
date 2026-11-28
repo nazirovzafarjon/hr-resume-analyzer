@@ -106,6 +106,13 @@ check() {
   [ "$boards" -ge 4 ] && ok "grafana provisioned $boards dashboards" || bad "grafana provisioned $boards dashboards (want 4)"
   graf /api/datasources/uid/prometheus/health | grep -q '"status":"OK"' \
     && ok "grafana reaches prometheus" || bad "grafana data source 'prometheus' is not healthy"
+  # Alert delivery: Prometheus must hand its alerts to Alertmanager.
+  if compose exec -T alertmanager wget -qO- http://localhost:9093/-/ready >/dev/null 2>&1 \
+     && prom /api/v1/alertmanagers | grep -q 'alertmanager:9093'; then
+    ok "prometheus sends alerts to alertmanager"
+  else
+    bad "alertmanager not ready or not known to prometheus"
+  fi
 
   # The API must see each visitor's own address (nginx's X-Forwarded-For), so
   # one visitor's contact-form limit (5 per 10 minutes) does not block all,
