@@ -22,7 +22,12 @@ WORKDIR /app
 
 # Install Python dependencies first for efficient layer caching
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# pip is only needed to install the dependencies: a running API, worker, beat
+# or bot never calls it. Removing it leaves no package manager in the runtime
+# image, and with it the copies pip vendors for itself (urllib3, msgpack,
+# pkg_resources), which were the image's only Python vulnerabilities.
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip uninstall -y pip
 
 # Create persistent upload directory with appropriate ownership
 RUN mkdir -p /app/uploads/profile /app/uploads/resumes && \
