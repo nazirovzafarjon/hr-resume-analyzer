@@ -1,0 +1,11 @@
+# Files that run or are mounted inside Linux containers keep LF line endings,
+# also in a Windows checkout: core.autocrlf=true turns them into CRLF, and
+# then `sh` fails with "\r: not found" and nginx/compose may misread them.
+*.sh          text eol=lf
+*.envsh       text eol=lf
+*.conf        text eol=lf
+*.template    text eol=lf
+Dockerfile    text eol=lf
+*.yml         text eol=lf
+*.yaml        text eol=lf
+deploy/**     text eol=lf

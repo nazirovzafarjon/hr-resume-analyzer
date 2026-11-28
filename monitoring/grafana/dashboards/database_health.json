@@ -13,7 +13,7 @@
       "gridPos": { "h": 8, "w": 8, "x": 0, "y": 0 },
       "targets": [
         {
-          "datasource": "Prometheus",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
           "expr": "db_pool_checked_out / db_pool_size * 100",
           "legendFormat": "Pool Saturation %"
         }
@@ -25,17 +25,17 @@
       "gridPos": { "h": 8, "w": 16, "x": 8, "y": 0 },
       "targets": [
         {
-          "datasource": "Prometheus",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
           "expr": "db_pool_checked_out",
           "legendFormat": "In Use (Checked Out)"
         },
         {
-          "datasource": "Prometheus",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
           "expr": "db_pool_checked_in",
           "legendFormat": "Idle (Checked In)"
         },
         {
-          "datasource": "Prometheus",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
           "expr": "db_pool_overflow",
           "legendFormat": "Overflow Active"
         }

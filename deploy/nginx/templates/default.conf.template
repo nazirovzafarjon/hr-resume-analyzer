@@ -1,0 +1,113 @@
+# Production edge. Rendered by the nginx image at start: ${APP_DOMAIN} and
+# ${SITE_DOMAIN} come from .env (NGINX_ENVSUBST_FILTER keeps nginx's own
+# variables, such as $host, untouched).
+#
+#   https://${APP_DOMAIN}   CRM, /api, avatars, Telegram webhook
+#   https://${SITE_DOMAIN}  landing page
+
+# Docker's DNS. Upstreams are re-resolved (`resolve`), so a recreated
+# container (new IP after `up -d --no-deps api`) is picked up within seconds
+# instead of nginx answering 502 until it is restarted itself.
+resolver 127.0.0.11 valid=10s ipv6=off;
+
+upstream backend_api {
+    zone backend_api 64k;
+    server api:8000 resolve max_fails=3 fail_timeout=10s;
+    keepalive 32;
+}
+
+upstream frontend_crm {
+    zone frontend_crm 64k;
+    server crm:80 resolve max_fails=3 fail_timeout=10s;
+    keepalive 32;
+}
+
+upstream frontend_landing {
+    zone frontend_landing 64k;
+    server landing:80 resolve max_fails=3 fail_timeout=10s;
+    keepalive 32;
+}
+
+# HTTP: Let's Encrypt challenges for the certbot service, everything else to HTTPS.
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# Application: CRM, API, avatars, Telegram webhook.
+server {
+    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    http2 on;
+    server_name ${APP_DOMAIN};
+
+    include /etc/nginx/snippets/tls.conf;
+    include /etc/nginx/snippets/security-headers.conf;
+
+    # 25 MB for resumes (PDF, DOCX) and profile images.
+    client_max_body_size 25M;
+    client_body_buffer_size 1M;
+
+    # Tuned for AI analyses and report generation.
+    proxy_connect_timeout 60s;
+    proxy_send_timeout 90s;
+    proxy_read_timeout 90s;
+
+    location /api/ {
+        proxy_pass http://backend_api;
+        include /etc/nginx/snippets/proxy.conf;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+    }
+
+    # Telegram bot webhook (optional `telegram` profile). The upstream is
+    # resolved per request, so nginx still starts when the bot is not running;
+    # the bot rejects updates without the right secret token header.
+    location = /telegram/webhook {
+        set $telegram_bot http://bot:8081;
+        proxy_pass $telegram_bot;
+        include /etc/nginx/snippets/proxy.conf;
+        client_max_body_size 1M;
+    }
+
+    # Public avatars only (resumes are served by the API with authorization).
+    location /uploads/profile/ {
+        proxy_pass http://backend_api;
+        include /etc/nginx/snippets/proxy.conf;
+        expires 30d;
+        add_header Cache-Control "public, no-transform";
+        # An add_header here replaces every server-level one, so the security
+        # headers must be repeated (they were silently missing on avatars).
+        include /etc/nginx/snippets/security-headers.conf;
+    }
+
+    location / {
+        proxy_pass http://frontend_crm;
+        include /etc/nginx/snippets/proxy.conf;
+    }
+}
+
+# Landing page.
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name ${SITE_DOMAIN};
+
+    include /etc/nginx/snippets/tls.conf;
+    include /etc/nginx/snippets/security-headers.conf;
+
+    location / {
+        proxy_pass http://frontend_landing;
+        include /etc/nginx/snippets/proxy.conf;
+    }
+}

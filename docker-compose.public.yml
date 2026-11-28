@@ -66,7 +66,7 @@ services:
   # One origin for everything (the free ngrok plan has a single domain).
   # Also reachable locally at http://localhost:8090 to check the routing.
   edge:
-    image: nginx:1.27-alpine
+    image: nginx:1.31-alpine
     container_name: resume-analyzer-edge
     restart: unless-stopped
     # nginx resolves api/crm once at start; restart: true restarts the edge
