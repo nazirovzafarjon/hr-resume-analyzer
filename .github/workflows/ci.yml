@@ -291,6 +291,8 @@ jobs:
 
       - name: Test backup retention (in the backup service's image)
         run: |
-          image=$(docker compose -f docker-compose.prod.yml config --images | grep '^postgres:')
+          # The database and the backup service use the same image: one name.
+          image=$(docker compose -f docker-compose.prod.yml config --images | grep '^postgres:' | sort -u)
+          [ "$(echo "$image" | wc -l)" = 1 ] || { echo "::error::postgres and backup images differ: $image"; exit 1; }
           docker run --rm --entrypoint sh -v "$PWD/scripts/backup:/opt/backup:ro" \
             "$image" /opt/backup/test_retention.sh
