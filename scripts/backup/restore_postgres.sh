@@ -50,10 +50,12 @@ if [[ ! -f "$BACKUP_FILE" ]]; then
     exit 1
 fi
 
-# Production safety guard
-if [[ "$TARGET_DB" == "resume_analyzer" ]] && [[ "$FORCE_PRODUCTION" != true ]]; then
+# Production safety guard: the default name and the live database of this
+# environment (PGDATABASE, e.g. POSTGRES_DB in the backup service).
+LIVE_DB="${PGDATABASE:-resume_analyzer}"
+if [[ "$TARGET_DB" == "resume_analyzer" || "$TARGET_DB" == "$LIVE_DB" ]] && [[ "$FORCE_PRODUCTION" != true ]]; then
     echo "====================================================================="
-    echo "[CRITICAL SAFETY GUARD] Target database is 'resume_analyzer' (production)!"
+    echo "[CRITICAL SAFETY GUARD] Target database '${TARGET_DB}' is the live database!"
     echo "Restoration directly over production is prohibited without explicit confirmation."
     echo "To override, pass: --force-production-overwrite"
     echo "Recommended: Restore into an isolated database first (e.g. resume_analyzer_recovery_test)"
@@ -109,7 +111,10 @@ fi
 
 # 4. Perform restoration using pg_restore
 echo "Executing pg_restore into '${TARGET_DB}'..."
-# Flags: --clean drops database objects before recreating, --if-exists avoids errors on clean drops
+# --clean --if-exists: drop what exists first, without errors for what does not.
+# --single-transaction --exit-on-error: all or nothing. Any error fails the
+# restore and leaves the target as it was (errors used to be ignored, so a
+# broken restore still reported success).
 pg_restore \
     --host="$PGHOST" \
     --port="$PGPORT" \
@@ -119,7 +124,9 @@ pg_restore \
     --if-exists \
     --no-owner \
     --no-privileges \
-    "$BACKUP_FILE" || true  # pg_restore may return warnings (exit code 1) for benign drops
+    --single-transaction \
+    --exit-on-error \
+    "$BACKUP_FILE"
 
 echo "[SUCCESS] Database restoration command finished."
 
