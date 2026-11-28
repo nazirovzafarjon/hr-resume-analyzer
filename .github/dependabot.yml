@@ -86,3 +86,26 @@ updates:
     ignore:
       - dependency-name: "node"
         versions: ["27.x", "29.x", "31.x", "33.x"]
+
+  # Images pinned in docker-compose*.yml (nginx, certbot, Postgres, Redis,
+  # Prometheus, Grafana, ngrok). Majors of the data stores and the monitoring
+  # stack change on-disk formats or configuration: a Postgres major needs
+  # pg_upgrade or a dump and restore, so it must never arrive as a routine
+  # bump. Those are upgraded by hand, following docs/operations.
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      compose-images:
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "redis"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "prom/prometheus"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "grafana/grafana"
+        update-types: ["version-update:semver-major"]

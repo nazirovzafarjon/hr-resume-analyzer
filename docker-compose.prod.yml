@@ -1,20 +1,71 @@
+# Production stack. Everything is configured from one `.env` next to this file
+# (see docs/operations/PRODUCTION_DEPLOYMENT.md and .env.production.example).
+#
+# Backend services (API, workers, beat, bot) all read the whole `.env`, so a
+# setting added to the app reaches every process without editing this file.
+# Only container-internal addresses and values derived from the two public
+# domains are set here; a value set in `.env` wins where noted.
+
+x-backend-env-file: &backend-env-file
+  - path: .env
+    required: true
+
+x-backend-environment: &backend-environment
+  DATABASE_URL: postgresql://${POSTGRES_USER:?Set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-resume_analyzer}
+  REDIS_URL: redis://redis:6379/0
+  CELERY_BROKER_URL: redis://redis:6379/0
+  CELERY_RESULT_BACKEND: redis://redis:6379/1
+  UPLOAD_DIR: /app/uploads
+  # Required: the API refuses to start without a strong key (JWT signing).
+  SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env (48+ random characters)}
+  AI_CREDENTIAL_ENCRYPTION_KEY: ${AI_CREDENTIAL_ENCRYPTION_KEY:?Set AI_CREDENTIAL_ENCRYPTION_KEY in .env (a Fernet key)}
+  DEBUG: "false"
+  LOG_FORMAT: json
+  SENTRY_ENVIRONMENT: production
+  # Derived from the public domains unless set in .env.
+  FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-https://${APP_DOMAIN:?Set APP_DOMAIN in .env}}
+  GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-https://${APP_DOMAIN}/oauth/callback}
+  BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:-https://${APP_DOMAIN},https://${SITE_DOMAIN:?Set SITE_DOMAIN in .env}}
+
+# The backend image's HEALTHCHECK probes the API on :8000. Workers and beat run
+# the same image without an HTTP server, so each overrides it; otherwise they
+# report "unhealthy" forever and a real failure cannot be told apart.
+x-celery-worker-healthcheck: &celery-worker-healthcheck
+  interval: 30s
+  timeout: 20s
+  retries: 3
+  start_period: 30s
+
 services:
   # Nginx Production Reverse Proxy (Edge TLS & Load Balancer)
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.31-alpine
     container_name: resume-analyzer-nginx
     restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
+    environment:
+      # Rendered into the site config at start (templates/*.template).
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN in .env}
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN in .env}
+      NGINX_ENVSUBST_FILTER: ^(APP|SITE)_DOMAIN$$
     volumes:
       - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./deploy/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./deploy/nginx/templates:/etc/nginx/templates:ro
+      - ./deploy/nginx/snippets:/etc/nginx/snippets:ro
+      - ./deploy/nginx/40-reload-on-certificate-change.sh:/docker-entrypoint.d/40-reload-on-certificate-change.sh:ro
       - certs-data:/etc/nginx/ssl:ro
       - certbot-challenge:/var/www/certbot:ro
     depends_on:
-      - api
-      - crm
+      certbot:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+      crm:
+        condition: service_started
+      landing:
+        condition: service_started
     deploy:
       resources:
         limits:
@@ -24,14 +75,42 @@ services:
           cpus: "0.2"
           memory: 64M
 
+  # TLS certificates: a self-signed placeholder at first start (so nginx can
+  # start), replaced by Let's Encrypt when LETSENCRYPT_EMAIL is set, renewed
+  # twice a day. nginx reloads itself when the certificate changes.
+  certbot:
+    image: certbot/certbot:v5.10.0
+    container_name: resume-analyzer-certbot
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/opt/certbot-entrypoint.sh"]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN in .env}
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN in .env}
+      LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:-}
+      LETSENCRYPT_STAGING: ${LETSENCRYPT_STAGING:-}
+    volumes:
+      - ./deploy/certbot/certbot-entrypoint.sh:/opt/certbot-entrypoint.sh:ro
+      - certs-data:/etc/letsencrypt
+      - certbot-challenge:/var/www/certbot
+    healthcheck:
+      test: ["CMD", "test", "-s", "/etc/letsencrypt/live/app/fullchain.pem"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+
   # Persistent Relational Database (Internal Network Only - No Exposed Public Ports)
   postgres:
     image: postgres:16-alpine
     container_name: resume-analyzer-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-resume_analyzer}
     volumes:
       - postgres-data:/var/lib/postgresql/data
@@ -84,27 +163,15 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    env_file: *backend-env-file
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-resume_analyzer}
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/1
-      - UPLOAD_DIR=/app/uploads
-      - SECRET_KEY=${SECRET_KEY}
-      - AI_CREDENTIAL_ENCRYPTION_KEY=${AI_CREDENTIAL_ENCRYPTION_KEY}
-      - REQUIRE_USER_AI_CONFIG=${REQUIRE_USER_AI_CONFIG:-true}
-      - AI_PROVIDER=${AI_PROVIDER:-openrouter}
-      - AI_MODEL=${AI_MODEL:-}
-      - AI_API_KEY=${AI_API_KEY:-}
-      - AI_BASE_URL=${AI_BASE_URL:-}
-      - PLATFORM_AI_DAILY_CV_LIMIT=${PLATFORM_AI_DAILY_CV_LIMIT:-5}
-      - SENTRY_DSN=${SENTRY_DSN:-}
-      - SENTRY_ENVIRONMENT=production
-      - LOG_FORMAT=json
-      - DEBUG=false
-      - TELEGRAM_ENABLED=${TELEGRAM_ENABLED:-false}
-      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
-      - TELEGRAM_BOT_USERNAME=${TELEGRAM_BOT_USERNAME:-}
+      <<: *backend-environment
+      # Take the client address from nginx's X-Forwarded-For (uvicorn reads
+      # this variable). Without it every visitor appears as nginx's address:
+      # one visitor's contact-form limit blocked all, and audit logs held no
+      # real IPs. Safe only because port 8000 is not published: nothing but
+      # nginx, which overwrites the header, reaches the API.
+      FORWARDED_ALLOW_IPS: "*"
     volumes:
       - uploads-data:/app/uploads
     healthcheck:
@@ -127,6 +194,14 @@ services:
     build:
       context: ./crm
       dockerfile: Dockerfile
+      # Inlined into the static build. The API is same-origin (/api behind
+      # nginx), so the bundle does not depend on the domain for API calls.
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+        VITE_GOOGLE_REDIRECT_URI: https://${APP_DOMAIN}/oauth/callback
+        VITE_LANDING_URL: https://${SITE_DOMAIN}
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
     container_name: resume-analyzer-crm
     restart: unless-stopped
     deploy:
@@ -143,12 +218,12 @@ services:
     build:
       context: ./landing
       dockerfile: Dockerfile
-      # Inlined into the static build. VITE_SITE_URL (public URL of the landing,
-      # e.g. https://example.com) is required — the image build fails without it.
+      # Inlined into the static build (canonical/hreflang links, sitemap, the
+      # sign-in links and the contact form's API), derived from the domains.
       args:
-        VITE_SITE_URL: ${VITE_SITE_URL:-}
-        VITE_APP_URL: ${VITE_APP_URL:-}
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+        VITE_SITE_URL: https://${SITE_DOMAIN}
+        VITE_APP_URL: https://${APP_DOMAIN}
+        VITE_API_BASE_URL: https://${APP_DOMAIN}/api
         VITE_CONTACT_EMAIL: ${VITE_CONTACT_EMAIL:-}
     container_name: resume-analyzer-landing
     restart: unless-stopped
@@ -174,25 +249,14 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    env_file: *backend-env-file
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-resume_analyzer}
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/1
-      - UPLOAD_DIR=/app/uploads
-      - SECRET_KEY=${SECRET_KEY}
-      - AI_CREDENTIAL_ENCRYPTION_KEY=${AI_CREDENTIAL_ENCRYPTION_KEY}
-      - REQUIRE_USER_AI_CONFIG=${REQUIRE_USER_AI_CONFIG:-true}
-      - AI_PROVIDER=${AI_PROVIDER:-openrouter}
-      - AI_MODEL=${AI_MODEL:-}
-      - AI_API_KEY=${AI_API_KEY:-}
-      - AI_BASE_URL=${AI_BASE_URL:-}
-      - PLATFORM_AI_DAILY_CV_LIMIT=${PLATFORM_AI_DAILY_CV_LIMIT:-5}
-      - SENTRY_DSN=${SENTRY_DSN:-}
-      - LOG_FORMAT=json
-      - DEBUG=false
+      <<: *backend-environment
     volumes:
       - uploads-data:/app/uploads
+    healthcheck:
+      <<: *celery-worker-healthcheck
+      test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d worker_ai@$$HOSTNAME --timeout 10"]
     command: ["celery", "-A", "app.core.celery_app", "worker", "-Q", "ai_analysis", "-c", "2", "-l", "info", "-n", "worker_ai@%h", "--max-tasks-per-child=100", "--max-memory-per-child=350000"]
     deploy:
       resources:
@@ -216,25 +280,14 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    env_file: *backend-env-file
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-resume_analyzer}
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/1
-      - UPLOAD_DIR=/app/uploads
-      - SECRET_KEY=${SECRET_KEY}
-      - AI_CREDENTIAL_ENCRYPTION_KEY=${AI_CREDENTIAL_ENCRYPTION_KEY}
-      - REQUIRE_USER_AI_CONFIG=${REQUIRE_USER_AI_CONFIG:-true}
-      - AI_PROVIDER=${AI_PROVIDER:-openrouter}
-      - AI_MODEL=${AI_MODEL:-}
-      - AI_API_KEY=${AI_API_KEY:-}
-      - AI_BASE_URL=${AI_BASE_URL:-}
-      - PLATFORM_AI_DAILY_CV_LIMIT=${PLATFORM_AI_DAILY_CV_LIMIT:-5}
-      - SENTRY_DSN=${SENTRY_DSN:-}
-      - LOG_FORMAT=json
-      - DEBUG=false
+      <<: *backend-environment
     volumes:
       - uploads-data:/app/uploads
+    healthcheck:
+      <<: *celery-worker-healthcheck
+      test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d worker_batch@$$HOSTNAME --timeout 10"]
     command: ["celery", "-A", "app.core.celery_app", "worker", "-Q", "batch_analysis", "-c", "4", "-l", "info", "-n", "worker_batch@%h", "--max-tasks-per-child=100", "--max-memory-per-child=350000"]
     deploy:
       resources:
@@ -258,22 +311,12 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    env_file: *backend-env-file
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-resume_analyzer}
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/1
-      - SECRET_KEY=${SECRET_KEY}
-      - RESEND_API_KEY=${RESEND_API_KEY:-}
-      - SENTRY_DSN=${SENTRY_DSN:-}
-      - LOG_FORMAT=json
-      - DEBUG=false
-      # Telegram notifications are delivered from this worker.
-      - FRONTEND_BASE_URL=${FRONTEND_BASE_URL:-}
-      - TELEGRAM_ENABLED=${TELEGRAM_ENABLED:-false}
-      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
-      - TELEGRAM_BOT_USERNAME=${TELEGRAM_BOT_USERNAME:-}
-      - TELEGRAM_TIMEZONE=${TELEGRAM_TIMEZONE:-Asia/Tashkent}
+      <<: *backend-environment
+    healthcheck:
+      <<: *celery-worker-healthcheck
+      test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d worker_notifications@$$HOSTNAME --timeout 10"]
     command: ["celery", "-A", "app.core.celery_app", "worker", "-Q", "notifications", "-c", "2", "-l", "info", "-n", "worker_notifications@%h", "--max-tasks-per-child=100", "--max-memory-per-child=250000"]
     deploy:
       resources:
@@ -297,18 +340,14 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    env_file: *backend-env-file
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-resume_analyzer}
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/1
-      - UPLOAD_DIR=/app/uploads
-      - SECRET_KEY=${SECRET_KEY}
-      - SENTRY_DSN=${SENTRY_DSN:-}
-      - LOG_FORMAT=json
-      - DEBUG=false
+      <<: *backend-environment
     volumes:
       - uploads-data:/app/uploads
+    healthcheck:
+      <<: *celery-worker-healthcheck
+      test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d worker_exports@$$HOSTNAME --timeout 10"]
     command: ["celery", "-A", "app.core.celery_app", "worker", "-Q", "exports", "-c", "2", "-l", "info", "-n", "worker_exports@%h", "--max-tasks-per-child=100", "--max-memory-per-child=250000"]
     deploy:
       resources:
@@ -332,18 +371,14 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    env_file: *backend-env-file
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-resume_analyzer}
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/1
-      - UPLOAD_DIR=/app/uploads
-      - SECRET_KEY=${SECRET_KEY}
-      - SENTRY_DSN=${SENTRY_DSN:-}
-      - LOG_FORMAT=json
-      - DEBUG=false
+      <<: *backend-environment
     volumes:
       - uploads-data:/app/uploads
+    healthcheck:
+      <<: *celery-worker-healthcheck
+      test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d worker_default@$$HOSTNAME --timeout 10"]
     command: ["celery", "-A", "app.core.celery_app", "worker", "-Q", "default", "-c", "1", "-l", "info", "-n", "worker_default@%h", "--max-tasks-per-child=100", "--max-memory-per-child=250000"]
     deploy:
       resources:
@@ -366,15 +401,17 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    env_file: *backend-env-file
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-resume_analyzer}
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/1
-      - SECRET_KEY=${SECRET_KEY}
-      - SENTRY_DSN=${SENTRY_DSN:-}
-      - LOG_FORMAT=json
-      - DEBUG=false
+      <<: *backend-environment
+    healthcheck:
+      # Beat persists its schedule every few minutes. Python 3.15's shelve
+      # writes through SQLite in WAL mode, so the -wal file is what changes.
+      test: ["CMD", "python", "-c", "import glob, os, sys, time; files = glob.glob('/app/celerybeat-schedule*'); sys.exit(0 if files and time.time() - max(map(os.path.getmtime, files)) < 600 else 1)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     command: ["celery", "-A", "app.core.celery_app", "beat", "-l", "info"]
     deploy:
       resources:
@@ -398,25 +435,12 @@ services:
         condition: service_healthy
       api:
         condition: service_healthy
+    env_file: *backend-env-file
     environment:
-      - REQUIRE_USER_AI_CONFIG=${REQUIRE_USER_AI_CONFIG:-true}
-      - PLATFORM_AI_DAILY_CV_LIMIT=${PLATFORM_AI_DAILY_CV_LIMIT:-5}
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-resume_analyzer}
-      - REDIS_URL=redis://redis:6379/0
-      - SECRET_KEY=${SECRET_KEY}
-      - SENTRY_DSN=${SENTRY_DSN:-}
-      - LOG_FORMAT=json
-      - DEBUG=false
-      - FRONTEND_BASE_URL=${FRONTEND_BASE_URL:-}
-      - TELEGRAM_ENABLED=${TELEGRAM_ENABLED:-false}
-      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
-      - TELEGRAM_BOT_USERNAME=${TELEGRAM_BOT_USERNAME:-}
-      - TELEGRAM_TIMEZONE=${TELEGRAM_TIMEZONE:-Asia/Tashkent}
-      # Webhook mode behind nginx (/telegram/webhook); leave the URL empty to poll.
-      - TELEGRAM_WEBHOOK_URL=${TELEGRAM_WEBHOOK_URL:-}
-      - TELEGRAM_WEBHOOK_SECRET=${TELEGRAM_WEBHOOK_SECRET:-}
-      - TELEGRAM_WEBHOOK_PORT=8081
-      - UPLOAD_DIR=/app/uploads
+      <<: *backend-environment
+      # Webhook mode behind nginx (/telegram/webhook): set TELEGRAM_WEBHOOK_URL
+      # and TELEGRAM_WEBHOOK_SECRET in .env; leave the URL empty to poll.
+      TELEGRAM_WEBHOOK_PORT: "8081"
     expose:
       - "8081"
     # Read-only: the bot sends HR the stored CVs (phase 8).
@@ -436,7 +460,7 @@ services:
 
   # Prometheus Telemetry Collector
   prometheus:
-    image: prom/prometheus:v2.54.1
+    image: prom/prometheus:v3.16.0
     container_name: resume-analyzer-prometheus
     restart: unless-stopped
     volumes:
@@ -458,16 +482,18 @@ services:
 
   # Grafana Dashboard UI
   grafana:
-    image: grafana/grafana:11.1.0
+    image: grafana/grafana:13.3.2
     container_name: resume-analyzer-grafana
     restart: unless-stopped
     environment:
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-ChangeMeAdminPass123!}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
       - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      # Not under provisioning/dashboards: mounted there, the JSON files hid
+      # dashboards.yml, the provider that loads them, and no dashboard appeared.
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     deploy:
       resources:

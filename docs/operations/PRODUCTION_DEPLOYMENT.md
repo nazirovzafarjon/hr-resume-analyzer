@@ -60,90 +60,78 @@ docker compose version
 
 ## 3. Environment & Secrets Provisioning
 
-Create the production environment file on the server at `/opt/resume-analyzer/.env`:
-
-> [!CAUTION]
-> Never commit `.env` or production credentials into source control. Generate cryptographically strong random keys for production.
+Everything is configured from **one `.env`** next to `docker-compose.prod.yml`
+(`/opt/resume-analyzer/.env`). Start from the template:
 
 ```bash
-# Generate SECRET_KEY
-python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+cp .env.production.example .env
+chmod 600 .env
+```
 
-# Generate AI_CREDENTIAL_ENCRYPTION_KEY
+> [!CAUTION]
+> Never commit `.env` or production credentials into source control.
+
+Fill in at least the values marked **REQUIRED** in the template; `docker compose`
+refuses to start with a clear message when one is missing:
+
+| Variable | What it is |
+|---|---|
+| `APP_DOMAIN` | Host of the CRM and the API, e.g. `app.example.com` |
+| `SITE_DOMAIN` | Host of the landing page, e.g. `example.com` |
+| `SECRET_KEY` | Signs every session token. The API **will not start** with an empty, default or short key while `DEBUG` is off. |
+| `AI_CREDENTIAL_ENCRYPTION_KEY` | Encrypts HR users' own AI keys (Fernet) |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database credentials |
+| `GRAFANA_ADMIN_PASSWORD` | Grafana admin (no default) |
+
+```bash
+# SECRET_KEY
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+# AI_CREDENTIAL_ENCRYPTION_KEY
 python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-### Production `.env` Specification
-```ini
-# Application
-APP_NAME=Resume Analyzer
-DEBUG=false
-API_PREFIX=/api
-LOG_FORMAT=json
+How the values reach the services:
 
-# Security Keys
-SECRET_KEY=replace_with_48_char_random_token_generated_above
-AI_CREDENTIAL_ENCRYPTION_KEY=replace_with_fernet_key_generated_above
-
-# Database Credentials
-POSTGRES_USER=app_prod_user
-POSTGRES_PASSWORD=replace_with_strong_database_password
-POSTGRES_DB=resume_analyzer
-DATABASE_URL=postgresql://app_prod_user:replace_with_strong_database_password@postgres:5432/resume_analyzer
-DB_AUTO_MIGRATE=false
-
-# Redis & Celery
-REDIS_URL=redis://redis:6379/0
-CELERY_BROKER_URL=redis://redis:6379/0
-CELERY_RESULT_BACKEND=redis://redis:6379/1
-
-# CORS & Base URLs
-FRONTEND_BASE_URL=https://app.yourcompany.com
-BACKEND_CORS_ORIGINS=https://app.yourcompany.com,https://yourcompany.com
-
-# Email (Resend) - Must use verified custom domain
-RESEND_API_KEY=re_prod_xxxxxxxxxxxx
-EMAIL_FROM=noreply@yourcompany.com
-EMAIL_FROM_NAME=YourCompany Careers
-EMAIL_REPLY_TO=support@yourcompany.com
-
-# Super Administrator Seed
-SUPERUSER_EMAIL=admin@yourcompany.com
-SUPERUSER_PASSWORD=replace_with_strong_admin_password
-SUPERUSER_FULL_NAME=Production System Administrator
-
-# Storage & Uploads
-UPLOAD_DIR=/app/uploads
-PROFILE_IMAGE_MAX_SIZE_MB=5
-
-# Observability
-SENTRY_DSN=https://your-key@o000000.ingest.sentry.io/0000000
-SENTRY_ENVIRONMENT=production
-SENTRY_RELEASE=0.1.0
-PROMETHEUS_METRICS_ENABLED=true
-```
+- **Every backend process** (API, all workers, beat, bot) reads the whole `.env`,
+  so a setting added to the app reaches all of them without editing the compose
+  file. Only container-internal addresses (`DATABASE_URL`, `REDIS_URL`, Celery)
+  and `DEBUG=false` are set by the compose file.
+- Derived from the domains unless set in `.env`: `FRONTEND_BASE_URL`
+  (`https://APP_DOMAIN`, used in email links), `GOOGLE_REDIRECT_URI`
+  and `BACKEND_CORS_ORIGINS` (both domains).
+- The **CRM** is built to call its API on the same origin (`/api`), the
+  **landing page** for `https://SITE_DOMAIN` with its API at
+  `https://APP_DOMAIN/api`.
+- `EMAIL_FROM` must be on a domain verified in Resend; the sandbox sender
+  (`@resend.dev`) only delivers to the Resend account owner.
 
 ---
 
-## 4. TLS & HTTPS Setup with Certbot
+## 4. TLS & HTTPS (automatic)
 
-```bash
-# Install Certbot
-sudo apt-get update && sudo apt-get install -y certbot
+The `certbot` service manages one certificate for `APP_DOMAIN` and
+`SITE_DOMAIN`; nothing is copied by hand.
 
-# Issue certificates for primary domain and app subdomain
-sudo certbot certonly --standalone \
-    -d yourcompany.com \
-    -d app.yourcompany.com \
-    --email admin@yourcompany.com \
-    --agree-tos --no-eff-email
+1. Point both domains' DNS (A/AAAA) at the server and open ports 80 and 443.
+2. Set `LETSENCRYPT_EMAIL` in `.env`. For the very first run, also set
+   `LETSENCRYPT_STAGING=1`: the staging CA has no rate limits, so DNS or
+   firewall mistakes cost nothing. Once its (untrusted) certificate appears,
+   empty `LETSENCRYPT_STAGING`, run
+   `docker compose -f docker-compose.prod.yml exec certbot sh -c 'rm -rf /etc/letsencrypt/live/app /etc/letsencrypt/archive/app /etc/letsencrypt/renewal/app.conf'`
+   and `docker compose -f docker-compose.prod.yml restart certbot` to get the real one.
+3. On start the service writes a short-lived self-signed placeholder so nginx
+   can start and answer the ACME challenge on port 80, then replaces it with
+   the Let's Encrypt certificate. A failed attempt restores the placeholder and
+   retries hourly (`docker compose -f docker-compose.prod.yml logs certbot`).
+4. It renews twice a day (certbot only renews within 30 days of expiry), and
+   nginx reloads itself within a minute of any certificate change.
 
-# Symlink or mount certificates to docker compose volume:
-sudo mkdir -p /var/docker-volumes/certs-data/live
-sudo cp -L /etc/letsencrypt/live/yourcompany.com/fullchain.pem /var/docker-volumes/certs-data/live/
-sudo cp -L /etc/letsencrypt/live/yourcompany.com/privkey.pem /var/docker-volumes/certs-data/live/
-sudo chmod 600 /var/docker-volumes/certs-data/live/*.pem
-```
+> [!WARNING]
+> nginx is the edge: it sends the API the visitor's address in
+> `X-Forwarded-For`, which the API trusts for rate limits and audit logs. If
+> you put a CDN or another proxy in front (Cloudflare, a load balancer),
+> configure nginx's `realip` module with that provider's address ranges first;
+> otherwise every visitor appears as the CDN.
 
 ---
 
@@ -166,15 +154,26 @@ docker compose -f docker-compose.prod.yml build
 > In production, `DB_AUTO_MIGRATE=false` is enforced. Migrations must be run explicitly as a pre-deployment step so failures abort the release before any user-facing containers are updated.
 
 ```bash
-# 1. Start database and cache first
-docker compose -f docker-compose.prod.yml up -d postgres redis
+# 1-2. Start database and cache, and wait until both are healthy (on the
+#      first deploy Postgres initialises its volume before it accepts connections)
+docker compose -f docker-compose.prod.yml up -d --wait postgres redis
 
-# 2. Wait for healthy status
-docker compose -f docker-compose.prod.yml exec postgres pg_isready -U app_prod_user -d resume_analyzer
-
-# 3. Execute Alembic migration
-docker compose -f docker-compose.prod.yml run --rm api alembic upgrade head
+# 3. Bring the schema to the current revision
+docker compose -f docker-compose.prod.yml run --rm api python -m app.core.migrations
 ```
+
+`python -m app.core.migrations` is the same procedure the API runs at startup
+with `DB_AUTO_MIGRATE=true`, under the same advisory lock:
+
+- **empty database** (first deploy): creates the schema from the models and
+  stamps it at the Alembic head. A bare `alembic upgrade head` cannot do this,
+  because the migration chain starts from a schema older than Alembic;
+- **behind**: runs `alembic upgrade head`;
+- **at head**: does nothing, so it is safe to run on every release;
+- **tables but no Alembic version**: refuses with exit code 1 instead of
+  guessing; inspect the database before stamping it by hand.
+
+A non-zero exit code aborts the release before any container is replaced.
 
 ### 5.4 Launch Services
 ```bash
@@ -183,16 +182,31 @@ docker compose -f docker-compose.prod.yml up -d
 
 ### 5.5 Verify Service Health
 ```bash
-# Check Docker container states
+# Container states (every service "healthy" or "running")
 docker compose -f docker-compose.prod.yml ps
 
-# Check API health probes
-curl -f http://localhost:8000/health/liveness
-curl -f http://localhost:8000/health/readiness
+# API probes, from inside the network (port 8000 is not published)
+docker compose -f docker-compose.prod.yml exec api curl -fs http://localhost:8000/health/readiness
 
-# Check edge reverse proxy HTTPS response
-curl -I https://app.yourcompany.com/health/liveness
+# Through nginx and TLS: the CRM, an API route (401 without a session) and the landing page
+curl -fsI https://app.example.com/
+curl -s -o /dev/null -w '%{http_code}\n' https://app.example.com/api/jobs   # 401
+curl -fsI https://example.com/
 ```
+
+### 5.6 Rehearse a release locally first
+
+`scripts/staging-rehearsal.sh up` runs this whole procedure (build, migrate,
+start) with `docker-compose.prod.yml` on a developer machine, using
+`app.localhost`/`localhost` on ports 8480/8443 and a self-signed certificate,
+next to the development stack. It then checks HTTPS for both domains, the HTTP
+redirect, the security headers (including on avatars), that the CRM bundle
+calls a same-origin API, the certificate names, API readiness, the five
+Celery workers, beat, that rate limits apply per visitor (and a forged
+`X-Forwarded-For` does not bypass them), that nginx follows a recreated
+container, Prometheus targets and alert rules, the Grafana dashboards and data
+source, container health and the logs.
+`scripts/staging-rehearsal.sh down` removes it again.
 
 ---
 
@@ -206,8 +220,8 @@ git pull origin main
 # 2. Build updated images
 docker compose -f docker-compose.prod.yml build
 
-# 3. Apply any additive database migrations
-docker compose -f docker-compose.prod.yml run --rm api alembic upgrade head
+# 3. Apply any additive database migrations (a no-op when there are none)
+docker compose -f docker-compose.prod.yml run --rm api python -m app.core.migrations
 
 # 4. Gracefully restart workers (waiting for in-flight tasks to acknowledge)
 docker compose -f docker-compose.prod.yml up -d --no-deps worker-ai worker-batch worker-notifications worker-exports worker-default celery-beat

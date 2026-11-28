@@ -114,8 +114,8 @@ def _prepare_locked(conn: Connection, *, auto_migrate: bool) -> None:
         if not auto_migrate:
             raise SchemaOutOfDateError(
                 f"The database schema is at revision {current} but this code expects "
-                f"{head}. Run `alembic upgrade head` in backend/ (or set "
-                "DB_AUTO_MIGRATE=true) before starting the API."
+                f"{head}. Run `python -m app.core.migrations` (it runs `alembic upgrade head` "
+                "for you) in backend/, or set DB_AUTO_MIGRATE=true, before starting the API."
             )
         logger.warning("Migrating the database schema from %s to %s", current, head)
         command.upgrade(config, "head")
@@ -123,3 +123,31 @@ def _prepare_locked(conn: Connection, *, auto_migrate: bool) -> None:
     # At head, so this can only add tables that have no migration yet.
     Base.metadata.create_all(conn)
     conn.commit()
+
+
+def main(engine: Engine | None = None) -> int:
+    """Pre-deployment step: ``python -m app.core.migrations``.
+
+    The one command to run before every release, first deploy included. A
+    bare ``alembic upgrade head`` cannot build an empty database (the
+    migration chain starts from a schema that existed before Alembic), while
+    this applies the same rules the API uses at startup: create and stamp a
+    fresh database, migrate one behind head, do nothing at head, and refuse an
+    unversioned one. Exits 1 with the reason when the schema cannot be
+    brought to head.
+    """
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    if engine is None:
+        from app.core.database import engine
+
+    try:
+        prepare_schema(engine, auto_migrate=True)
+    except SchemaOutOfDateError as exc:
+        logger.error("%s", exc)
+        return 1
+    logger.info("Database schema is at revision %s", head_revision())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

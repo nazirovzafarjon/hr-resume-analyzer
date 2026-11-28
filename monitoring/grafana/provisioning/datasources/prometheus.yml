@@ -1,7 +1,17 @@
 apiVersion: 1
 
+# Recreated on every start from this file (it is not editable in the UI).
+# Deleting it first lets an existing installation, whose data source was
+# created without a fixed uid, take the uid below instead of failing with
+# "data source not found".
+deleteDatasources:
+  - name: Prometheus
+    orgId: 1
+
 datasources:
   - name: Prometheus
+    # Dashboards refer to this uid, so renaming the data source cannot break them.
+    uid: prometheus
     type: prometheus
     access: proxy
     url: http://prometheus:9090

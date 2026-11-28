@@ -177,23 +177,34 @@ def _ensure_database() -> None:
         ) from exc
 
 
-def _warn_if_insecure_configuration() -> None:
-    """Warn (never fail) at startup about production-unsafe settings.
+class InsecureConfigurationError(RuntimeError):
+    """The process would serve production traffic with an unsafe setting."""
 
-    Only variable *names* and statuses are logged — never a secret value. A
-    missing or default signing key, or DEBUG left on, are reported so a
-    misconfigured deployment is visible in the logs immediately.
+
+WEAK_SECRET_KEYS = {"", "change-me-in-production", "dev-secret-change-me"}
+
+
+def _check_insecure_configuration() -> None:
+    """Refuse to serve production traffic with a forgeable signing key.
+
+    SECRET_KEY signs every session token: empty, a known default or a short
+    key lets anyone mint a valid token for any account. With DEBUG on (local
+    development) this is only logged; with DEBUG off the API does not start.
+    Only variable *names* are logged, never a secret value.
+
+    Raises:
+        InsecureConfigurationError: DEBUG is off and SECRET_KEY is weak.
     """
-    weak_secrets = {"", "change-me-in-production", "dev-secret-change-me"}
-    if settings.SECRET_KEY in weak_secrets or len(settings.SECRET_KEY) < 32:
+    if settings.SECRET_KEY in WEAK_SECRET_KEYS or len(settings.SECRET_KEY) < 32:
         if settings.DEBUG:
             logger.info(
                 "SECRET_KEY is a development value; set a strong random value for production."
             )
         else:
-            logger.warning(
-                "SECRET_KEY is missing, default, or too short while DEBUG is off. "
-                "Set a strong random SECRET_KEY before serving production traffic."
+            raise InsecureConfigurationError(
+                "SECRET_KEY is missing, a known default, or shorter than 32 characters "
+                "while DEBUG is off. Set a strong random SECRET_KEY, for example "
+                "`python -c \"import secrets; print(secrets.token_urlsafe(48))\"`."
             )
     if settings.DEBUG:
         logger.info("DEBUG is enabled; disable it in production.")
@@ -266,7 +277,7 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         init_sentry()
-        _warn_if_insecure_configuration()
+        _check_insecure_configuration()
         _warn_if_sandbox_sender()
         _ensure_database()
         _prepare_schema_and_seed_superuser()
