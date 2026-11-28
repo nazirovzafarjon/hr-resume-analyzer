@@ -30,6 +30,13 @@ x-backend-environment: &backend-environment
 # The backend image's HEALTHCHECK probes the API on :8000. Workers and beat run
 # the same image without an HTTP server, so each overrides it; otherwise they
 # report "unhealthy" forever and a real failure cannot be told apart.
+# Workers serve their task, AI and batch metrics on :9808 for Prometheus. The
+# forked worker processes share them through files in a per-container tmpfs
+# (prometheus_client multiprocess mode, app/core/celery_metrics.py).
+x-worker-metrics-environment: &worker-metrics-environment
+  PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
+  CELERY_METRICS_PORT: "9808"
+
 x-celery-worker-healthcheck: &celery-worker-healthcheck
   interval: 30s
   timeout: 20s
@@ -251,9 +258,11 @@ services:
         condition: service_healthy
     env_file: *backend-env-file
     environment:
-      <<: *backend-environment
+      <<: [*backend-environment, *worker-metrics-environment]
     volumes:
       - uploads-data:/app/uploads
+    tmpfs:
+      - /tmp/prometheus
     healthcheck:
       <<: *celery-worker-healthcheck
       test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d worker_ai@$$HOSTNAME --timeout 10"]
@@ -282,9 +291,11 @@ services:
         condition: service_healthy
     env_file: *backend-env-file
     environment:
-      <<: *backend-environment
+      <<: [*backend-environment, *worker-metrics-environment]
     volumes:
       - uploads-data:/app/uploads
+    tmpfs:
+      - /tmp/prometheus
     healthcheck:
       <<: *celery-worker-healthcheck
       test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d worker_batch@$$HOSTNAME --timeout 10"]
@@ -313,7 +324,9 @@ services:
         condition: service_healthy
     env_file: *backend-env-file
     environment:
-      <<: *backend-environment
+      <<: [*backend-environment, *worker-metrics-environment]
+    tmpfs:
+      - /tmp/prometheus
     healthcheck:
       <<: *celery-worker-healthcheck
       test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d worker_notifications@$$HOSTNAME --timeout 10"]
@@ -342,9 +355,11 @@ services:
         condition: service_healthy
     env_file: *backend-env-file
     environment:
-      <<: *backend-environment
+      <<: [*backend-environment, *worker-metrics-environment]
     volumes:
       - uploads-data:/app/uploads
+    tmpfs:
+      - /tmp/prometheus
     healthcheck:
       <<: *celery-worker-healthcheck
       test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d worker_exports@$$HOSTNAME --timeout 10"]
@@ -373,9 +388,11 @@ services:
         condition: service_healthy
     env_file: *backend-env-file
     environment:
-      <<: *backend-environment
+      <<: [*backend-environment, *worker-metrics-environment]
     volumes:
       - uploads-data:/app/uploads
+    tmpfs:
+      - /tmp/prometheus
     healthcheck:
       <<: *celery-worker-healthcheck
       test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d worker_default@$$HOSTNAME --timeout 10"]

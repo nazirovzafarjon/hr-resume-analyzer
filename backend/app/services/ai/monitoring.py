@@ -18,6 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.metrics import record_ai_attempt
 from app.crud import ai_analysis_run as run_crud
 from app.models.ai_analysis_run import AIAnalysisRun
 from app.models.ai_provider_config import UserAIProviderConfig
@@ -95,6 +96,12 @@ def record_run(
 ) -> None:
     """Persist one attempt. ``error=None`` means the attempt succeeded."""
     cfg = cfg or {}
+    record_ai_attempt(
+        kind=kind,
+        provider=cfg.get("provider"),
+        duration_ms=duration_ms,
+        failed=error is not None,
+    )
     try:
         run_crud.create_run(
             db,

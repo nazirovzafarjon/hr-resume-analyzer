@@ -8,9 +8,18 @@ from datetime import datetime, timezone
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.core.metrics import record_batch_finished
 from app.crud.query_utils import owner_filter
 from app.models.analysis_batch import AnalysisBatch, AnalysisBatchStatus
 from app.models.analysis_batch_item import AnalysisBatchItem, BatchItemStatus
+
+
+#: A batch in one of these is done; reaching one is counted once (metrics).
+FINAL_STATUSES = (
+    AnalysisBatchStatus.COMPLETED,
+    AnalysisBatchStatus.FAILED,
+    AnalysisBatchStatus.CANCELLED,
+)
 
 
 def create_batch(
@@ -70,6 +79,7 @@ def update_batch(
     finished_at: bool = False,
 ) -> AnalysisBatch:
     """Update batch fields and return the refreshed instance."""
+    finishing = status in FINAL_STATUSES and batch.status not in FINAL_STATUSES
     update_data: dict[str, object] = {}
     if status is not None:
         update_data["status"] = status
@@ -92,6 +102,8 @@ def update_batch(
         setattr(batch, field, value)
 
     db.commit()
+    if finishing:
+        record_batch_finished(status)
     db.refresh(batch)
     return batch
 
@@ -232,6 +244,7 @@ def check_and_complete_batch(db: Session, batch_id: int) -> bool:
 
         event = notifier.queue_batch_result(db, batch)
         db.commit()
+        record_batch_finished(AnalysisBatchStatus.COMPLETED)
         notifier.publish(db, event)
         return True
     db.commit()

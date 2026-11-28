@@ -96,10 +96,24 @@ check() {
   compose exec -T worker-notifications sh -c 'test -n "$EMAIL_FROM" && test "$FRONTEND_BASE_URL" = "https://'"$APP"'"' \
     && ok "notifications worker gets EMAIL_FROM and the public FRONTEND_BASE_URL" || bad "notifications worker misses email settings"
   prom() { compose exec -T prometheus wget -qO- "http://localhost:9090$1" 2>/dev/null || true; }
-  prom /api/v1/targets | grep -q '"health":"up"' \
-    && ok "prometheus scrapes the API" || bad "prometheus has no healthy scrape target"
+  # The API and the five workers; a worker's first scrape can take 15s.
+  up=0
+  for _ in $(seq 1 15); do
+    up=$(prom /api/v1/targets | grep -o '"health":"up"' | wc -l | tr -d ' ')
+    [ "$up" -ge 6 ] && break
+    sleep 2
+  done
+  [ "$up" -ge 6 ] && ok "prometheus scrapes the API and 5 workers" || bad "prometheus: $up healthy targets (want 6)"
   rules=$(prom /api/v1/rules | grep -o '"type":"alerting"' | wc -l | tr -d ' ')
-  [ "$rules" -ge 6 ] && ok "prometheus loaded $rules alert rules" || bad "prometheus loaded $rules alert rules (want 6)"
+  [ "$rules" -ge 7 ] && ok "prometheus loaded $rules alert rules" || bad "prometheus loaded $rules alert rules (want 7)"
+  # Beat queues the outbox scan every 30s: its runs must show up as task metrics.
+  tasks=""
+  for _ in $(seq 1 20); do
+    tasks=$(prom '/api/v1/query?query=celery_task_events_total' | grep -o 'process_outbox_recovery_task' | head -1)
+    [ -n "$tasks" ] && break
+    sleep 3
+  done
+  [ -n "$tasks" ] && ok "worker task metrics reach prometheus" || bad "no celery_task_events_total in prometheus"
   # shellcheck disable=SC2016  # expanded inside the container
   graf() { compose exec -T grafana sh -c 'wget -qO- --header "Authorization: Basic $(printf %s "$GF_SECURITY_ADMIN_USER:$GF_SECURITY_ADMIN_PASSWORD" | base64)" "http://localhost:3000$0"' "$1" 2>/dev/null || true; }
   boards=$(graf '/api/search?type=dash-db' | grep -o '"type":"dash-db"' | wc -l | tr -d ' ')

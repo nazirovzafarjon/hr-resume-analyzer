@@ -64,11 +64,27 @@ Fatal UI errors are caught by `crm/src/components/routing/ErrorBoundary.tsx`, wh
 
 ## 3. Metrics & Prometheus Instrumentation
 
-### 3.1 Exposition Endpoint
-Metrics are exposed at `GET /metrics` in standard Prometheus text format:
+### 3.1 Exposition Endpoints
+Two kinds of targets, both scraped by Prometheus inside the Docker network
+(neither port is published, and nginx does not route `/metrics`):
+
+| Target | Endpoint | Metrics |
+| :--- | :--- | :--- |
+| API (`resume-analyzer-api`) | `api:8000/metrics` | HTTP, database pool |
+| Each Celery worker (`resume-analyzer-workers`) | `worker-*:9808/metrics` | tasks, AI provider requests, resume and batch analyses |
+
 ```bash
-curl -s http://localhost:8000/metrics | head -n 30
+docker compose -f docker-compose.prod.yml exec api curl -s http://localhost:8000/metrics | head -n 30
+docker compose -f docker-compose.prod.yml exec worker-ai curl -s http://localhost:9808/metrics | grep ^celery_
 ```
+
+Celery runs tasks in forked child processes. The workers therefore use
+prometheus_client's multiprocess mode: each process writes its values to a
+per-container tmpfs (`PROMETHEUS_MULTIPROC_DIR`), and the main worker process
+serves their sum on `CELERY_METRICS_PORT` (`app/core/celery_metrics.py`).
+Task metrics are recorded from Celery's signals, so every task is covered;
+the AI and resume counters from the AI monitoring hook (`record_run`), in the
+API and in the workers; batch counters when a batch reaches a final status.
 
 ### 3.2 Metric Catalog
 
@@ -98,9 +114,9 @@ curl -s http://localhost:8000/metrics | head -n 30
 #### Business & AI Operation Metrics
 | Metric Name | Type | Labels | Description |
 | :--- | :--- | :--- | :--- |
-| `resume_analyses_total` | Counter | `status` | Single resume evaluation results (`success`, `failed`) |
-| `batch_analyses_total` | Counter | `status` | Batch analysis completions |
-| `ai_provider_requests_total` | Counter | `provider`, `status` | Outbound AI provider requests and responses |
+| `resume_analyses_total` | Counter | `status` | Resume (application) analyses: `completed`, `failed` |
+| `batch_analyses_total` | Counter | `status` | Batches reaching `completed`, `failed` or `cancelled` (once each) |
+| `ai_provider_requests_total` | Counter | `provider`, `status` | AI provider attempts: `success`, `error`; unknown providers are `other` |
 | `ai_provider_latency_seconds` | Histogram | `provider` | Round-trip latency for LLM inferences |
 
 ---
@@ -174,4 +190,5 @@ When `LOG_FORMAT=json` or `DEBUG=false`, logs are emitted as single-line JSON:
 | **DatabasePoolSaturation** | `Pool usage > 85%` for 2m | `WARNING` | Increase pool size or investigate connection leaks |
 | **HighCeleryTaskFailures** | `Failures > 0.5/s` for 3m | `WARNING` | Check worker logs, inspect Redis broker connectivity |
 | **AIProviderErrorRate** | `AI errors > 0.2/s` for 3m | `WARNING` | Check upstream provider status (OpenRouter, Groq, Gemini) |
+| **CeleryWorkerDown** | a worker's `up == 0` for 2m | `CRITICAL` | `docker compose ps`, worker logs; its queue is not being processed |
 | **BackupFailure** | Last backup > 25h | `CRITICAL` | Inspect backup cron logs and disk space |
