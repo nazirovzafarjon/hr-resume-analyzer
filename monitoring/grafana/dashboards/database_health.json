@@ -14,7 +14,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "db_pool_checked_out / db_pool_size * 100",
+          "expr": "db_pool_checked_out{job=\"resume-analyzer-api\"} / db_pool_size{job=\"resume-analyzer-api\"} * 100",
           "legendFormat": "Pool Saturation %"
         }
       ]
@@ -26,17 +26,17 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "db_pool_checked_out",
+          "expr": "db_pool_checked_out{job=\"resume-analyzer-api\"}",
           "legendFormat": "In Use (Checked Out)"
         },
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "db_pool_checked_in",
+          "expr": "db_pool_checked_in{job=\"resume-analyzer-api\"}",
           "legendFormat": "Idle (Checked In)"
         },
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "db_pool_overflow",
+          "expr": "db_pool_overflow{job=\"resume-analyzer-api\"}",
           "legendFormat": "Overflow Active"
         }
       ]

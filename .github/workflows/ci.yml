@@ -267,6 +267,12 @@ jobs:
           docker compose -f docker-compose.prod.yml -f docker-compose.staging.yml \
             --env-file .env.staging config --quiet
 
+      - name: Check the Prometheus configuration and alert rules
+        run: |
+          image=$(docker compose -f docker-compose.prod.yml config --images | grep '^prom/prometheus:')
+          docker run --rm --entrypoint promtool -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
+            "$image" check config /etc/prometheus/prometheus.yml
+
       - name: Test the production nginx configuration (rendered as on the server)
         run: |
           image=$(docker compose -f docker-compose.prod.yml config --images | grep '^nginx:')

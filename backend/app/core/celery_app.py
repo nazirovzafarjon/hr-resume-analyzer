@@ -135,6 +135,10 @@ celery_app.conf.beat_schedule = {
 }
 
 
+# Task metrics and the workers' /metrics endpoint (signal handlers).
+from app.core import celery_metrics  # noqa: E402,F401
+
+
 def check_celery_broker_health() -> dict[str, Any]:
     """Check connectivity to the Celery broker (Redis).
 
