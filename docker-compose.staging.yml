@@ -19,6 +19,8 @@ services:
     container_name: ra-staging-postgres
   redis:
     container_name: ra-staging-redis
+  backup:
+    container_name: ra-staging-backup
   api:
     container_name: ra-staging-api
     env_file: !override

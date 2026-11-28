@@ -114,7 +114,6 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-resume_analyzer}
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - backups-data:/backups
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB:-resume_analyzer}"]
       interval: 10s
@@ -128,6 +127,49 @@ services:
         reservations:
           cpus: "0.5"
           memory: 512M
+
+  # Nightly backups (scripts/backup/): database and uploads with daily, weekly
+  # and monthly retention, then a restore drill into a scratch database. The
+  # postgres image, so pg_dump always matches the server's major version.
+  # "unhealthy" when the last good run is older than 26 hours.
+  backup:
+    image: postgres:16-alpine
+    container_name: resume-analyzer-backup
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/opt/backup/scheduler.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGDATABASE: ${POSTGRES_DB:-resume_analyzer}
+      UPLOAD_DIR: /data/uploads
+      BACKUP_TIME: ${BACKUP_TIME:-02:30}
+      RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+      RETENTION_WEEKS: ${BACKUP_RETENTION_WEEKS:-4}
+      RETENTION_MONTHS: ${BACKUP_RETENTION_MONTHS:-3}
+    volumes:
+      - ./scripts/backup:/opt/backup:ro
+      - backups-data:/backups
+      - uploads-data:/data/uploads:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "sh", "/opt/backup/healthcheck.sh"]
+      interval: 5m
+      timeout: 10s
+      retries: 1
+      # The first run starts right away; checked every 15s until it is done.
+      start_period: 30m
+      start_interval: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+        reservations:
+          cpus: "0.1"
+          memory: 64M
 
   # Redis Message Broker with AOF (Internal Network Only - No Exposed Public Ports)
   redis:

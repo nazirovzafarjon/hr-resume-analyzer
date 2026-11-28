@@ -286,4 +286,13 @@ jobs:
       - name: Check shell scripts
         run: |
           shellcheck --severity=warning deploy/certbot/certbot-entrypoint.sh \
-            deploy/nginx/40-reload-on-certificate-change.sh scripts/staging-rehearsal.sh
+            deploy/nginx/40-reload-on-certificate-change.sh scripts/staging-rehearsal.sh \
+            scripts/backup/*.sh
+
+      - name: Test backup retention (in the backup service's image)
+        run: |
+          # The database and the backup service use the same image: one name.
+          image=$(docker compose -f docker-compose.prod.yml config --images | grep '^postgres:' | sort -u)
+          [ "$(echo "$image" | wc -l)" = 1 ] || { echo "::error::postgres and backup images differ: $image"; exit 1; }
+          docker run --rm --entrypoint sh -v "$PWD/scripts/backup:/opt/backup:ro" \
+            "$image" /opt/backup/test_retention.sh
