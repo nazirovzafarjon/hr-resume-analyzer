@@ -171,6 +171,42 @@ function ogImage() {
   );
 }
 
+// --- Telegram bot description picture (640x360) ---------------------------------
+// Shown above the Description in an empty chat with the bot. One picture for
+// every language, so the text is short and in all three.
+
+function telegramDescription() {
+  const scale = 4.2; // the page: 151 x 185
+  const markX = 640 - 56 - 36 * scale;
+  const markY = (360 - 44 * scale) / 2;
+  const title = layout(
+    [
+      { text: "Yol", fonts: manrope(800), size: 64, tracking: -0.02, fill: PAPER },
+      { text: "Lab", fonts: manrope(800), size: 64, tracking: -0.02, fill: ORANGE },
+    ],
+    48,
+    148,
+  );
+  const lines = [
+    { text: "AI yordamidagi ishga olish", fonts: inter(500), size: 24, fill: PAPER, y: 198 },
+    { text: "Найм с ИИ · AI-assisted hiring", fonts: inter(400), size: 19, fill: MUTED, y: 232 },
+    { text: "Arizalar · Suhbatlar · Xabarlar", fonts: inter(600), size: 19, fill: ORANGE, y: 290 },
+  ].map(({ y, ...run }) => layout([run], 48, y).svg);
+  return svg(
+    640,
+    360,
+    `<defs><radialGradient id="glow" cx="560" cy="-20" r="380" gradientUnits="userSpaceOnUse">` +
+      `<stop offset="0" stop-color="${ORANGE}" stop-opacity="0.3"/>` +
+      `<stop offset="1" stop-color="${ORANGE}" stop-opacity="0"/></radialGradient></defs>` +
+      `<rect width="640" height="360" fill="#121214"/>` +
+      `<rect width="640" height="360" fill="url(#glow)"/>` +
+      mark(ORANGE, DEEP, `translate(${markX - 14 * scale} ${markY - 10 * scale}) scale(${scale})`) +
+      title.svg +
+      lines.join("") +
+      `<rect y="352" width="640" height="8" fill="${ORANGE}"/>`,
+  );
+}
+
 // --- Write everything ----------------------------------------------------------
 
 function write(rel, data) {
@@ -202,6 +238,8 @@ write("docs/brand/logo-lockup-dark.png", png(lockupDark, 1200));
 
 // Telegram crops bot avatars to a circle; the page sits inside it.
 write("docs/brand/telegram-bot-avatar.png", png(svg(640, 640, squareTile(640)), 640));
+// BotFather wants the description picture at exactly 640 x 360.
+write("docs/brand/telegram-description.png", png(telegramDescription(), 640));
 
 for (const app of ["crm", "landing"]) {
   write(`${app}/public/favicon.svg`, appIcon);

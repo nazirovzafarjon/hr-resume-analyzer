@@ -18,6 +18,7 @@ News' icons, above all as a 16 px favicon.
 | `logo-app-icon.svg`, `logo-app-icon-512.png` | White mark on an orange rounded tile: avatars, app stores, favicons |
 | `logo-mark-black.svg`, `logo-mark-white.svg` | One-colour versions (print, engraving, photos); the fold is cut out by a thin gap |
 | `telegram-bot-avatar.png` | 640 × 640 profile photo for the Telegram bot (see below) |
+| `telegram-description.png` | 640 × 360 description picture, shown in an empty chat with the bot (see below) |
 
 All text in these files is converted to outlines, so they render the same
 everywhere without the font installed.
@@ -69,14 +70,24 @@ landing, the email header).
   start with `backend/app/assets/brand/logo-lockup.png`; PDF, Word and Excel
   table headers use the brand orange.
 
-### Telegram bot photo and name
+### Telegram bot profile
 
-The bot's profile photo is a one-off step in
-[@BotFather](https://t.me/BotFather): send `/setuserpic`, pick the bot and
-upload `docs/brand/telegram-bot-avatar.png`. Telegram crops it to a circle;
-the page stays inside it. Send `/setname` there too, so the bot's display
-name reads "YolLab" (the greeting texts in `backend/app/bot/texts.py`
-already do).
+The bot sets its own name, About (short description), Description and
+command menu on every start, in Uzbek, Russian and English, with Uzbek as
+the default for other languages. The texts live in
+`backend/app/bot/profile.py`, so a new bot token needs nothing more from
+BotFather for them.
+
+The two pictures can only be uploaded in [@BotFather](https://t.me/BotFather)
+(`/mybots` → the bot → Edit Bot):
+
+- **Edit Botpic:** `docs/brand/telegram-bot-avatar.png`. Telegram crops it to a
+  circle; the page stays inside it.
+- **Edit Description Picture:** `docs/brand/telegram-description.png`
+  (exactly 640 × 360, as BotFather requires).
+
+Leave **Edit Privacy Policy** until the landing's `/privacy` page holds the
+real policy, then give BotFather that page's address.
 
 The same image (or `og-image.png`) can be uploaded as the GitHub repository's
 social preview under Settings → General.
