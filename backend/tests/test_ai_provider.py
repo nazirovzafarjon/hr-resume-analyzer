@@ -235,6 +235,24 @@ class TestConnectionTest:
         assert SECRET not in body["message"]
         assert "Unknown model for key ••••" in body["message"]
 
+    def test_shows_why_the_credentials_were_rejected(self, client, user):
+        # What OpenRouter answers (401) for a key past its expiry date.
+        body = self._fail_with(
+            client, user["headers"], AIProviderAuthError(provider_reason="API key expired.")
+        )
+
+        assert body["ok"] is False
+        assert body["message"] == (
+            f"{service.TEST_REJECTED} {service.TEST_PROVIDER_SAID} API key expired."
+        )
+
+    def test_rejected_credentials_mask_an_echoed_key(self, client, user):
+        error = AIProviderAuthError(provider_reason=f"Incorrect API key provided: {SECRET}")
+        body = self._fail_with(client, user["headers"], error)
+
+        assert SECRET not in body["message"]
+        assert body["message"].endswith("Incorrect API key provided: ••••")
+
     def test_other_failures_do_not_show_a_reason(self, client, user):
         error = AIServiceError("down", status_code=503, provider_reason="upstream exploded")
         body = self._fail_with(client, user["headers"], error)

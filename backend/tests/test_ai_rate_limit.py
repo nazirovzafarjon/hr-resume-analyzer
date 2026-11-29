@@ -753,6 +753,22 @@ class TestProviderErrorBodyLogging:
         assert excinfo.value.provider_reason == "No endpoints found matching the model you requested."
         assert excinfo.value.message == "AI provider rejected the request. Please check your configuration."
 
+    @pytest.mark.parametrize(
+        ("status", "message"),
+        [(401, "AI service authentication failed."), (403, "AI provider access forbidden.")],
+    )
+    def test_auth_errors_carry_the_provider_reason(self, status, message):
+        fake = _FakeResponse(status_code=status, json_data={"error": {"message": "API key expired."}})
+        mock_client = _mock_client_with_response(fake)
+        cfg = _make_cfg()
+        with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
+             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+            mock_settings.ai_provider_config.return_value = cfg
+            with pytest.raises(AIProviderAuthError) as excinfo:
+                _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
+        assert excinfo.value.provider_reason == "API key expired."
+        assert excinfo.value.message == message
+
     def test_error_reason_never_includes_user_vacancy_content(self):
         # The reason comes only from the provider body, not from our request
         # payload, so vacancy text must never show up in it.

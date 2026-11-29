@@ -129,8 +129,10 @@ class AIProviderUnavailableError(AIServiceError):
 class AIProviderAuthError(AIServiceError):
     """The AI provider rejected our credentials."""
 
-    def __init__(self, message: str = "AI service authentication failed.") -> None:
-        super().__init__(message, status_code=502)
+    def __init__(
+        self, message: str = "AI service authentication failed.", *, provider_reason: str | None = None
+    ) -> None:
+        super().__init__(message, status_code=502, provider_reason=provider_reason)
 
 
 class AIInvalidResponseError(AIServiceError):
@@ -763,7 +765,7 @@ async def _make_request_with_retry(
                     status_code,
                     reason,
                 )
-                raise AIProviderAuthError()
+                raise AIProviderAuthError(provider_reason=reason)
             elif status_code == 403:
                 logger.error(
                     "AI provider forbidden (provider=%s, status=%s, reason=%s)",
@@ -771,7 +773,7 @@ async def _make_request_with_retry(
                     status_code,
                     reason,
                 )
-                raise AIProviderAuthError("AI provider access forbidden.")
+                raise AIProviderAuthError("AI provider access forbidden.", provider_reason=reason)
             elif status_code == 400:
                 logger.error(
                     "AI provider returned bad request (provider=%s, status=%s, reason=%s)",
