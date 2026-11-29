@@ -55,6 +55,18 @@ class IssuedLinkToken:
 
 
 @dataclass(frozen=True)
+class LinkResult:
+    """A new link, and the email of the account of the same kind it pushed out.
+
+    ``replaced_email`` is set when this Telegram user was linked to another
+    account of the same kind before (one HR and one candidate link at most).
+    """
+
+    link: TelegramLink
+    replaced_email: str | None = None
+
+
+@dataclass(frozen=True)
 class TelegramProfile:
     """What the bot knows about the Telegram user who sent ``/start``."""
 
@@ -171,7 +183,23 @@ def _resolve_owner(db: Session, token: TelegramLinkToken) -> Owner | None:
     return candidate_crud.get_by_id(db, token.candidate_account_id)
 
 
-def consume_link_token(db: Session, raw_token: str, profile: TelegramProfile) -> TelegramLink:
+def _replaced_email(db: Session, owner: Owner, kind: TelegramAccountKind, telegram_user_id: int) -> str | None:
+    """Email of another account of ``kind`` this Telegram user is linked to now."""
+    previous = (
+        db.query(TelegramLink)
+        .filter(TelegramLink.telegram_user_id == telegram_user_id, TelegramLink.kind == kind)
+        .one_or_none()
+    )
+    if previous is None:
+        return None
+    previous_id = previous.user_id if kind == TelegramAccountKind.HR else previous.candidate_account_id
+    if previous_id == owner.id:
+        return None
+    previous_owner = owner_of(db, previous)
+    return previous_owner.email if previous_owner is not None else None
+
+
+def consume_link_token(db: Session, raw_token: str, profile: TelegramProfile) -> LinkResult:
     """Link the Telegram user behind ``profile`` to the token's account.
 
     Raises ``LinkTokenError`` with code ``invalid`` (unknown or already used),
@@ -196,6 +224,7 @@ def consume_link_token(db: Session, raw_token: str, profile: TelegramProfile) ->
         raise LinkTokenError("inactive")
 
     token.used_at = now
+    replaced_email = _replaced_email(db, owner, token.kind, profile.telegram_user_id)
     # Re-linking replaces: drop this account's old chat and any other account
     # of the same kind that this Telegram user was linked to before.
     db.query(TelegramLink).filter(
@@ -220,7 +249,7 @@ def consume_link_token(db: Session, raw_token: str, profile: TelegramProfile) ->
     db.commit()
     db.refresh(link)
     _audit(db, owner, AuditAction.TELEGRAM_LINKED, link)
-    return link
+    return LinkResult(link=link, replaced_email=replaced_email)
 
 
 def links_for_telegram_user(db: Session, telegram_user_id: int) -> list[TelegramLink]:
@@ -258,9 +287,17 @@ def touch(db: Session, telegram_user_id: int, chat_id: int) -> None:
     db.commit()
 
 
-def unlink_telegram_user(db: Session, telegram_user_id: int) -> int:
-    """Remove every link of a Telegram user (the bot's ``/unlink``). Returns the count."""
-    links = db.query(TelegramLink).filter(TelegramLink.telegram_user_id == telegram_user_id).all()
+def unlink_telegram_user(
+    db: Session, telegram_user_id: int, kind: TelegramAccountKind | None = None
+) -> int:
+    """Remove a Telegram user's links (the bot's ``/unlink``). Returns the count.
+
+    ``kind`` limits it to the HR or the candidate link; ``None`` removes both.
+    """
+    query = db.query(TelegramLink).filter(TelegramLink.telegram_user_id == telegram_user_id)
+    if kind is not None:
+        query = query.filter(TelegramLink.kind == kind)
+    links = query.all()
     owners = [owner_of(db, link) for link in links]
     for link in links:
         db.delete(link)
