@@ -51,6 +51,20 @@ _GEMINI_CHAT_ENDPOINT = ":generateContent"
 # pass their own, larger budget through ``_build_payload``).
 _DEFAULT_MAX_TOKENS = 1000
 
+# Gemini models think before they answer, and the thinking tokens count against
+# ``maxOutputTokens``: with a 1000-token budget gemini-3.5-flash spent ~950 on
+# thinking and the JSON answer was cut off after ~40 tokens. Gemini requests
+# therefore get this much room for thinking on top of the answer budget. Only
+# tokens actually generated are billed, so the larger cap costs nothing extra.
+_GEMINI_THINKING_HEADROOM = 8192
+
+# Gemini 3.x models accept ``thinkingLevel: "low"`` ("minimal" is not available
+# on every 3.x model), which keeps extraction-style prompts fast. Gemma models on
+# the same API reject any ``thinkingConfig`` with a 400, and older Gemini models
+# reject ``thinkingLevel``, so it is only sent to this family; the others rely
+# on the headroom above.
+_GEMINI_LOW_THINKING_MODEL_RE = re.compile(r"^(?:models/)?gemini-3(?:\.\d+)?-")
+
 # A single shared AsyncClient keeps connections alive across calls.
 _client: httpx.AsyncClient | None = None
 
@@ -442,6 +456,15 @@ def _build_payload(
     model = cfg["model"]
 
     if provider == "gemini":
+        generation_config: dict[str, Any] = {
+            "temperature": 0.1,
+            # Thinking tokens count against this cap (see the headroom note).
+            "maxOutputTokens": max_tokens + _GEMINI_THINKING_HEADROOM,
+            # JSON mode, like ``response_format`` for OpenAI-compatible APIs.
+            "responseMimeType": "application/json",
+        }
+        if _GEMINI_LOW_THINKING_MODEL_RE.match(model or ""):
+            generation_config["thinkingConfig"] = {"thinkingLevel": "low"}
         return {
             "contents": [
                 {
@@ -450,10 +473,7 @@ def _build_payload(
                     ]
                 }
             ],
-            "generationConfig": {
-                "temperature": 0.1,
-                "maxOutputTokens": max_tokens,
-            },
+            "generationConfig": generation_config,
         }
 
     if provider == "anthropic":
@@ -502,6 +522,61 @@ def _build_endpoint_url(cfg: dict[str, Any]) -> str:
     return f"{base_url}{_OPENAI_CHAT_ENDPOINT}"
 
 
+def _parse_gemini_response(response_data: Any, model: str | None) -> str:
+    """Return the answer text of a Gemini ``generateContent`` reply.
+
+    The answer is every non-thought text part joined: some models (Gemma) send
+    their thinking first as a ``"thought": true`` part, so ``parts[0]`` is not
+    always the answer. ``finishReason`` is checked so a reply cut off at
+    ``maxOutputTokens`` is logged as such instead of only as invalid JSON later.
+    """
+    try:
+        candidates = response_data.get("candidates")
+        if not candidates or not isinstance(candidates, list):
+            logger.error("Gemini response missing candidates: %s", json.dumps(response_data, ensure_ascii=False)[:300])
+            raise AIInvalidResponseError()
+        candidate = candidates[0]
+        finish_reason = candidate.get("finishReason")
+        parts = (candidate.get("content") or {}).get("parts") or []
+        text = "".join(
+            part["text"]
+            for part in parts
+            if not part.get("thought") and isinstance(part.get("text"), str)
+        )
+    except (AttributeError, KeyError, IndexError, TypeError) as exc:
+        logger.error("Gemini response missing expected shape: %s", json.dumps(response_data, ensure_ascii=False)[:300])
+        raise AIInvalidResponseError() from exc
+
+    if finish_reason == "MAX_TOKENS":
+        usage = response_data.get("usageMetadata")
+        usage = usage if isinstance(usage, dict) else {}
+        logger.warning(
+            "Gemini reply cut off at maxOutputTokens (finishReason=MAX_TOKENS): "
+            "model=%s thoughts_tokens=%s answer_tokens=%s answer_chars=%d",
+            model,
+            usage.get("thoughtsTokenCount"),
+            usage.get("candidatesTokenCount"),
+            len(text),
+        )
+    elif finish_reason not in (None, "STOP"):
+        logger.warning(
+            "Gemini stopped before finishing its answer: model=%s finishReason=%s",
+            model,
+            finish_reason,
+        )
+
+    if not parts:
+        logger.error("Gemini response has no text parts: model=%s finishReason=%s", model, finish_reason)
+        raise AIInvalidResponseError()
+    if not text.strip():
+        if finish_reason == "MAX_TOKENS":
+            # Thinking used the whole budget; asking again would end the same way.
+            raise AIInvalidResponseError()
+        logger.warning("Gemini returned empty message content: model=%s", model)
+        raise AIEmptyResponseError(model)
+    return text
+
+
 def _parse_response(response: httpx.Response, cfg: dict[str, Any]) -> str:
     """Extract the AI response text from the provider response.
 
@@ -520,24 +595,7 @@ def _parse_response(response: httpx.Response, cfg: dict[str, Any]) -> str:
         raise AIInvalidResponseError()
 
     if provider == "gemini":
-        try:
-            candidates = response_data.get("candidates")
-            if not candidates or not isinstance(candidates, list):
-                logger.error("Gemini response missing candidates: %s", json.dumps(response_data, ensure_ascii=False)[:300])
-                raise AIInvalidResponseError()
-            content = candidates[0].get("content", {})
-            parts = content.get("parts", [])
-            if not parts:
-                logger.error("Gemini response has no text parts")
-                raise AIInvalidResponseError()
-            text = parts[0].get("text", "")
-        except (KeyError, IndexError, TypeError) as exc:
-            logger.error("Gemini response missing expected shape: %s", json.dumps(response_data, ensure_ascii=False)[:300])
-            raise AIInvalidResponseError() from exc
-        if not isinstance(text, str) or not text.strip():
-            logger.warning("Gemini returned empty message content: model=%s", cfg.get("model"))
-            raise AIEmptyResponseError(cfg.get("model"))
-        return text
+        return _parse_gemini_response(response_data, cfg.get("model"))
 
     if provider == "anthropic":
         try:
