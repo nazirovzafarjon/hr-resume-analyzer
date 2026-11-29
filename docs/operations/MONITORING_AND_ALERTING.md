@@ -2,7 +2,7 @@
 
 ## 1. Observability Architecture Overview
 
-The Resume Analyzer production observability stack consists of three complementary pillars:
+The SaraLab production observability stack consists of three complementary pillars:
 
 ```
 +--------------------------------------------------------------------------+

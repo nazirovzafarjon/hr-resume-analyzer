@@ -10,7 +10,7 @@ VALID_PAYLOAD = {
     "first_name": "Ada",
     "last_name": "Lovelace",
     "email": "ada@example.com",
-    "message": "Hello! I'd like a demo of Resume Analyzer for our team.",
+    "message": "Hello! I'd like a demo of SaraLab for our team.",
 }
 
 

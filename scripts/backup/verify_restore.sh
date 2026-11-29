@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Resume Analyzer - restore drill
+# SaraLab - restore drill
 # ==============================================================================
 # A backup is only as good as its last successful restore. This restores the
 # newest database backup into a scratch database next to the live one

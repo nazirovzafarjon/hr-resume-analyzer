@@ -399,7 +399,7 @@ export default function SettingsPage() {
       )}
 
       {activeTab === "appearance" && (
-        <Card title={t("settings.appearance") || "Appearance"} subtitle={t("appearance.title") || "Choose how Resume Analyzer looks to you."}>
+        <Card title={t("settings.appearance") || "Appearance"} subtitle={t("appearance.title") || "Choose how SaraLab looks to you."}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "var(--space-lg)" }}>
             {themes.map((item) => {
               const Icon = item.icon;

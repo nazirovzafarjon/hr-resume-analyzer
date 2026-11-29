@@ -1,6 +1,6 @@
-# Resume Analyzer — Landing site
+# SaraLab — Landing site
 
-The public marketing site for Resume Analyzer. It is a separate Vite + React +
+The public marketing site for SaraLab. It is a separate Vite + React +
 TypeScript app next to the CRM (`crm/`) and the API (`backend/`).
 
 ```text

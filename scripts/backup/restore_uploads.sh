@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Resume Analyzer - Upload Storage Restore Script
+# SaraLab - Upload Storage Restore Script
 # ==============================================================================
 # Restores uploaded candidate resumes and profiles from a backup archive (.tar.gz)
 # after verifying its cryptographic checksum.

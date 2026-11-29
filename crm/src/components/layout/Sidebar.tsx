@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import Tooltip from "../ui/Tooltip";
 import BrandMark from "../brand/BrandMark";
+import BrandName from "../brand/BrandName";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
@@ -175,7 +176,7 @@ export default function Sidebar({
               className={`sidebar-brand-mark${isAdminShell ? " brand-mark--admin" : ""}`}
             />
             <span className="sidebar-brand-text">
-              <span className="sidebar-brand-name">{t("app.name")}</span>
+              <BrandName className="sidebar-brand-name" />
               <span className="sidebar-brand-tag">
                 {isAdminShell ? t("admin.nav.tagline") : t("app.tagline")}
               </span>

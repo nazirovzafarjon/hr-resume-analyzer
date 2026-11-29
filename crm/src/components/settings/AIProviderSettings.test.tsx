@@ -43,7 +43,7 @@ describe("AIProviderSettings status", () => {
 
   it("shows the platform default when a fallback exists", async () => {
     renderWith({ required: false });
-    expect(await screen.findByText("Using the default Resume Analyzer AI provider")).toBeTruthy();
+    expect(await screen.findByText("Using the default SaraLab AI provider")).toBeTruthy();
     expect(screen.queryByText(/run only with your own provider/)).toBeNull();
     expect(screen.getByText(/default AI provider is used/)).toBeTruthy();
   });

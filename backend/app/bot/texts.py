@@ -9,7 +9,7 @@ from app.services.telegram.linking import normalize_language
 TEXTS: dict[str, dict[str, str]] = {
     "uz": {
         "welcome": (
-            "👋 Assalomu alaykum! Bu <b>Resume Analyzer</b> boti.\n\n"
+            "👋 Assalomu alaykum! Bu <b>SaraLab</b> boti.\n\n"
             "Bot orqali arizalar va ularning holati haqida xabar olasiz. "
             "Ulash uchun saytga kiring va <b>Sozlamalar → Telegram</b> (HR) yoki "
             "<b>Profil → Telegram</b> (nomzod) bo'limidagi «Telegramni ulash» tugmasini bosing.\n\n"
@@ -238,7 +238,7 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "ru": {
         "welcome": (
-            "👋 Здравствуйте! Это бот <b>Resume Analyzer</b>.\n\n"
+            "👋 Здравствуйте! Это бот <b>SaraLab</b>.\n\n"
             "Здесь вы будете получать уведомления о заявках и их статусе. "
             "Чтобы подключить аккаунт, откройте сайт и нажмите «Подключить Telegram» в разделе "
             "<b>Настройки → Telegram</b> (HR) или <b>Профиль → Telegram</b> (кандидат).\n\n"
@@ -467,7 +467,7 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "en": {
         "welcome": (
-            "👋 Hello! This is the <b>Resume Analyzer</b> bot.\n\n"
+            "👋 Hello! This is the <b>SaraLab</b> bot.\n\n"
             "You will get notifications about applications and their status here. "
             "To connect your account, open the website and press “Connect Telegram” in "
             "<b>Settings → Telegram</b> (HR) or <b>Profile → Telegram</b> (candidate).\n\n"

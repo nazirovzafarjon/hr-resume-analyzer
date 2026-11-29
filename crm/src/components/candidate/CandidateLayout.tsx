@@ -5,6 +5,7 @@ import ThemeToggle from "../ui/ThemeToggle";
 import HelpWidget from "../support/HelpWidget";
 import LanguageSelector from "../ui/LanguageSelector";
 import BrandMark from "../brand/BrandMark";
+import BrandName from "../brand/BrandName";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { useCandidateAuth } from "../../context/CandidateAuthContext";
 import { candidateImageUrl } from "./portalFormat";
@@ -56,7 +57,7 @@ export default function CandidateLayout({ children }: { children: ReactNode }) {
           <NavLink to="/candidate" className="portal-brand" end>
             <BrandMark className="auth-brand-mark" />
             <span className="portal-brand-text">
-              <span className="portal-brand-name">{t("app.name")}</span>
+              <BrandName className="portal-brand-name" />
               <span className="portal-brand-tag">{t("portal.tagline")}</span>
             </span>
           </NavLink>

@@ -1,4 +1,4 @@
-const SITE_NAME = "Resume Analyzer";
+const SITE_NAME = "SaraLab";
 
 type OpenGraph = {
   title?: string;

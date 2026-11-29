@@ -1,4 +1,4 @@
-// Renders every derived Resume Analyzer brand file from the mark geometry
+// Renders every derived SaraLab brand file from the mark geometry
 // below: the logo kit in docs/brand/, the favicons and app icons of both
 // frontends, and the landing's Open Graph image. Text is converted to
 // outlines, so no output depends on fonts installed where it is displayed.
@@ -24,13 +24,16 @@ const INK = "#18181b";
 const PAPER = "#fafaf9";
 const MUTED = "#a1a1aa";
 
-// "Folded R": an R whose top-right corner is folded like a page.
+// "Folded S": an S whose top stroke ends in a folded page corner.
 // 64-unit grid; the letter spans x 14..50, y 10..54 (centred on 32,32).
-// Keep in sync with BrandMark.tsx in crm/ and landing/.
+// Vertical strokes are 10 units wide, horizontal ones 9 high; the four
+// turns of the S are rounded, the bottom-left end is square.
+// Keep in sync with BrandMark.tsx in crm/ and landing/ and crm/index.html.
 const LETTER =
-  "M14 10H40L48 18V26C48 31.2 44.7 35 40.3 35.8L50 54H38.8L29.9 36.4H24V54H14Z" +
-  "M24 19H35.5C37.4 19 39 20.6 39 22.5V23.5C39 25.4 37.4 27 35.5 27H24Z";
-const FOLD = "M40 10V18H48Z";
+  "M22 10H41L50 19H27C25.34 19 24 20.34 24 22V24.5C24 26.16 25.34 27.5 27 27.5H42" +
+  "C46.42 27.5 50 31.08 50 35.5V46C50 50.42 46.42 54 42 54H14V45H37C38.66 45 40 43.66 40 42V39.5" +
+  "C40 37.84 38.66 36.5 37 36.5H22C17.58 36.5 14 32.92 14 28.5V18C14 13.58 17.58 10 22 10Z";
+const FOLD = "M41 10V19H50Z";
 const TILE_SCALE = 0.8; // letter size inside the app-icon tile
 
 // --- SVG helpers -----------------------------------------------------------
@@ -112,13 +115,13 @@ function layout(runs, x, baseline) {
 
 const capHeight = (f) => f.tables.os2.sCapHeight / f.unitsPerEm;
 
-// --- Lockup: mark + "Resume Analyzer" in Manrope ----------------------------
+// --- Lockup: mark + "SaraLab" in Manrope, "Lab" in the brand orange ----------------------------
 
 function lockup(textColor) {
   const size = 100;
   const bold = manrope(800);
   const cap = capHeight(bold[0]) * size;
-  const markScale = (cap * 1.5) / 44; // the R stands 1.5x the cap height
+  const markScale = (cap * 1.5) / 44; // the S stands 1.5x the cap height
   const pad = 8;
   const markLeft = pad - 14 * markScale;
   const capTop = pad + (44 * markScale - cap) / 2;
@@ -126,8 +129,8 @@ function lockup(textColor) {
   const textX = pad + 36 * markScale + 0.5 * size;
   const text = layout(
     [
-      { text: "Resume ", fonts: bold, size, tracking: -0.02, fill: textColor },
-      { text: "Analyzer", fonts: manrope(500), size, tracking: -0.02, fill: textColor },
+      { text: "Sara", fonts: bold, size, tracking: -0.02, fill: textColor },
+      { text: "Lab", fonts: bold, size, tracking: -0.02, fill: ORANGE },
     ],
     textX,
     baseline,
@@ -142,8 +145,8 @@ function lockup(textColor) {
 function ogImage() {
   const title = layout(
     [
-      { text: "Resume ", fonts: manrope(800), size: 92, tracking: -0.02, fill: PAPER },
-      { text: "Analyzer", fonts: manrope(500), size: 92, tracking: -0.02, fill: PAPER },
+      { text: "Sara", fonts: manrope(800), size: 92, tracking: -0.02, fill: PAPER },
+      { text: "Lab", fonts: manrope(800), size: 92, tracking: -0.02, fill: ORANGE },
     ],
     80,
     318,
