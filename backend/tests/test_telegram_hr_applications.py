@@ -171,7 +171,7 @@ def test_start_home_screen_offers_quick_actions(hr):
     text = actions.start(_profile(), None)
     assert "Assalomu alaykum" in text
     callbacks = [button["callback_data"] for row in actions.home_buttons(_profile()) for button in row]
-    assert callbacks == ["hr:ls:all:0:0", "hr:new:0", "hr:jl:0", "hr:ivl:today:0", "hr:st:7d", "cfg:open"]
+    assert callbacks == ["hr:ls:all:0:0", "hr:new:0", "hr:jl:0", "hr:ivl:today:0", "hr:st:7d", "cfg:open:hr"]
 
 
 def test_applications_entry_for_hr_and_candidate(client, hr, job):
@@ -209,7 +209,7 @@ def test_card_offers_resume_form_and_analysis(hr, job):
     assert f"hr:cv:{application_id}:2" in callbacks
     assert f"hr:fa:{application_id}:2" in callbacks
     assert f"hr:ai:{application_id}:2" in callbacks
-    assert callbacks[-1] == "hr:back:2"
+    assert callbacks[-2:] == ["hr:back:2", "home:hr"]
 
     _completed(application_id)
     callbacks = _callbacks(actions.hr_application_detail(_profile(), application_id))
@@ -275,7 +275,7 @@ def test_form_answers(hr, job):
     assert "Python, SQL" in reply.text and "&lt;script&gt;" in reply.text
     assert "✓" in reply.text and "<b>Portfolio</b>\n—" in reply.text
     assert "resumes/x.pdf" not in reply.text
-    assert _callbacks(reply) == [f"hr:app:{application_id}:1"]
+    assert _callbacks(reply) == [f"hr:app:{application_id}:1", "home:hr"]
 
 
 def test_form_answers_when_there_are_none(hr, job):
@@ -295,7 +295,7 @@ def test_analysis_summary(hr, job):
     assert "• FastAPI &lt;APIs&gt;" in reply.text
     assert "• Kubernetes" in reply.text and "• Short tenures" in reply.text
     assert "Rezyume matnini o'qib bo'lmadi" not in reply.text
-    assert _callbacks(reply) == [f"hr:air:{application_id}:1", f"hr:app:{application_id}:1"]
+    assert _callbacks(reply) == [f"hr:air:{application_id}:1", f"hr:app:{application_id}:1", "home:hr"]
 
 
 def test_analysis_summary_without_resume_text(hr, job):

@@ -38,6 +38,7 @@ def _profile(message: Message, user=None) -> TelegramProfile:
 
 
 async def _reply(message: Message, action: Callable[..., str], *args) -> None:
+    """Send a text-only answer, with the "Main menu" button under it."""
     if message.from_user is None:
         return
     profile = _profile(message)
@@ -46,7 +47,11 @@ async def _reply(message: Message, action: Callable[..., str], *args) -> None:
     except Exception:  # noqa: BLE001 -- never leave the user without an answer
         logger.exception("Bot command failed")
         text = t(profile.language_code, "error")
-    await message.answer(text, disable_web_page_preview=True)
+    await message.answer(text, reply_markup=_home_markup(profile.language_code), disable_web_page_preview=True)
+
+
+def _home_markup(language_code: str | None) -> InlineKeyboardMarkup | None:
+    return _keyboard([actions.home_row(language_code)])
 
 
 @router.message(CommandStart())
@@ -178,17 +183,22 @@ async def on_settings(message: Message) -> None:
 
 @router.callback_query(F.data.startswith("cfg:"))
 async def on_settings_callback(query: CallbackQuery) -> None:
-    """``cfg:<kind>:<key>`` flips one notification switch of this user's own link."""
+    """Settings buttons.
+
+    * ``cfg:open[:<role>]`` -- the "Settings" button of a home menu (the role
+      is the menu to return to)
+    * ``cfg:<kind>:<key>[:<role>]`` -- flip one notification switch of this
+      user's own link
+    """
     if query.message is None:
         await _answer(query)
         return
     profile = _profile(query.message, query.from_user)
     parts = query.data.split(":")
-    if parts == ["cfg", "open"]:
-        # The "Settings" button of the /start home screen.
-        reply = await _run(profile, actions.settings_page, profile)
-    elif len(parts) == 3:
-        reply = await _run(profile, actions.toggle_setting, profile, parts[1], parts[2])
+    if parts[1:2] == ["open"] and len(parts) <= 3:
+        reply = await _run(profile, actions.settings_page, profile, *parts[2:])
+    elif len(parts) in (3, 4):
+        reply = await _run(profile, actions.toggle_setting, profile, *parts[1:])
     else:
         await _answer(query)
         return
@@ -232,8 +242,22 @@ async def on_cancel(message: Message, state: FSMContext) -> None:
         return
     waiting = await state.get_state()
     await state.set_state(None)
+    await _close_question(message, state)
     key = "cancelled" if waiting else "nothing_to_cancel"
-    await message.answer(t(message.from_user.language_code, key))
+    lang = message.from_user.language_code
+    await message.answer(t(lang, key), reply_markup=_home_markup(lang))
+
+
+@router.callback_query(F.data == actions.CANCEL_INPUT)
+async def on_cancel_callback(query: CallbackQuery, state: FSMContext) -> None:
+    """The cancel button under a question: same as /cancel, the card above stays."""
+    if query.message is None:
+        await _answer(query)
+        return
+    waiting = await state.get_state()
+    await state.set_state(None)
+    key = "cancelled" if waiting else "nothing_to_cancel"
+    await _show(query, actions.Reply(t(query.from_user.language_code, key)))
 
 
 @router.message(MeetingLink.waiting, F.text, ~F.text.startswith("/"))
@@ -247,6 +271,7 @@ async def on_meeting_link(message: Message, state: FSMContext) -> None:
     )
     if not reply.awaiting_input:
         await state.set_state(None)
+        await _close_question(message, state)
     await message.answer(reply.text, reply_markup=_keyboard(reply.buttons), disable_web_page_preview=True)
 
 
@@ -267,6 +292,7 @@ async def on_interview_note(message: Message, state: FSMContext) -> None:
     )
     if not reply.awaiting_input:
         await state.set_state(None)
+        await _close_question(message, state)
     await message.answer(reply.text, reply_markup=_keyboard(reply.buttons), disable_web_page_preview=True)
 
 
@@ -278,6 +304,7 @@ async def on_search_text(message: Message, state: FSMContext) -> None:
     reply = await _run(profile, actions.hr_search, profile, message.text, 0)
     if not reply.awaiting_input:
         await state.set_state(None)
+        await _close_question(message, state)
         await _remember_list(state, ["sr", message.text])
     await message.answer(reply.text, reply_markup=_keyboard(reply.buttons), disable_web_page_preview=True)
 
@@ -357,9 +384,7 @@ async def on_hr_callback(query: CallbackQuery, state: FSMContext) -> None:
             if reply.awaiting_input:
                 await state.set_state(MeetingLink.waiting)
                 await state.update_data(interview_id=interview_id, page=page)
-                # Keep the card; ask in a new message the answer goes under.
-                await query.message.answer(reply.text)
-                await _answer(query)
+                await _ask(query, reply, state)
                 return
         elif parts[1] == "new":
             await _remember_list(state, ["ls", "new", 0])
@@ -376,8 +401,7 @@ async def on_hr_callback(query: CallbackQuery, state: FSMContext) -> None:
             reply = await _run(profile, actions.hr_search_prompt, profile)
             if reply.awaiting_input:
                 await state.set_state(Search.waiting)
-                await query.message.answer(reply.text)
-                await _answer(query)
+                await _ask(query, reply, state)
                 return
         elif parts[1] == "cv":
             reply = await _run(profile, actions.hr_resume, profile, int(parts[2]), int(parts[3]))
@@ -416,9 +440,7 @@ async def on_hr_callback(query: CallbackQuery, state: FSMContext) -> None:
             if reply.awaiting_input:
                 await state.set_state(InterviewNote.waiting)
                 await state.update_data(note_interview_id=interview_id, note_tab=tab, note_page=page)
-                # Keep the card; ask in a new message the answer goes under.
-                await query.message.answer(reply.text)
-                await _answer(query)
+                await _ask(query, reply, state)
                 return
         elif parts[1] == "st":
             reply = await _run(profile, actions.hr_stats, profile, parts[2])
@@ -464,6 +486,30 @@ async def _show(query: CallbackQuery, reply: "actions.Reply") -> None:
     await _answer(query)
 
 
+async def _ask(query: CallbackQuery, reply: "actions.Reply", state: FSMContext) -> None:
+    """Ask for a typed answer in a new message (with its cancel button); the card stays."""
+    sent = await query.message.answer(
+        reply.text, reply_markup=_keyboard(reply.buttons), disable_web_page_preview=True
+    )
+    # Remembered so the cancel button can be taken off once the question is answered.
+    await state.update_data(question_id=getattr(sent, "message_id", None))
+    await _answer(query)
+
+
+async def _close_question(message: Message, state: FSMContext) -> None:
+    """Take the cancel button off the question that was just answered or cancelled."""
+    question_id = (await state.get_data()).get("question_id")
+    if not isinstance(question_id, int):
+        return
+    await state.update_data(question_id=None)
+    try:
+        await message.bot.edit_message_reply_markup(
+            chat_id=message.chat.id, message_id=question_id, reply_markup=None
+        )
+    except TelegramBadRequest:
+        pass  # already edited, or too old to edit: the button just stays
+
+
 async def _send(query: CallbackQuery, reply: "actions.Reply") -> None:
     """Send a reply as a new message (a document when it carries one)."""
     if reply.document is not None:
@@ -485,7 +531,7 @@ async def _run(profile: TelegramProfile, action, *args) -> "actions.Reply":
         return await asyncio.to_thread(action, *args)
     except Exception:  # noqa: BLE001 -- never leave the user without an answer
         logger.exception("Bot action failed")
-        return actions.Reply(t(profile.language_code, "error"))
+        return actions.Reply(t(profile.language_code, "error"), [actions.home_row(profile.language_code)])
 
 
 def _keyboard(rows: list[list[dict[str, str]]]) -> InlineKeyboardMarkup | None:
@@ -501,10 +547,11 @@ def _keyboard(rows: list[list[dict[str, str]]]) -> InlineKeyboardMarkup | None:
 
 @router.message()
 async def on_unknown(message: Message) -> None:
-    """An unknown command or a stray message gets a pointer to /help."""
+    """An unknown command or a stray message gets a pointer to /help and the menu."""
     if message.from_user is None:
         return
-    await message.answer(t(message.from_user.language_code, "unknown"))
+    lang = message.from_user.language_code
+    await message.answer(t(lang, "unknown"), reply_markup=_home_markup(lang))
 
 
 @router.callback_query()

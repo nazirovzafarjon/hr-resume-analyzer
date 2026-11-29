@@ -131,7 +131,9 @@ def _home_rows(lang: str | None, kinds, role: TelegramAccountKind | None) -> But
         ]
     else:
         rows = [[{"text": t(lang, key), "callback_data": data} for key, data in row] for row in HOME_MENUS[role]]
-    rows.append([{"text": t(lang, "btn_home_settings"), "callback_data": "cfg:open"}])
+    # Settings remember the menu they were opened from, for their "Main menu" button.
+    settings_data = f"cfg:open:{role.value}" if role is not None else "cfg:open"
+    rows.append([{"text": t(lang, "btn_home_settings"), "callback_data": settings_data}])
     if role is not None and len(kinds) > 1:
         other = next(kind for kind in kinds if kind != role)
         rows.append([{"text": t(lang, f"btn_switch_{other.value}"), "callback_data": f"home:{other.value}"}])
@@ -202,21 +204,22 @@ def unlink_choice(profile: TelegramProfile, choice: str) -> Reply:
     """A button under ``/unlink``: ``hr``, ``candidate``, ``all`` or ``keep`` (cancel)."""
     lang = profile.language_code
     if choice == "keep":
-        return Reply(t(lang, "cancelled"))
+        return Reply(t(lang, "cancelled"), [home_row(lang)])
     kind = None
     if choice != "all":
         try:
             kind = TelegramAccountKind(choice)
         except ValueError:
-            return Reply(t(lang, "error"))
+            return Reply(t(lang, "error"), [home_row(lang)])
     with SessionLocal() as db:
         removed = linking.unlink_telegram_user(db, profile.telegram_user_id, kind)
     if not removed:
-        return Reply(t(lang, "unlink_none"))
+        return Reply(t(lang, "unlink_none"), [home_row(lang)])
     if kind is None:
         return Reply(t(lang, "unlinked"))
-    # Say which account is still linked (if any) rather than assume it.
-    return Reply(t(lang, f"unlinked_{kind.value}") + "\n\n" + status(profile))
+    # Say which account is still linked (if any) rather than assume it, and
+    # offer its menu.
+    return Reply(t(lang, f"unlinked_{kind.value}") + "\n\n" + status(profile), [home_row(lang)])
 
 
 def help_text(profile: TelegramProfile) -> str:
@@ -247,6 +250,51 @@ class Reply:
     document: tuple[str, str] | None = None
 
 
+# ---------------------------------------------------------------------------
+# Navigation: no screen is a dead end
+# ---------------------------------------------------------------------------
+#
+# A screen opened from the home menu ends with a "Main menu" button; a screen
+# further down ends with one row holding "back" (one step up) and "Main menu".
+# A question waiting for a typed answer carries a cancel button, so /cancel is
+# never the only way out. ``home:<role>`` reopens that account's menu; an
+# empty role means the only linked account's menu, or the role picker.
+
+HR_ROLE = TelegramAccountKind.HR.value
+CANDIDATE_ROLE = TelegramAccountKind.CANDIDATE.value
+#: Callback of the cancel button under a question (``Reply.awaiting_input``).
+CANCEL_INPUT = "nav:cancel"
+
+
+def _role(value: str | None) -> str:
+    """A ``home:<role>`` value from callback data: a known role or ``""``."""
+    return value if value in (HR_ROLE, CANDIDATE_ROLE) else ""
+
+
+def _button(lang: str | None, key: str, data: str) -> dict[str, str]:
+    return {"text": t(lang, key), "callback_data": data}
+
+
+def home_row(lang: str | None, role: str = "", back: dict[str, str] | None = None) -> list[dict[str, str]]:
+    """A screen's last row: one step back (when there is one) and the main menu."""
+    home = _button(lang, "btn_home", f"home:{role}")
+    return [back, home] if back else [home]
+
+
+def _cancel_input(lang: str | None) -> Buttons:
+    """Under a question: cancel with a tap instead of typing /cancel."""
+    return [[_button(lang, "btn_cancel", CANCEL_INPUT)]]
+
+
+def _not_hr(lang: str | None) -> Reply:
+    """An HR button pressed without a usable HR link: say why, offer the menu."""
+    return Reply(t(lang, "hr_not_hr"), [home_row(lang)])
+
+
+def _not_candidate(lang: str | None) -> Reply:
+    return Reply(t(lang, "apps_not_candidate"), [home_row(lang)])
+
+
 def _candidate_for(db, profile: TelegramProfile):
     """The active candidate account linked to this Telegram user, or ``None``."""
     for link in linking.links_for_telegram_user(db, profile.telegram_user_id):
@@ -261,10 +309,10 @@ def applications_page(profile: TelegramProfile, page: int = 0) -> Reply:
     with SessionLocal() as db:
         candidate = _candidate_for(db, profile)
         if candidate is None:
-            return Reply(t(lang, "apps_not_candidate"))
+            return _not_candidate(lang)
         summaries = candidate_portal.list_applications(db, candidate)
     if not summaries:
-        return Reply(t(lang, "apps_empty"))
+        return Reply(t(lang, "apps_empty"), [home_row(lang, CANDIDATE_ROLE)])
 
     pages = (len(summaries) + PAGE_SIZE - 1) // PAGE_SIZE
     page = min(max(page, 0), pages - 1)
@@ -288,17 +336,18 @@ def applications_page(profile: TelegramProfile, page: int = 0) -> Reply:
         nav.append({"text": t(lang, "btn_next"), "callback_data": f"apps:{page + 1}"})
     if nav:
         buttons.append(nav)
+    buttons.append(home_row(lang, CANDIDATE_ROLE))
     return Reply("\n".join(lines), buttons)
 
 
 def application_detail(profile: TelegramProfile, application_id: int, page: int = 0) -> Reply:
     """One application: status, next interview and the progress timeline."""
     lang = profile.language_code
-    back = [{"text": t(lang, "btn_back"), "callback_data": f"apps:{page}"}]
+    back = home_row(lang, CANDIDATE_ROLE, _button(lang, "btn_back", f"apps:{page}"))
     with SessionLocal() as db:
         candidate = _candidate_for(db, profile)
         if candidate is None:
-            return Reply(t(lang, "apps_not_candidate"))
+            return _not_candidate(lang)
         # Scoped to this candidate: another person's application id finds nothing.
         application = candidate_portal.get_application(db, candidate, application_id)
         if application is None:
@@ -399,7 +448,7 @@ def hr_list(
     with SessionLocal() as db:
         user = _hr_for(db, profile)
         if user is None:
-            return Reply(t(lang, "hr_not_hr"))
+            return _not_hr(lang)
         rows_query = _owned_applications(db, user.id)
         job = None
         if query:
@@ -505,8 +554,11 @@ def hr_list(
                 {"text": t(lang, "btn_search"), "callback_data": "hr:find"},
             ]
         )
+        # A list narrowed to one job leads back to that job's card.
+        back = _button(lang, "btn_to_job", f"hr:job:{job_id}:0") if job is not None else None
+        buttons.append(home_row(lang, HR_ROLE, back))
     else:
-        buttons.append([{"text": t(lang, "btn_back"), "callback_data": "hr:ls:all:0:0"}])
+        buttons.append(home_row(lang, HR_ROLE, _button(lang, "btn_back", "hr:ls:all:0:0")))
     return Reply("\n".join(lines), buttons)
 
 
@@ -527,8 +579,10 @@ def applications_entry(profile: TelegramProfile) -> Reply:
         return applications_page(profile, 0)
     reply = hr_list(profile, "all")
     if is_candidate:
-        reply.buttons.append(
-            [{"text": t(profile.language_code, "btn_my_candidate_apps"), "callback_data": "apps:0"}]
+        # Above the closing "Main menu" row.
+        reply.buttons.insert(
+            len(reply.buttons) - 1,
+            [{"text": t(profile.language_code, "btn_my_candidate_apps"), "callback_data": "apps:0"}],
         )
     return reply
 
@@ -541,7 +595,7 @@ def hr_jobs_picker(profile: TelegramProfile, status_filter: str = "new") -> Repl
     with SessionLocal() as db:
         user = _hr_for(db, profile)
         if user is None:
-            return Reply(t(lang, "hr_not_hr"))
+            return _not_hr(lang)
         jobs = (
             db.query(Job.id, Job.position, Job.company_name, func.count(Application.id))
             .outerjoin(Application, Application.job_id == Job.id)
@@ -551,9 +605,9 @@ def hr_jobs_picker(profile: TelegramProfile, status_filter: str = "new") -> Repl
             .limit(30)
             .all()
         )
-    back = [{"text": t(lang, "btn_back"), "callback_data": f"hr:ls:{status_filter}:0:0"}]
     if not jobs:
-        return Reply(t(lang, "hr_jobs_empty"), [back])
+        back = _button(lang, "btn_back", f"hr:ls:{status_filter}:0:0")
+        return Reply(t(lang, "hr_jobs_empty"), [home_row(lang, HR_ROLE, back)])
     buttons: Buttons = [
         [
             {
@@ -564,6 +618,8 @@ def hr_jobs_picker(profile: TelegramProfile, status_filter: str = "new") -> Repl
         for job_id, position, company, count in jobs
     ]
     buttons.append([{"text": t(lang, "btn_all_jobs"), "callback_data": f"hr:ls:{status_filter}:0:0"}])
+    # Back to the list exactly as it was (the handler remembers it).
+    buttons.append(home_row(lang, HR_ROLE, _button(lang, "btn_back", "hr:back:0")))
     return Reply(t(lang, "hr_jobs_header"), buttons)
 
 
@@ -572,15 +628,16 @@ def hr_search_prompt(profile: TelegramProfile) -> Reply:
     lang = profile.language_code
     with SessionLocal() as db:
         if _hr_for(db, profile) is None:
-            return Reply(t(lang, "hr_not_hr"))
-    return Reply(t(lang, "hr_search_prompt"), awaiting_input=True)
+            return _not_hr(lang)
+    return Reply(t(lang, "hr_search_prompt"), _cancel_input(lang), awaiting_input=True)
 
 
 def hr_search(profile: TelegramProfile, text: str, page: int = 0) -> Reply:
     """Applications whose applicant name or email contains ``text``."""
+    lang = profile.language_code
     query = " ".join((text or "").split())[:100]
     if len(query) < MIN_SEARCH:
-        return Reply(t(profile.language_code, "hr_search_short"), awaiting_input=True)
+        return Reply(t(lang, "hr_search_short"), _cancel_input(lang), awaiting_input=True)
     return hr_list(profile, page=page, query=query)
 
 
@@ -682,7 +739,7 @@ def hr_application_detail(profile: TelegramProfile, application_id: int, page: i
     with SessionLocal() as db:
         user = _hr_for(db, profile)
         if user is None:
-            return Reply(t(lang, "hr_not_hr"))
+            return _not_hr(lang)
         # Scoped to the HR's own jobs: another owner's application id finds nothing.
         application = _owned_application(db, user, application_id)
         if application is None:
@@ -691,12 +748,13 @@ def hr_application_detail(profile: TelegramProfile, application_id: int, page: i
 
 
 def _back_to_list(lang: str, page: int) -> list[dict[str, str]]:
-    """Back to the list the card was opened from (the handler remembers it)."""
-    return [{"text": t(lang, "btn_back"), "callback_data": f"hr:back:{page}"}]
+    """Back to the list the card was opened from (the handler remembers it), and the menu."""
+    return home_row(lang, HR_ROLE, _button(lang, "btn_back", f"hr:back:{page}"))
 
 
 def _back_to_card(lang: str, application_id: int, page: int) -> list[dict[str, str]]:
-    return [{"text": t(lang, "btn_to_card"), "callback_data": f"hr:app:{application_id}:{page}"}]
+    """Back to the application's card, and the menu."""
+    return home_row(lang, HR_ROLE, _button(lang, "btn_to_card", f"hr:app:{application_id}:{page}"))
 
 
 def _load_owned(db, profile: TelegramProfile, application_id: int, page: int):
@@ -704,7 +762,7 @@ def _load_owned(db, profile: TelegramProfile, application_id: int, page: int):
     lang = profile.language_code
     user = _hr_for(db, profile)
     if user is None:
-        return None, None, Reply(t(lang, "hr_not_hr"))
+        return None, None, _not_hr(lang)
     application = _owned_application(db, user, application_id)
     if application is None:
         return None, None, Reply(t(lang, "app_not_found"), [_back_to_list(lang, page)])
@@ -891,11 +949,11 @@ def hr_analyze_all(profile: TelegramProfile, job_id: int = 0, *, confirmed: bool
     from app.services.ai.job_analyzer import AIServiceError
 
     lang = profile.language_code
-    back = [{"text": t(lang, "btn_back"), "callback_data": f"hr:ls:new:{job_id}:0"}]
+    back = home_row(lang, HR_ROLE, _button(lang, "btn_back", f"hr:ls:new:{job_id}:0"))
     with SessionLocal() as db:
         user = _hr_for(db, profile)
         if user is None:
-            return Reply(t(lang, "hr_not_hr"))
+            return _not_hr(lang)
         if job_id and db.query(Job.id).filter(Job.id == job_id, Job.owner_id == user.id).first() is None:
             job_id = 0
         available = _analysable_count(db, user.id, job_id or None)
@@ -983,14 +1041,14 @@ def hr_set_status(
     try:
         status = ApplicationStatus(target)
     except ValueError:
-        return Reply(t(lang, "error"))
+        return Reply(t(lang, "error"), [home_row(lang, HR_ROLE)])
     if status not in HR_TARGETS:
-        return Reply(t(lang, "error"))
+        return Reply(t(lang, "error"), [home_row(lang, HR_ROLE)])
 
     with SessionLocal() as db:
         user = _hr_for(db, profile)
         if user is None:
-            return Reply(t(lang, "hr_not_hr"))
+            return _not_hr(lang)
         application = _owned_application(db, user, application_id)
         if application is None:
             return Reply(t(lang, "app_not_found"), [_back_to_list(lang, page)])
@@ -1136,7 +1194,7 @@ def _load_schedulable(db, profile: TelegramProfile, application_id: int, page: i
     lang = profile.language_code
     user = _hr_for(db, profile)
     if user is None:
-        return None, None, Reply(t(lang, "hr_not_hr"))
+        return None, None, _not_hr(lang)
     application = _owned_application(db, user, application_id)
     if application is None:
         return None, None, Reply(t(lang, "app_not_found"), [_back_to_list(lang, page)])
@@ -1396,7 +1454,7 @@ def _scheduled_reply(
     link_key = "btn_change_link" if interview.meeting_link else "btn_add_link"
     buttons: Buttons = [
         [{"text": t(lang, link_key), "callback_data": f"hr:ivlink:{interview.id}:{page}"}],
-        [{"text": t(lang, "btn_to_card"), "callback_data": f"hr:app:{application.id}:{page}"}],
+        _back_to_card(lang, application.id, page),
     ]
     return Reply("\n".join(lines), buttons)
 
@@ -1416,10 +1474,10 @@ def hr_meeting_link_prompt(profile: TelegramProfile, interview_id: int, page: in
     with SessionLocal() as db:
         user = _hr_for(db, profile)
         if user is None:
-            return Reply(t(lang, "hr_not_hr"))
+            return _not_hr(lang)
         if _owned_upcoming_interview(db, user, interview_id) is None:
             return Reply(t(lang, "iv_not_found"), [_back_to_list(lang, page)])
-    return Reply(t(lang, "iv_link_prompt"), awaiting_input=True)
+    return Reply(t(lang, "iv_link_prompt"), _cancel_input(lang), awaiting_input=True)
 
 
 def _clean_meeting_link(text: str) -> str | None:
@@ -1437,11 +1495,11 @@ def hr_set_meeting_link(profile: TelegramProfile, interview_id: int, text: str, 
     lang = profile.language_code
     link = _clean_meeting_link(text)
     if link is None:
-        return Reply(t(lang, "iv_link_invalid"), awaiting_input=True)
+        return Reply(t(lang, "iv_link_invalid"), _cancel_input(lang), awaiting_input=True)
     with SessionLocal() as db:
         user = _hr_for(db, profile)
         if user is None:
-            return Reply(t(lang, "hr_not_hr"))
+            return _not_hr(lang)
         interview = _owned_upcoming_interview(db, user, interview_id)
         if interview is None:
             return Reply(t(lang, "iv_not_found"), [_back_to_list(lang, page)])
@@ -1473,7 +1531,7 @@ def _load_reschedulable(db, profile: TelegramProfile, interview_id: int, page: i
     lang = profile.language_code
     user = _hr_for(db, profile)
     if user is None:
-        return None, None, Reply(t(lang, "hr_not_hr"))
+        return None, None, _not_hr(lang)
     interview = _owned_upcoming_interview(db, user, interview_id)
     if interview is None or interview.candidate is None or interview.candidate.job.owner_id != user.id:
         return None, None, Reply(t(lang, "iv_not_found"), [_back_to_list(lang, page)])
@@ -1614,10 +1672,10 @@ def hr_jobs(profile: TelegramProfile, page: int = 0) -> Reply:
     with SessionLocal() as db:
         user = _hr_for(db, profile)
         if user is None:
-            return Reply(t(lang, "hr_not_hr"))
+            return _not_hr(lang)
         total = db.query(func.count(Job.id)).filter(Job.owner_id == user.id).scalar() or 0
         if total == 0:
-            return Reply(t(lang, "hr_jobs_empty"))
+            return Reply(t(lang, "hr_jobs_empty"), [home_row(lang, HR_ROLE)])
         pages = (total + PAGE_SIZE - 1) // PAGE_SIZE
         page = min(max(page, 0), pages - 1)
         rows = (
@@ -1653,17 +1711,18 @@ def hr_jobs(profile: TelegramProfile, page: int = 0) -> Reply:
         nav.append({"text": t(lang, "btn_next"), "callback_data": f"hr:jl:{page + 1}"})
     if nav:
         buttons.append(nav)
+    buttons.append(home_row(lang, HR_ROLE))
     return Reply("\n".join(lines), buttons)
 
 
 def hr_job_detail(profile: TelegramProfile, job_id: int, page: int = 0) -> Reply:
     """One of the HR's own jobs: applications by status, AI, interviews and the form link."""
     lang = profile.language_code
-    back = [{"text": t(lang, "btn_back"), "callback_data": f"hr:jl:{page}"}]
+    back = home_row(lang, HR_ROLE, _button(lang, "btn_back", f"hr:jl:{page}"))
     with SessionLocal() as db:
         user = _hr_for(db, profile)
         if user is None:
-            return Reply(t(lang, "hr_not_hr"))
+            return _not_hr(lang)
         job = db.query(Job).filter(Job.id == job_id, Job.owner_id == user.id).one_or_none()
         if job is None:
             return Reply(t(lang, "job_not_found"), [back])
@@ -1779,7 +1838,7 @@ def hr_interviews(profile: TelegramProfile, tab: str = "today", page: int = 0) -
     with SessionLocal() as db:
         user = _hr_for(db, profile)
         if user is None:
-            return Reply(t(lang, "hr_not_hr"))
+            return _not_hr(lang)
         conditions, newest_first = _tab_window(tab)
         query = _owned_interviews(db, user).filter(*conditions)
         total = query.count()
@@ -1822,7 +1881,7 @@ def hr_interviews(profile: TelegramProfile, tab: str = "today", page: int = 0) -
         {"text": f"{'• ' if key == tab else ''}{t(lang, f'iv_tab_{key}')}", "callback_data": f"hr:ivl:{key}:0"}
         for key in INTERVIEW_TABS
     ]
-    buttons += [tabs[:2], tabs[2:]]
+    buttons += [tabs[:2], tabs[2:], home_row(lang, HR_ROLE)]
     return Reply("\n".join(lines), buttons)
 
 
@@ -1874,8 +1933,8 @@ def _interview_card(lang: str, interview: Interview, tab: str, page: int, notice
         buttons.append([{"text": t(lang, link_key), "callback_data": f"hr:ivlink:{interview.id}:0"}])
     if status != InterviewStatus.CANCELLED:
         buttons.append([{"text": t(lang, "btn_iv_note"), "callback_data": f"hr:ivnote:{interview.id}:{tab}:{page}"}])
-    buttons.append([{"text": t(lang, "btn_to_card"), "callback_data": f"hr:app:{application.id}:0"}])
-    buttons.append([{"text": t(lang, "btn_back"), "callback_data": f"hr:ivl:{tab}:{page}"}])
+    buttons.append([{"text": t(lang, "btn_open_app"), "callback_data": f"hr:app:{application.id}:0"}])
+    buttons.append(home_row(lang, HR_ROLE, _button(lang, "btn_back", f"hr:ivl:{tab}:{page}")))
     return Reply("\n".join(lines), buttons)
 
 
@@ -1884,10 +1943,10 @@ def _load_interview(db, profile: TelegramProfile, interview_id: int, tab: str, p
     lang = profile.language_code
     user = _hr_for(db, profile)
     if user is None:
-        return None, None, Reply(t(lang, "hr_not_hr"))
+        return None, None, _not_hr(lang)
     interview = _owned_interview(db, user, interview_id)
     if interview is None:
-        back = [{"text": t(lang, "btn_back"), "callback_data": f"hr:ivl:{tab}:{page}"}]
+        back = home_row(lang, HR_ROLE, _button(lang, "btn_back", f"hr:ivl:{tab}:{page}"))
         return None, None, Reply(t(lang, "iv_not_found"), [back])
     return user, interview, None
 
@@ -1941,7 +2000,7 @@ def hr_note_prompt(profile: TelegramProfile, interview_id: int, tab: str = "toda
             return error
         if interview.status == InterviewStatus.CANCELLED:
             return _interview_card(lang, interview, tab, page)
-    return Reply(t(lang, "iv_note_prompt"), awaiting_input=True)
+    return Reply(t(lang, "iv_note_prompt"), _cancel_input(lang), awaiting_input=True)
 
 
 def hr_add_note(profile: TelegramProfile, interview_id: int, text: str, tab: str = "today", page: int = 0) -> Reply:
@@ -1949,9 +2008,9 @@ def hr_add_note(profile: TelegramProfile, interview_id: int, text: str, tab: str
     lang = profile.language_code
     note = (text or "").strip()
     if not note:
-        return Reply(t(lang, "iv_note_empty"), awaiting_input=True)
+        return Reply(t(lang, "iv_note_empty"), _cancel_input(lang), awaiting_input=True)
     if len(note) > NOTE_LIMIT:
-        return Reply(t(lang, "iv_note_long", limit=str(NOTE_LIMIT)), awaiting_input=True)
+        return Reply(t(lang, "iv_note_long", limit=str(NOTE_LIMIT)), _cancel_input(lang), awaiting_input=True)
     tab = tab if tab in INTERVIEW_TABS else "today"
     with SessionLocal() as db:
         user, interview, error = _load_interview(db, profile, interview_id, tab, page)
@@ -1996,7 +2055,7 @@ def hr_stats(profile: TelegramProfile, range_: str = "7d") -> Reply:
     with SessionLocal() as db:
         user = _hr_for(db, profile)
         if user is None:
-            return Reply(t(lang, "hr_not_hr"))
+            return _not_hr(lang)
         data = dashboard_analytics.get_analytics(db, user.id, range_)
 
     applications = sum(point["applications"] for point in data["trend"])
@@ -2037,6 +2096,7 @@ def hr_stats(profile: TelegramProfile, range_: str = "7d") -> Reply:
     url = _site_link("/analytics")
     if url:
         buttons.append([{"text": t(lang, "btn_open_crm"), "url": url}])
+    buttons.append(home_row(lang, HR_ROLE))
     return Reply("\n".join(lines), buttons)
 
 
@@ -2051,9 +2111,16 @@ PREFERENCES: dict[TelegramAccountKind, tuple[str, ...]] = {
 }
 
 
-def settings_page(profile: TelegramProfile) -> Reply:
-    """Every switch of every account linked to this Telegram user."""
+def settings_page(profile: TelegramProfile, origin: str = "") -> Reply:
+    """Every switch of every account linked to this Telegram user.
+
+    ``origin`` is the menu the page was opened from (``hr``/``candidate``, or
+    empty for ``/settings``): the switches carry it, so "Main menu" returns
+    there however many switches were flipped.
+    """
     lang = profile.language_code
+    origin = _role(origin)
+    suffix_data = f":{origin}" if origin else ""
     with SessionLocal() as db:
         links = linking.links_for_telegram_user(db, profile.telegram_user_id)
         if not links:
@@ -2072,18 +2139,22 @@ def settings_page(profile: TelegramProfile) -> Reply:
                 lines.append(label)
                 # With two accounts linked, say which one the button belongs to.
                 suffix = f" · {'HR' if link.kind == TelegramAccountKind.HR else '👤'}" if both else ""
-                buttons.append([{"text": label + suffix, "callback_data": f"cfg:{link.kind.value}:{key}"}])
+                buttons.append(
+                    [{"text": label + suffix, "callback_data": f"cfg:{link.kind.value}:{key}{suffix_data}"}]
+                )
+        buttons.append(home_row(lang, origin))
     return Reply("\n".join(lines), buttons)
 
 
-def toggle_setting(profile: TelegramProfile, kind: str, key: str) -> Reply:
+def toggle_setting(profile: TelegramProfile, kind: str, key: str, origin: str = "") -> Reply:
     """Flip one switch on this Telegram user's own link, then redraw."""
+    lang = profile.language_code
     try:
         account_kind = TelegramAccountKind(kind)
     except ValueError:
-        return Reply(t(profile.language_code, "error"))
+        return Reply(t(lang, "error"), [home_row(lang)])
     if key not in PREFERENCES[account_kind]:
-        return Reply(t(profile.language_code, "error"))
+        return Reply(t(lang, "error"), [home_row(lang)])
     with SessionLocal() as db:
         for link in linking.links_for_telegram_user(db, profile.telegram_user_id):
             if link.kind == account_kind:
@@ -2091,4 +2162,4 @@ def toggle_setting(profile: TelegramProfile, kind: str, key: str) -> Reply:
                 setattr(link, column, not getattr(link, column))
                 db.commit()
                 break
-    return settings_page(profile)
+    return settings_page(profile, origin)

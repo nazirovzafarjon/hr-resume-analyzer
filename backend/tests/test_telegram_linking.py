@@ -237,13 +237,13 @@ def test_home_buttons_follow_linked_accounts(client, user, candidate, telegram_o
     assert callbacks() == []
     actions.start(_profile(), _issue(client, candidate["headers"], kind="candidate"))
     # One account: its menu straight away, no picker and no switch.
-    assert callbacks() == ["apps:0", "cfg:open"]
-    assert callbacks("hr") == ["apps:0", "cfg:open"]
+    assert callbacks() == ["apps:0", "cfg:open:candidate"]
+    assert callbacks("hr") == ["apps:0", "cfg:open:candidate"]
     actions.start(_profile(), _issue(client, user["headers"]))
     # Both accounts: ask which one, then each menu offers the other.
     assert callbacks() == ["home:hr", "home:candidate", "cfg:open"]
-    assert callbacks("hr") == [*HR_MENU, "cfg:open", "home:candidate"]
-    assert callbacks("candidate") == ["apps:0", "cfg:open", "home:hr"]
+    assert callbacks("hr") == [*HR_MENU, "cfg:open:hr", "home:candidate"]
+    assert callbacks("candidate") == ["apps:0", "cfg:open:candidate", "home:hr"]
     assert callbacks("admin") == ["home:hr", "home:candidate", "cfg:open"]
 
 
@@ -283,7 +283,7 @@ def test_home_screen_with_one_account_shows_its_menu(client, user, telegram_on):
     actions.start(_profile(), _issue(client, user["headers"]))
     reply = actions.home(_profile(), "candidate")
     assert "HR menyusi" in reply.text and "Qaysi akkaunt" not in reply.text
-    assert _callbacks(reply.buttons) == [*HR_MENU, "cfg:open"]
+    assert _callbacks(reply.buttons) == [*HR_MENU, "cfg:open:hr"]
 
 
 def test_bot_unlink_with_one_account_drops_it_at_once(client, user, telegram_on, db_session):
@@ -356,7 +356,7 @@ def test_role_buttons_through_the_handler(client, user, candidate, telegram_on):
     assert "Nomzod menyusi" in text
     assert [button.callback_data for row in markup.inline_keyboard for button in row] == [
         "apps:0",
-        "cfg:open",
+        "cfg:open:candidate",
         "home:hr",
     ]
     query.answer.assert_awaited_once()

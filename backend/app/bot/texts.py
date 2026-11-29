@@ -230,6 +230,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "btn_unlink_all": "🔌 Ikkalasidan ham",
         "unlinked_hr": "🔌 Telegram HR akkauntidan uzildi — u bo'yicha endi xabar kelmaydi.",
         "unlinked_candidate": "🔌 Telegram nomzod akkauntidan uzildi — u bo'yicha endi xabar kelmaydi.",
+        "btn_home": "🏠 Bosh menyu",
+        "btn_to_job": "‹ Vakansiyaga",
+        "btn_open_app": "👤 Arizani ochish",
     },
     "ru": {
         "welcome": (
@@ -454,6 +457,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "btn_unlink_all": "🔌 От обоих",
         "unlinked_hr": "🔌 Telegram отключён от HR-аккаунта — уведомления по нему больше не придут.",
         "unlinked_candidate": "🔌 Telegram отключён от аккаунта кандидата — уведомления по нему больше не придут.",
+        "btn_home": "🏠 Главное меню",
+        "btn_to_job": "‹ К вакансии",
+        "btn_open_app": "👤 Открыть заявку",
     },
     "en": {
         "welcome": (
@@ -678,6 +684,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "btn_unlink_all": "🔌 Both",
         "unlinked_hr": "🔌 Telegram was disconnected from the HR account — no more notifications for it.",
         "unlinked_candidate": "🔌 Telegram was disconnected from the candidate account — no more notifications for it.",
+        "btn_home": "🏠 Main menu",
+        "btn_to_job": "‹ To the job",
+        "btn_open_app": "👤 Open the application",
     },
 }
 
