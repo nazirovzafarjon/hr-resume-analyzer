@@ -20,7 +20,7 @@ import ApplicationFormBuilder from "../../components/application-form/Applicatio
 import ApplicationLinkCard from "../../components/application-form/ApplicationLinkCard";
 import type { ApplicationFieldDef } from "../../types/applicationForm";
 import type { JobAIAnalysisResult } from "../../types/job";
-import { getErrorMessage } from "../../utils/apiError";
+import { getAiErrorMessage, getErrorMessage } from "../../utils/apiError";
 
 type Step = "input" | "processing" | "review" | "published";
 
@@ -137,8 +137,10 @@ export default function JobCreatePage() {
       })
       .catch((err) => {
         if (!mountedRef.current) return;
-        // ApiError already carries the backend's friendly `detail` message.
-        setAnalysisError(getErrorMessage(err, t("jobs.analysisFailed")));
+        // Provider failures (expired key, timeout) come as 502/503 with a
+        // safe `detail` that says what to fix, so show it, not "Something
+        // went wrong".
+        setAnalysisError(getAiErrorMessage(err, t("jobs.analysisFailed")));
         setStep("input");
       })
       .finally(() => {

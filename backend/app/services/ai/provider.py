@@ -319,9 +319,17 @@ def reserve_cv_check(db: Session, user_id: int, cfg: dict[str, Any], application
 
 
 def safe_error_for(cfg: dict[str, Any], exc: AIServiceError) -> AIServiceError:
-    """Point a custom-key auth failure at Settings instead of "contact admin"."""
+    """Point a custom-key auth failure at Settings instead of "contact admin".
+
+    The provider's own reason (expired, revoked or mistyped key, no credit)
+    is kept: it is the user's own key, and a key that worked an hour ago and
+    is now "rejected" with no reason looks like a bug in the app.
+    """
     if cfg.get("source") == "custom" and isinstance(exc, AIProviderAuthError):
-        return AIServiceError(CUSTOM_KEY_REJECTED, status_code=502)
+        message = _with_provider_reason(
+            CUSTOM_KEY_REJECTED, exc.provider_reason, cfg.get("api_key") or ""
+        )
+        return AIServiceError(message, status_code=502)
     return exc
 
 
@@ -437,7 +445,10 @@ def _with_provider_reason(hint: str, provider_reason: str | None, api_key: str) 
 
     The key itself is masked in case a provider ever echoes it back.
     """
-    reason = (provider_reason or "").replace(api_key, "••••").strip()
+    reason = provider_reason or ""
+    if api_key:
+        reason = reason.replace(api_key, "••••")
+    reason = reason.strip()
     return f"{hint} {TEST_PROVIDER_SAID} {reason}" if reason else hint
 
 

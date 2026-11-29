@@ -357,6 +357,41 @@ class TestAnalysesUseTheOwnersProvider:
         assert body["analysis_status"] == "failed"
         assert body["analysis_error"] == service.CUSTOM_KEY_REJECTED
 
+    def test_rejected_custom_key_keeps_the_providers_reason(self, client, sample_application):
+        """A key that expires mid-day must not look like a bug: say why."""
+        _save(client, sample_application["headers"])
+
+        response, _ = self._analyze(
+            client, sample_application, side_effect=AIProviderAuthError(provider_reason="API key expired.")
+        )
+
+        assert response.json()["analysis_error"] == (
+            f"{service.CUSTOM_KEY_REJECTED} {service.TEST_PROVIDER_SAID} API key expired."
+        )
+
+    def test_rejected_key_on_vacancy_analysis_says_why_and_never_echoes_the_key(self, client, user):
+        _save(client, user["headers"])
+        error = AIProviderAuthError(provider_reason=f"API key expired: {SECRET}")
+        with patch("app.routers.jobs.analyze_vacancy", new_callable=AsyncMock, side_effect=error):
+            response = client.post(
+                "/api/jobs/analyze", json={"content": "Acme hires a dev"}, headers=user["headers"]
+            )
+
+        assert response.status_code == 502
+        detail = response.json()["detail"]
+        assert detail.startswith(service.CUSTOM_KEY_REJECTED)
+        assert "API key expired" in detail
+        assert SECRET not in detail
+
+    def test_platform_key_rejection_keeps_the_generic_message(self):
+        """The platform's key is the operator's business: no provider text."""
+        error = AIProviderAuthError(provider_reason="API key expired.")
+
+        safe = service.safe_error_for({"source": "default", "api_key": "sk-platform"}, error)
+
+        assert safe is error
+        assert "expired" not in safe.message
+
     def test_unreadable_custom_key_marks_the_analysis_failed(
         self, client, sample_application, db_session, user
     ):

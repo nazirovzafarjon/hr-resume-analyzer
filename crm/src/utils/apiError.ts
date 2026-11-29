@@ -43,3 +43,29 @@ export function getErrorMessage(
   }
   return fallback;
 }
+
+/**
+ * `getErrorMessage` for AI endpoints.
+ *
+ * Their 502/503/504 answers are the AI provider's failure, not ours, and carry
+ * a safe explanation the user has to act on ("Your AI provider rejected the
+ * API key … API key expired.", "AI service did not respond in time"). Hiding
+ * it behind "Something went wrong" sends users hunting for a bug that is
+ * really an expired key. A 500 (our own bug) and a body without a `detail`
+ * (e.g. a proxy's error page) still get the generic message.
+ */
+export function getAiErrorMessage(
+  error: unknown,
+  fallback = SERVER_MESSAGE,
+): string {
+  if (
+    error instanceof ApiError &&
+    error.status >= 502 &&
+    error.status <= 504 &&
+    error.message &&
+    error.message !== SERVER_MESSAGE
+  ) {
+    return error.message;
+  }
+  return getErrorMessage(error, fallback);
+}
