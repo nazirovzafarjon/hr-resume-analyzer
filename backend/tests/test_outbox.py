@@ -102,3 +102,29 @@ def test_process_outbox_recovery_task(db_session):
 
     db_session.refresh(event)
     assert event.status == OutboxStatus.PUBLISHED
+
+
+def test_result_store_errors_do_not_fail_the_caller(db_session):
+    """A queued action must not look failed when Celery's result store is down.
+
+    With a wrong Redis URL Celery raises redis' own ConnectionError (not the
+    builtin one) or, after its reconnect loop, a RuntimeError. The event is
+    committed either way and the recovery scanner publishes it later.
+    """
+    import redis.exceptions
+
+    errors = [
+        redis.exceptions.ConnectionError("Error 111 connecting to localhost:6379"),
+        RuntimeError("Retry limit exceeded while trying to reconnect to the Celery result store backend"),
+    ]
+    for error in errors:
+        with patch("app.tasks.ai_analysis.analyze_single_application_task.delay", side_effect=error):
+            event = record_and_dispatch(
+                db_session,
+                event_type="analyze_single_application",
+                payload={"application_id": 1, "force": False, "actor_id": 42},
+            )
+        db_session.refresh(event)
+        assert event.status == OutboxStatus.PENDING
+        assert event.retry_count == 1
+        assert event.last_error.startswith(type(error).__name__)

@@ -10,7 +10,6 @@ from datetime import datetime, timedelta, timezone
 import logging
 from typing import Any
 
-from kombu.exceptions import KombuError, OperationalError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -65,26 +64,35 @@ def dispatch_event(event: OutboxEvent) -> None:
 
 
 def publish_outbox_event(db: Session, event: OutboxEvent) -> bool:
-    """Dispatch an outbox event to Celery and update its status in PostgreSQL."""
+    """Dispatch an outbox event to Celery and update its status in PostgreSQL.
+
+    Never raises for a failed hand-off: the event is already committed, so
+    the recovery scanner publishes it later. Raising would tell the caller
+    (an API request, a bot button) that the action failed although it is
+    queued and will run. Besides broker errors that includes Redis errors
+    from the result store and Celery's RuntimeError once its result
+    consumer gives up reconnecting.
+    """
     try:
         dispatch_event(event)
-        event.status = OutboxStatus.PUBLISHED
-        event.published_at = _utcnow()
-        db.commit()
-        return True
-    except (KombuError, OperationalError, ConnectionError, TimeoutError, OSError) as exc:
+    except Exception as exc:  # noqa: BLE001 -- see the docstring
         logger.warning(
-            "Failed to publish outbox event id=%s type=%s: %s",
+            "Failed to publish outbox event id=%s type=%s: %s: %s",
             event.id,
             event.event_type,
+            type(exc).__name__,
             exc,
         )
         event.retry_count += 1
-        event.last_error = str(exc)[:1000]
+        event.last_error = f"{type(exc).__name__}: {exc}"[:1000]
         if event.retry_count >= 5:
             event.status = OutboxStatus.FAILED
         db.commit()
         return False
+    event.status = OutboxStatus.PUBLISHED
+    event.published_at = _utcnow()
+    db.commit()
+    return True
 
 
 def record_and_dispatch(

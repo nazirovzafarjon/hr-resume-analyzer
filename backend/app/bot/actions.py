@@ -51,10 +51,8 @@ def _site_line() -> str:
 def start(profile: TelegramProfile, payload: str | None) -> str:
     """``/start`` with a link token links the account; without one it shows the home screen."""
     lang = profile.language_code
-    with SessionLocal() as db:
-        if not payload:
-            linking.touch(db, profile.telegram_user_id, profile.chat_id)
-        else:
+    if payload:
+        with SessionLocal() as db:
             try:
                 result = linking.consume_link_token(db, payload.strip(), profile)
             except linking.LinkTokenError as exc:
@@ -151,6 +149,9 @@ def home(profile: TelegramProfile, role: str | None = None) -> Reply:
     """The home screen (``/start`` and the ``home:<kind>`` buttons)."""
     lang = profile.language_code
     with SessionLocal() as db:
+        # Each visit records activity and the user's current language, which
+        # notifications are sent in.
+        linking.touch(db, profile.telegram_user_id, profile.chat_id, profile.language_code)
         emails = _linked_emails(db, profile)
     if not emails:
         return Reply(t(lang, "welcome", site=_site_line()))
