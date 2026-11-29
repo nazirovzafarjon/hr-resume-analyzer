@@ -197,10 +197,20 @@ write("docs/brand/logo-app-icon-512.png", png(appIcon, 512));
 write("docs/brand/logo-lockup.png", png(lockupLight, 1200));
 write("docs/brand/logo-lockup-dark.png", png(lockupDark, 1200));
 
+// Telegram crops bot avatars to a circle; the letter sits inside it.
+write("docs/brand/telegram-bot-avatar.png", png(svg(640, 640, squareTile(640)), 640));
+
 for (const app of ["crm", "landing"]) {
   write(`${app}/public/favicon.svg`, appIcon);
   write(`${app}/public/apple-touch-icon.png`, png(svg(180, 180, squareTile(180)), 180));
+  write(`${app}/public/icon-192.png`, png(svg(192, 192, squareTile(192)), 192));
+  write(`${app}/public/icon-512.png`, png(svg(512, 512, squareTile(512)), 512));
 }
-write("landing/public/icon-192.png", png(svg(192, 192, squareTile(192)), 192));
-write("landing/public/icon-512.png", png(svg(512, 512, squareTile(512)), 512));
 write("landing/public/og-image.png", png(og, 1200));
+
+// Email header logo, linked from FRONTEND_BASE_URL (mail clients do not show
+// SVG). Shown at 40px, rendered at 3x for sharp high-density screens.
+write("crm/public/email-logo.png", png(appIcon, 120));
+
+// Header of PDF and Word exports (the backend image only contains backend/).
+write("backend/app/assets/brand/logo-lockup.png", png(lockupLight, 1200));

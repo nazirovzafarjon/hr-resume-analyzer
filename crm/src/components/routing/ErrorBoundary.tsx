@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { reportError } from "../../utils/sentry";
+import BrandMark from "../brand/BrandMark";
 
 type ErrorBoundaryProps = { children: ReactNode };
 type ErrorBoundaryState = { error: Error | null };
@@ -88,6 +89,11 @@ export default class ErrorBoundary extends Component<
       const copy = getCopy();
       return (
         <div className="error-boundary" role="alert">
+          {/* The brand name is not translated, so it needs no i18n here. */}
+          <span className="error-boundary-brand">
+            <BrandMark className="error-boundary-mark" />
+            Resume Analyzer
+          </span>
           <span className="error-boundary-icon" aria-hidden="true">
             <AlertTriangle size={22} />
           </span>

@@ -1890,6 +1890,24 @@ hr {
   text-align: center;
 }
 
+.error-boundary-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
+  font-size: var(--text-md);
+  font-weight: var(--font-bold);
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-text);
+}
+
+.error-boundary-mark {
+  display: block;
+  width: 25px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
 .error-boundary-icon {
   display: inline-flex;
   align-items: center;

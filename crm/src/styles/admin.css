@@ -6,11 +6,11 @@
 
 /* Shell identity: a distinct brand mark and an "Admin" chip in the header so
    an administrator always knows which workspace they are acting in. */
-.sidebar-brand-mark--admin .brand-mark-letter {
+.brand-mark--admin .brand-mark-letter {
   fill: var(--color-text);
 }
 
-.sidebar-brand-mark--admin .brand-mark-fold {
+.brand-mark--admin .brand-mark-fold {
   fill: var(--color-primary);
 }
 

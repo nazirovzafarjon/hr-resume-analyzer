@@ -11,6 +11,7 @@ on, the resume.
 | `logo-lockup-dark.svg`, `logo-lockup-dark.png` | The same on dark backgrounds |
 | `logo-app-icon.svg`, `logo-app-icon-512.png` | White mark on an orange rounded tile: avatars, app stores, favicons |
 | `logo-mark-black.svg`, `logo-mark-white.svg` | One-colour versions (print, engraving, photos); the fold is cut out by a thin gap |
+| `telegram-bot-avatar.png` | 640 × 640 profile photo for the Telegram bot (see below) |
 
 All text in these files is converted to outlines, so they render the same
 everywhere without the font installed.
@@ -40,18 +41,38 @@ the name next to the mark.
 - Do not recolour the plain mark, add effects, rotate it, or stretch it.
 - On photos or busy backgrounds use the app icon or a one-colour version.
 
-## Where the mark lives in code
+## Where the mark appears
 
-- `crm/src/components/brand/BrandMark.tsx` and
-  `landing/src/components/ui/BrandMark.tsx`: inline SVG used in the sidebar,
-  auth pages, candidate portal, landing header/footer and the hero mockup.
-- `crm/public/` and `landing/public/`: `favicon.svg`, `apple-touch-icon.png`;
-  the landing also has `icon-192.png`, `icon-512.png` (manifest) and
-  `og-image.png` (social previews).
+- **CRM** (`crm/src/components/brand/BrandMark.tsx`, inline SVG): the sidebar,
+  the top bar on phones and tablets (where the sidebar is a drawer), the auth
+  pages, the candidate portal, the Telegram Mini App sign-in screen and the
+  crash screen. `crm/index.html` shows the same mark as a boot splash while
+  the bundle loads.
+- **Landing** (`landing/src/components/ui/BrandMark.tsx`): header, footer and
+  the hero's dashboard mockup.
+- **Browser and home screen**: `favicon.svg`, `apple-touch-icon.png`,
+  `icon-192.png`, `icon-512.png` and `manifest.webmanifest` in `crm/public/`
+  and `landing/public/`; the landing's `og-image.png` is its link preview.
+- **Emails** (`backend/app/services/email.py`): a header with
+  `crm/public/email-logo.png`, loaded from `FRONTEND_BASE_URL`, next to the
+  name as text, so the header still reads when a client blocks images.
+- **Exports** (`backend/app/services/export_service.py`): PDF and Word reports
+  start with `backend/app/assets/brand/logo-lockup.png`; PDF, Word and Excel
+  table headers use the brand orange.
+
+### Telegram bot photo
+
+The bot's profile photo is a one-off step in
+[@BotFather](https://t.me/BotFather): send `/setuserpic`, pick the bot and
+upload `docs/brand/telegram-bot-avatar.png`. Telegram crops it to a circle;
+the letter stays inside it.
+
+The same image (or `og-image.png`) can be uploaded as the GitHub repository's
+social preview under Settings → General.
 
 ## Regenerating the files
 
-Every file listed above is rendered by
+Every image listed above is rendered by
 [`scripts/brand/render-brand-assets.mjs`](../../scripts/brand/render-brand-assets.mjs),
 which holds the mark geometry. If the mark changes, update the path data there
 and in both `BrandMark.tsx` files, then run (no Node needed on the host):

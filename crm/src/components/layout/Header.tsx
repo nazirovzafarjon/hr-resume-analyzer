@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeftRight,
   LogOut,
@@ -12,6 +12,7 @@ import {
 import Dropdown, { DropdownItem, DropdownLabel, DropdownSeparator } from "../ui/Dropdown";
 import ThemeToggle from "../ui/ThemeToggle";
 import LanguageSelector from "../ui/LanguageSelector";
+import BrandMark from "../brand/BrandMark";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { logout } from "../../services/authService";
@@ -125,6 +126,18 @@ export default function Header({
       >
         <Menu size={18} aria-hidden="true" />
       </button>
+
+      {/* Below 900px the sidebar (and its logo) hides in a drawer, so the
+          top bar carries the mark instead; CSS shows it only there. */}
+      <Link
+        to={variant === "admin" ? "/admin/dashboard" : "/dashboard"}
+        className="header-brand"
+        aria-label={t("app.name")}
+      >
+        <BrandMark
+          className={`header-brand-mark${variant === "admin" ? " brand-mark--admin" : ""}`}
+        />
+      </Link>
 
       <div className="header-title-block">
         {variant === "admin" && <span className="header-admin-badge">{t("admin.badge")}</span>}
