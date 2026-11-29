@@ -6,6 +6,7 @@ or real environment variables.
 
 import os
 from typing import Any
+from urllib.parse import urlparse
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -235,6 +236,14 @@ class Settings(BaseSettings):
     TELEGRAM_WEBHOOK_URL: str = ""
     TELEGRAM_WEBHOOK_SECRET: str = ""
     TELEGRAM_WEBHOOK_PORT: int = Field(default=8081, ge=1, le=65535)
+    # Telegram Mini App: the CRM opened inside Telegram, signed in through the
+    # account linked to the bot. Needs a public https:// FRONTEND_BASE_URL
+    # (Telegram refuses anything else), so local http setups simply go without.
+    TELEGRAM_WEBAPP_ENABLED: bool = True
+    # How old the Mini App's signed launch data may be when it is exchanged
+    # for a session. The CRM exchanges it right after opening, so this only
+    # bounds how long a leaked copy could be replayed.
+    TELEGRAM_WEBAPP_AUTH_MAX_AGE_SECONDS: int = Field(default=3600, ge=60, le=86400)
 
     @property
     def telegram_configured(self) -> bool:
@@ -242,6 +251,16 @@ class Settings(BaseSettings):
         return bool(
             self.TELEGRAM_ENABLED and self.TELEGRAM_BOT_TOKEN and self.TELEGRAM_BOT_USERNAME
         )
+
+    @property
+    def telegram_webapp_base_url(self) -> str | None:
+        """The CRM origin the Mini App opens, or ``None`` when it is not available."""
+        base = self.FRONTEND_BASE_URL.strip().rstrip("/")
+        if not (self.telegram_configured and self.TELEGRAM_WEBAPP_ENABLED):
+            return None
+        if not base.startswith("https://") or urlparse(base).hostname in {None, "", "localhost", "127.0.0.1"}:
+            return None
+        return base
 
     # Profile images (local storage, served from the /uploads static mount)
     # Directory that stores uploaded files (profile images), relative to the

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { getMiniApp, matchTelegramChrome } from "../telegram/miniApp";
 
 export type Theme = "light" | "dark" | "system";
 
@@ -24,6 +25,10 @@ function getPreferredTheme(): Theme {
 
 function resolveTheme(theme: Theme): "light" | "dark" {
   if (theme === "system") {
+    // Inside Telegram "system" means Telegram's theme: the app may be dark
+    // while the phone is light, and the CRM should match what is around it.
+    const miniApp = typeof window !== "undefined" ? getMiniApp() : null;
+    if (miniApp) return miniApp.colorScheme === "dark" ? "dark" : "light";
     if (typeof window !== "undefined" && window.matchMedia) {
       return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     }
@@ -63,8 +68,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     };
 
     mediaQuery.addEventListener("change", handleChange);
-    return () => mediaQuery.removeEventListener("change", handleChange);
+    const miniApp = getMiniApp();
+    miniApp?.onEvent("themeChanged", handleChange);
+    return () => {
+      mediaQuery.removeEventListener("change", handleChange);
+      miniApp?.offEvent("themeChanged", handleChange);
+    };
   }, [theme]);
+
+  // Telegram draws its header around the app: give it the page's color.
+  useEffect(() => {
+    const miniApp = getMiniApp();
+    if (miniApp) matchTelegramChrome(miniApp);
+  }, [resolvedTheme]);
 
   const setTheme = (newTheme: Theme) => {
     setThemeState(newTheme);

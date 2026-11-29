@@ -116,6 +116,12 @@ def _mark_signed_in(db: Session, candidate: CandidateAccount) -> None:
     candidate_crud.update(db, candidate, {"last_login_at": datetime.now(timezone.utc)})
 
 
+def begin_session(db: Session, candidate: CandidateAccount) -> CandidateTokens:
+    """Sign in an account whose identity was proven elsewhere (the Telegram Mini App)."""
+    _mark_signed_in(db, candidate)
+    return issue_tokens(candidate)
+
+
 def register(db: Session, *, email: str, full_name: str, password: str, phone: str | None) -> CandidateAccount:
     """Create a candidate account (email must be unused by another candidate)."""
     if candidate_crud.get_by_email(db, email) is not None:

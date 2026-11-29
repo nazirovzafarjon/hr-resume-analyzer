@@ -52,6 +52,7 @@ server {
 
     include /etc/nginx/snippets/tls.conf;
     include /etc/nginx/snippets/security-headers.conf;
+    include /etc/nginx/snippets/frame-app.conf;
 
     # 25 MB for resumes (PDF, DOCX) and profile images.
     client_max_body_size 25M;
@@ -88,6 +89,7 @@ server {
         # An add_header here replaces every server-level one, so the security
         # headers must be repeated (they were silently missing on avatars).
         include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/frame-app.conf;
     }
 
     location / {
@@ -105,6 +107,7 @@ server {
 
     include /etc/nginx/snippets/tls.conf;
     include /etc/nginx/snippets/security-headers.conf;
+    include /etc/nginx/snippets/frame-site.conf;
 
     location / {
         proxy_pass http://frontend_landing;

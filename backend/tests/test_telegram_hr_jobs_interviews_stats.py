@@ -67,6 +67,10 @@ def _urls(reply):
     return [button["url"] for row in reply.buttons for button in row if "url" in button]
 
 
+def _web_apps(reply):
+    return [button["web_app"]["url"] for row in reply.buttons for button in row if "web_app" in button]
+
+
 def _interview(application_id, hr_id, when, status=InterviewStatus.UPCOMING, **fields):
     with SessionLocal() as db:
         interview = Interview(
@@ -136,6 +140,16 @@ def test_job_detail(client, hr, job, monkeypatch):
     callbacks = _callbacks(reply)
     assert f"hr:ls:all:{job['id']}:0" in callbacks and f"hr:ls:new:{job['id']}:0" in callbacks
     assert callbacks[-2:] == ["hr:jl:2", "home:hr"]
+    # The public form stays a link to share; the job opens in the Mini App.
+    assert _urls(reply) == [f"https://hr.example.com/apply/{token}"]
+    assert _web_apps(reply) == [f"https://hr.example.com/tg?as=hr&next=%2Fjobs%2F{job['id']}"]
+
+
+def test_job_detail_links_the_website_without_the_mini_app(client, hr, job, monkeypatch):
+    monkeypatch.setattr(settings, "FRONTEND_BASE_URL", "https://hr.example.com")
+    monkeypatch.setattr(settings, "TELEGRAM_WEBAPP_ENABLED", False)
+    token = job["application_form"]["public_token"]
+    reply = actions.hr_job_detail(_profile(), job["id"])
     assert _urls(reply) == [f"https://hr.example.com/apply/{token}", f"https://hr.example.com/jobs/{job['id']}"]
 
 
