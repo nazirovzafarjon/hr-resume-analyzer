@@ -135,7 +135,7 @@ def test_job_detail(client, hr, job, monkeypatch):
     assert f"https://hr.example.com/apply/{token}" in reply.text
     callbacks = _callbacks(reply)
     assert f"hr:ls:all:{job['id']}:0" in callbacks and f"hr:ls:new:{job['id']}:0" in callbacks
-    assert callbacks[-1] == "hr:jl:2"
+    assert callbacks[-2:] == ["hr:jl:2", "home:hr"]
     assert _urls(reply) == [f"https://hr.example.com/apply/{token}", f"https://hr.example.com/jobs/{job['id']}"]
 
 
@@ -219,7 +219,8 @@ def test_card_of_an_upcoming_interview(interviews):
     assert "Kutilmoqda" in reply.text and "Alice HR" in reply.text
     assert f"hr:rs:{iid}:0" in callbacks and f"hr:ivx:{iid}:0" in callbacks and f"hr:ivlink:{iid}:0" in callbacks
     assert not any(c.startswith("hr:ivdone:") for c in callbacks)
-    assert f"hr:app:{interviews['application']}:0" in callbacks and callbacks[-1] == "hr:ivl:week:1"
+    assert f"hr:app:{interviews['application']}:0" in callbacks
+    assert callbacks[-2:] == ["hr:ivl:week:1", "home:hr"]
 
 
 def test_card_of_a_past_interview_offers_completion(interviews):
@@ -313,7 +314,7 @@ def test_stats(hr, job):
     assert "Yangi: 1" in reply.text and "Ishga olindi: 1" in reply.text
     assert "AI tahlil qilingan: 1 · o'rtacha moslik 70%" in reply.text
     assert "1. Backend Developer — Acme Corp (2)" in reply.text
-    assert _callbacks(reply) == ["hr:st:7d", "hr:st:30d", "hr:st:90d"]
+    assert _callbacks(reply) == ["hr:st:7d", "hr:st:30d", "hr:st:90d", "home:hr"]
     assert "• 30 kun" in str(reply.buttons)
 
 
@@ -374,7 +375,7 @@ def test_note_button_and_reply_through_the_handlers(interviews):
     query, state = _query(f"hr:ivnote:{iid}:week:1"), _state()
     asyncio.run(handlers.on_hr_callback(query, state))
     state.set_state.assert_awaited_with(handlers.InterviewNote.waiting)
-    state.update_data.assert_awaited_once_with(note_interview_id=iid, note_tab="week", note_page=1)
+    state.update_data.assert_any_await(note_interview_id=iid, note_tab="week", note_page=1)
     query.message.edit_text.assert_not_awaited()  # the card stays; the question comes below
 
     message = MagicMock(text="Great fit")

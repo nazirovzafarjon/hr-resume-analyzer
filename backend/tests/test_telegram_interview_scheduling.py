@@ -191,7 +191,7 @@ def test_confirm_creates_the_interview_and_audits(hr, job):
         assert entry.details["via"] == "telegram"
 
     assert "Suhbat belgilandi" in reply.text and "02.12.2026 14:00" in reply.text
-    assert _callbacks(reply) == [f"hr:ivlink:{interview.id}:2", f"hr:app:{application_id}:2"]
+    assert _callbacks(reply) == [f"hr:ivlink:{interview.id}:2", f"hr:app:{application_id}:2", "home:hr"]
 
 
 def test_repeated_confirm_books_once(hr, job):
@@ -255,7 +255,7 @@ def test_valid_link_is_saved_and_audited(hr, job):
 
     assert not reply.awaiting_input
     assert "Havola saqlandi" in reply.text and "https://meet.example.com/abc" in reply.text
-    assert _callbacks(reply) == [f"hr:ivlink:{interview_id}:1", f"hr:app:{application_id}:1"]
+    assert _callbacks(reply) == [f"hr:ivlink:{interview_id}:1", f"hr:app:{application_id}:1", "home:hr"]
     assert "Havolani o'zgartirish" in str(reply.buttons)
     with SessionLocal() as db:
         assert db.get(Interview, interview_id).meeting_link == "https://meet.example.com/abc"

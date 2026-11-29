@@ -248,11 +248,12 @@ def test_applications_are_paginated(telegram_on, sent, job, candidate_id):
 
     first = actions.applications_page(_profile(), 0)
     assert "(7 ta) — 1/2" in first.text
-    assert len(first.buttons) == 6  # five cards + navigation row
-    assert first.buttons[-1] == [{"text": "Keyingi ›", "callback_data": "apps:1"}]
+    assert len(first.buttons) == 7  # five cards + page row + menu row
+    assert first.buttons[-2] == [{"text": "Keyingi ›", "callback_data": "apps:1"}]
+    assert first.buttons[-1] == [{"text": "🏠 Bosh menyu", "callback_data": "home:candidate"}]
 
     second = actions.applications_page(_profile(), 1)
-    assert "2/2" in second.text and len(second.buttons) == 3
+    assert "2/2" in second.text and len(second.buttons) == 4
     assert {b[0]["callback_data"] for b in second.buttons[:2]} <= {f"app:{i}:1" for i in ids}
 
     # Out-of-range pages clamp instead of failing.
@@ -268,7 +269,10 @@ def test_application_detail_shows_status_and_timeline(client, user, telegram_on,
     assert "Backend Developer" in reply.text
     assert "Suhbatga taklif" in reply.text
     assert "✅ Ariza yuborildi" in reply.text
-    assert reply.buttons[-1] == [{"text": "‹ Ro'yxatga", "callback_data": "apps:0"}]
+    assert reply.buttons[-1] == [
+        {"text": "‹ Ro'yxatga", "callback_data": "apps:0"},
+        {"text": "🏠 Bosh menyu", "callback_data": "home:candidate"},
+    ]
 
 
 def test_application_detail_is_scoped_to_the_candidate(client, telegram_on, sent, job, candidate_id):
