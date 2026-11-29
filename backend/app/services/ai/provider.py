@@ -85,7 +85,13 @@ AI_NOT_CONFIGURED = (
 TEST_OK = "Connection successful."
 TEST_REJECTED = "The AI provider rejected the credentials."
 TEST_MODEL_UNAVAILABLE = "The model ID was not accepted by the provider."
+TEST_EMBEDDING_MODEL = (
+    "This is an embedding model: it turns text into numbers and cannot write "
+    "answers. Choose a chat (text generation) model instead."
+)
 TEST_UNREACHABLE = "Unable to connect with the provided configuration."
+#: Prefix of the provider's own explanation in a failed test.
+TEST_PROVIDER_SAID = "Provider's response:"
 
 
 class AIConfigurationRequiredError(AIServiceError):
@@ -414,6 +420,19 @@ def delete_config(db: Session, user_id: int) -> AIProviderConfigResponse:
     return get_status(db, user_id)
 
 
+def _rejected_model_message(provider_reason: str | None, api_key: str) -> str:
+    """Failed-test message for a 400/404: what it usually means, plus why.
+
+    400/404 almost always mean the model cannot be used (unknown ID, or a
+    model of the wrong kind), and the provider's own text says which. The
+    user is testing their own key, so they may see it; the key itself is
+    masked in case a provider ever echoes it back.
+    """
+    reason = (provider_reason or "").replace(api_key, "••••").strip()
+    hint = TEST_EMBEDDING_MODEL if "embedding" in reason.lower() else TEST_MODEL_UNAVAILABLE
+    return f"{hint} {TEST_PROVIDER_SAID} {reason}" if reason else hint
+
+
 async def test_connection(
     db: Session, user_id: int, payload: AIProviderTestRequest
 ) -> AIProviderTestResult:
@@ -468,8 +487,10 @@ async def test_connection(
     except AIProviderAuthError:
         result = AIProviderTestResult(ok=False, message=TEST_REJECTED)
     except AIServiceError as exc:
-        # 400/404 from the provider almost always mean an unknown model.
-        message = TEST_MODEL_UNAVAILABLE if exc.status_code in (400, 404) else TEST_UNREACHABLE
+        if exc.status_code in (400, 404):
+            message = _rejected_model_message(exc.provider_reason, api_key)
+        else:
+            message = TEST_UNREACHABLE
         result = AIProviderTestResult(ok=False, message=message)
     else:
         result = AIProviderTestResult(ok=True, message=TEST_OK)
