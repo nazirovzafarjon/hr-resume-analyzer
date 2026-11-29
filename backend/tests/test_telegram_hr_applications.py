@@ -470,9 +470,11 @@ def test_start_analysis_reports_started_when_celery_is_unreachable(hr, job):
     """The run is committed to the outbox: a broker or result store outage
     delays it (the recovery scanner sends it) but is not an error for HR."""
     application_id = _add_application(job["id"])
+    from tests.test_outbox import result_store_gave_up
+
     with patch(
         "app.tasks.ai_analysis.analyze_single_application_task.delay",
-        side_effect=RuntimeError("Retry limit exceeded while trying to reconnect to the Celery result store"),
+        side_effect=result_store_gave_up(),
     ):
         reply = actions.hr_start_analysis(_profile(), application_id)
     assert "AI tahlili boshlandi" in reply.text

@@ -104,19 +104,28 @@ def test_process_outbox_recovery_task(db_session):
     assert event.status == OutboxStatus.PUBLISHED
 
 
+def result_store_gave_up() -> RuntimeError:
+    """What Celery raises once its result store stays unreachable."""
+    import redis.exceptions
+
+    try:
+        raise RuntimeError("Retry limit exceeded while trying to reconnect to the Celery result store backend") from (
+            redis.exceptions.ConnectionError("Error 111 connecting to localhost:6379")
+        )
+    except RuntimeError as exc:
+        return exc
+
+
 def test_result_store_errors_do_not_fail_the_caller(db_session):
     """A queued action must not look failed when Celery's result store is down.
 
     With a wrong Redis URL Celery raises redis' own ConnectionError (not the
-    builtin one) or, after its reconnect loop, a RuntimeError. The event is
-    committed either way and the recovery scanner publishes it later.
+    builtin one) or, after its reconnect loop, a RuntimeError caused by it.
+    The event is committed either way and the recovery scanner publishes it.
     """
     import redis.exceptions
 
-    errors = [
-        redis.exceptions.ConnectionError("Error 111 connecting to localhost:6379"),
-        RuntimeError("Retry limit exceeded while trying to reconnect to the Celery result store backend"),
-    ]
+    errors = [redis.exceptions.ConnectionError("Error 111 connecting to localhost:6379"), result_store_gave_up()]
     for error in errors:
         with patch("app.tasks.ai_analysis.analyze_single_application_task.delay", side_effect=error):
             event = record_and_dispatch(
@@ -128,3 +137,21 @@ def test_result_store_errors_do_not_fail_the_caller(db_session):
         assert event.status == OutboxStatus.PENDING
         assert event.retry_count == 1
         assert event.last_error.startswith(type(error).__name__)
+
+
+def test_errors_of_the_task_itself_still_reach_the_caller(db_session):
+    """Eagerly run tasks (tests, CELERY_TASK_ALWAYS_EAGER) raise their own
+    errors from delay(): those are not delivery problems and must not be
+    turned into a pending event that would run the task again."""
+    import pytest
+
+    with patch(
+        "app.tasks.ai_analysis.analyze_single_application_task.delay",
+        side_effect=RuntimeError("provider exploded"),
+    ):
+        with pytest.raises(RuntimeError, match="provider exploded"):
+            record_and_dispatch(
+                db_session,
+                event_type="analyze_single_application",
+                payload={"application_id": 1, "force": False, "actor_id": 42},
+            )
