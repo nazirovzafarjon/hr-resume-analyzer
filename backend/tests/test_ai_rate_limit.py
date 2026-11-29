@@ -745,9 +745,13 @@ class TestProviderErrorBodyLogging:
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
              patch("app.services.ai.job_analyzer.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
-            with pytest.raises(AIServiceError):
+            with pytest.raises(AIServiceError) as excinfo:
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
         assert "No endpoints found matching the model you requested." in caplog.text
+        # The reason travels with the error (for the Settings connection
+        # test), while the general message stays the same.
+        assert excinfo.value.provider_reason == "No endpoints found matching the model you requested."
+        assert excinfo.value.message == "AI provider rejected the request. Please check your configuration."
 
     def test_error_reason_never_includes_user_vacancy_content(self):
         # The reason comes only from the provider body, not from our request

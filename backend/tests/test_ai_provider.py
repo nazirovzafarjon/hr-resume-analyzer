@@ -197,6 +197,50 @@ class TestConnectionTest:
         assert response.json() == {"ok": False, "message": message}
         assert SECRET not in response.text
 
+    def _fail_with(self, client, headers, error):
+        with patch.object(service, "_make_request_with_retry", new_callable=AsyncMock) as request:
+            request.side_effect = error
+            return self._test(client, headers).json()
+
+    def test_shows_the_providers_reason(self, client, user):
+        reason = "deepseek/deepseek-v9 is not a valid model ID"
+        body = self._fail_with(
+            client, user["headers"], AIServiceError("bad", status_code=400, provider_reason=reason)
+        )
+
+        assert body["ok"] is False
+        assert body["message"] == (
+            f"{service.TEST_MODEL_UNAVAILABLE} {service.TEST_PROVIDER_SAID} {reason}"
+        )
+
+    def test_explains_an_embedding_model(self, client, user):
+        # What OpenRouter answers when an embedding model is used for chat.
+        reason = (
+            "nvidia/nemotron-3.5-embed-1b:free is an embedding model and cannot be used "
+            "with the chat/completions endpoint. Use the /embeddings endpoint instead."
+        )
+        body = self._fail_with(
+            client, user["headers"], AIServiceError("bad", status_code=400, provider_reason=reason)
+        )
+
+        assert body["message"].startswith(service.TEST_EMBEDDING_MODEL)
+        assert reason in body["message"]
+
+    def test_masks_the_key_if_the_provider_echoes_it(self, client, user):
+        error = AIServiceError(
+            "not found", status_code=404, provider_reason=f"Unknown model for key {SECRET}"
+        )
+        body = self._fail_with(client, user["headers"], error)
+
+        assert SECRET not in body["message"]
+        assert "Unknown model for key ••••" in body["message"]
+
+    def test_other_failures_do_not_show_a_reason(self, client, user):
+        error = AIServiceError("down", status_code=503, provider_reason="upstream exploded")
+        body = self._fail_with(client, user["headers"], error)
+
+        assert body["message"] == service.TEST_UNREACHABLE
+
     def test_uses_the_saved_key_when_none_is_entered(self, client, user):
         _save(client, user["headers"])
         with patch.object(service, "_make_request_with_retry", new_callable=AsyncMock) as request:
