@@ -1,4 +1,4 @@
-# Dockerfile for Resume Analyzer Backend & Celery Background Workers
+# Dockerfile for SaraLab Backend & Celery Background Workers
 # Hardened for Production: Non-root user, minimal base image, health checks
 FROM python:3.15-slim AS runtime
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Resume Analyzer - PostgreSQL backup
+# SaraLab - PostgreSQL backup
 # ==============================================================================
 # pg_dump in custom format (-Fc), verified with pg_restore --list, SHA256
 # checksum, then grandfather-father-son retention (retention.sh).

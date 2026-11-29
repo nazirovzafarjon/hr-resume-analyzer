@@ -343,7 +343,7 @@ def _render_email(heading: str, content: str) -> str:
                     </td>
                     <td style="vertical-align:middle;padding-left:12px;font-size:17px;
                                font-weight:800;letter-spacing:-0.2px;color:{_BRAND_INK}">
-                      Resume Analyzer
+                      Sara<span style="color:{_BRAND_PRIMARY}">Lab</span>
                     </td>
                   </tr>
                 </table>
@@ -376,7 +376,7 @@ def _render_reset_html(reset_link: str) -> str:
         "Reset your password",
         f"""\
                 <p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#374151">
-                  We received a request to reset your Resume Analyzer password.
+                  We received a request to reset your SaraLab password.
                   Open the link below to choose a new password — or keep your
                   current one and sign in straight away.
                 </p>
@@ -401,8 +401,8 @@ def _render_verify_html(verify_link: str) -> str:
         "Verify your email",
         f"""\
                 <p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#374151">
-                  Confirm this email address to continue creating your Resume
-                  Analyzer panel. Email verification is required before the HR
+                  Confirm this email address to continue creating your SaraLab
+                  panel. Email verification is required before the HR
                   or Candidate panel can be used.
                 </p>
                 <p style="margin:0 0 20px">
@@ -442,8 +442,8 @@ def send_verification_email(email: str, token: str, path: str = "/verify-email")
         "subject": "Verify your email",
         "html": _render_verify_html(verify_link),
         "text": (
-            "Confirm this email address to continue creating your Resume "
-            "Analyzer panel. Email verification is required before the HR or "
+            "Confirm this email address to continue creating your SaraLab "
+            "panel. Email verification is required before the HR or "
             "Candidate panel can be used.\n\n"
             f"{verify_link}\n\n"
             f"This link expires in {settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES} "
@@ -469,11 +469,11 @@ def _render_hr_verify_html(verify_link: str, code: str | None = None, minutes: i
                   {safe_code}
                 </p>"""
     return _render_email(
-        "Verify your email — Resume Analyzer",
+        "Verify your email — SaraLab",
         f"""\
                 <p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#374151">
                   Thank you for registering. Confirm your email address to complete creating your
-                  Resume Analyzer account. Email verification is required before the HR panel can be used.
+                  SaraLab account. Email verification is required before the HR panel can be used.
                 </p>
                 <p style="margin:0 0 20px">
                   <a href="{link}" style="{_BUTTON_STYLE}">It's me — Verify Email</a>
@@ -508,8 +508,8 @@ def send_hr_registration_email(
 
     sender = _configured_sender()
     text_content = (
-        "Verify your email — Resume Analyzer\n\n"
-        "Confirm your email address to complete creating your Resume Analyzer account.\n\n"
+        "Verify your email — SaraLab\n\n"
+        "Confirm your email address to complete creating your SaraLab account.\n\n"
         f"Verification Link: {verify_link}\n\n"
     )
     if code:
@@ -522,7 +522,7 @@ def send_hr_registration_email(
     payload: dict[str, Any] = {
         "from": sender,
         "to": [email],
-        "subject": "Verify Your Email — Resume Analyzer",
+        "subject": "Verify Your Email — SaraLab",
         "html": _render_hr_verify_html(verify_link, code, minutes),
         "text": text_content,
     }
@@ -534,11 +534,11 @@ def _render_verify_code_html(code: str, minutes: int) -> str:
     """Inline-styled HTML body for the 6-digit verification-code email."""
     safe_code = html.escape(code, quote=True)
     return _render_email(
-        "Verify Your Email — Resume Analyzer",
+        "Verify Your Email — SaraLab",
         f"""\
                 <p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#374151">
                   You received this email because an account was registered with this
-                  email address on Resume Analyzer. Enter this 6-digit verification
+                  email address on SaraLab. Enter this 6-digit verification
                   code to confirm your email and activate your account:
                 </p>
                 <p style="margin:0 0 20px;font-size:32px;font-weight:700;
@@ -576,12 +576,12 @@ def send_verification_code_email(email: str, code: str) -> EmailDeliveryResult:
     payload: dict[str, Any] = {
         "from": sender,
         "to": [email],
-        "subject": "Verify Your Email — Resume Analyzer",
+        "subject": "Verify Your Email — SaraLab",
         "html": _render_verify_code_html(code, minutes),
         "text": (
-            "Verify Your Email — Resume Analyzer\n\n"
+            "Verify Your Email — SaraLab\n\n"
             "You received this email because an account was registered with this "
-            "email address on Resume Analyzer.\n\n"
+            "email address on SaraLab.\n\n"
             f"Your 6-digit verification code is:\n\n{code}\n\n"
             f"This code expires in {minutes} minutes.\n\n"
             "If you did not create this account, you can ignore this email."
@@ -620,7 +620,7 @@ def send_reset_password_email(email: str, token: str, path: str = "/reset-passwo
         "subject": "Reset Your Password",
         "html": _render_reset_html(reset_link),
         "text": (
-            "We received a request to reset your Resume Analyzer password.\n\n"
+            "We received a request to reset your SaraLab password.\n\n"
             "Open the link below to choose a new password — or keep your current "
             "one and sign in straight away:\n\n"
             f"{reset_link}\n\n"

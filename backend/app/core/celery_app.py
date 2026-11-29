@@ -1,7 +1,7 @@
 """Celery distributed task application configuration.
 
 This module initializes and configures the Celery application instance used across
-the Resume Analyzer platform for asynchronous background workloads (AI resume
+the SaraLab platform for asynchronous background workloads (AI resume
 evaluations, batch processing, transactional notifications, and exports).
 
 Key Architecture and Design Decisions:
