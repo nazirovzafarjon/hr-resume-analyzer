@@ -107,9 +107,15 @@ class AIServiceError(Exception):
     response without knowing routing-level details.
     """
 
-    def __init__(self, message: str, status_code: int = 502) -> None:
+    def __init__(
+        self, message: str, status_code: int = 502, *, provider_reason: str | None = None
+    ) -> None:
         self.message = message
         self.status_code = status_code
+        #: The provider's own short error text (see :func:`_error_reason`),
+        #: when there is one. Shown only to the owner of the key, in the
+        #: Settings connection test; everywhere else ``message`` is used.
+        self.provider_reason = provider_reason
         super().__init__(message)
 
 
@@ -776,6 +782,7 @@ async def _make_request_with_retry(
                 raise AIServiceError(
                     "AI provider rejected the request. Please check your configuration.",
                     status_code=400,
+                    provider_reason=reason,
                 )
             elif status_code == 404:
                 logger.error(
@@ -787,6 +794,7 @@ async def _make_request_with_retry(
                 raise AIServiceError(
                     "AI provider endpoint not found.",
                     status_code=404,
+                    provider_reason=reason,
                 )
 
         # Retryable errors.

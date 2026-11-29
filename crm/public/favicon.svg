@@ -1,4 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <rect width="100" height="100" rx="20" fill="#f97316"/>
-  <text x="50" y="65" font-family="system-ui, Arial, sans-serif" font-size="55" font-weight="700" fill="#ffffff" text-anchor="middle">RA</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<rect width="64" height="64" rx="14.08" fill="#f97316"/><g transform="translate(6.399999999999999 6.399999999999999) scale(0.8)"><path fill="#ffffff" fill-rule="evenodd" d="M14 10H40L48 18V26C48 31.2 44.7 35 40.3 35.8L50 54H38.8L29.9 36.4H24V54H14ZM24 19H35.5C37.4 19 39 20.6 39 22.5V23.5C39 25.4 37.4 27 35.5 27H24Z"/><path fill="#fed7aa" d="M40 10V18H48Z"/></g>
 </svg>
