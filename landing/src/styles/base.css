@@ -380,25 +380,17 @@ figure {
   text-decoration: none;
 }
 
+/* The folded-R brand mark (BrandMark.tsx): a 5:6 SVG, brand colours built in. */
 .logo-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   flex-shrink: 0;
-  width: 32px;
+  width: 27px;
   height: 32px;
-  border-radius: var(--radius-sm);
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
-  font-size: var(--text-sm);
-  font-weight: var(--font-bold);
 }
 
 .logo-mark--sm {
-  width: 22px;
+  width: 18px;
   height: 22px;
-  border-radius: 5px;
-  font-size: 9px;
 }
 
 .card {

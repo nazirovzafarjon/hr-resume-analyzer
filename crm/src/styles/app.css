@@ -91,19 +91,12 @@
 
 .sidebar-brand-link:hover { text-decoration: none; }
 
+/* The folded-R brand mark (BrandMark.tsx): a 5:6 SVG, brand colours built in. */
 .sidebar-brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
+  display: block;
+  width: 25px;
   height: 30px;
   flex-shrink: 0;
-  border-radius: var(--radius-sm);
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
-  font-size: var(--text-xs);
-  font-weight: var(--font-bold);
-  letter-spacing: 0.02em;
 }
 
 .sidebar-brand-text { min-width: 0; }

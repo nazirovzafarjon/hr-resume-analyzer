@@ -1,5 +1,6 @@
 import { BarChart3, Briefcase, CalendarClock, FileText, LayoutDashboard, Plus, Users } from "lucide-react";
 import BarSparkline from "./BarSparkline";
+import BrandMark from "../ui/BrandMark";
 import { useI18n } from "../../i18n";
 
 const NAV_ICONS = [LayoutDashboard, Briefcase, FileText, Users, CalendarClock, BarChart3];
@@ -27,7 +28,7 @@ export default function DashboardMockup() {
       <div className="mockup-body" aria-hidden="true">
         <aside className="mockup-sidebar">
           <div className="mockup-brand">
-            <span className="logo-mark logo-mark--sm">RA</span>
+            <BrandMark className="logo-mark logo-mark--sm" />
             <span>{t.common.appName}</span>
           </div>
           <ul>
