@@ -23,6 +23,7 @@ import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { useWorkspaceSwitch } from "../../hooks/useWorkspaceSwitch";
 import { SESSION_ROLES } from "../../types/auth";
 import { LANDING_URL } from "../../config";
+import { isMiniApp } from "../../telegram/miniApp";
 import { ADMIN_NAV_GROUPS } from "./adminNavigation";
 import { fetchAdminUnreadNotificationsCount } from "../../services/adminService";
 import { useAdminSupportUnread } from "../support/adminSupportBus";
@@ -263,7 +264,9 @@ export default function Sidebar({
                 <span className="sidebar-link-label">{t("workspace.switchToHr")}</span>
               </button>
             </Tooltip>
-          ) : (
+          ) : isMiniApp() ? null : (
+            // Inside the Telegram Mini App the landing page would only take
+            // the user out of the CRM.
             <Tooltip label={collapsed && !open ? t("shell.backToHome") : null} side="right">
               <a href={LANDING_URL} className="sidebar-link">
                 <span className="sidebar-link-icon" aria-hidden="true">

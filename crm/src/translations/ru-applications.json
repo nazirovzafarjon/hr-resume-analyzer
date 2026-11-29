@@ -228,7 +228,7 @@
       "lower": "Нижняя половина",
       "below_average": "Ниже среднего по пулу"
     },
-    "ordinal_suffix": "-й",
+    "percentile_suffix": "-й процентиль",
     "rank_info": "Место: {rank} из {pool}",
     "pool_analyzed": "Пул: {pool} проанализировано",
     "compared_with": "В сравнении с {count} проанализированными кандидатами на эту вакансию",

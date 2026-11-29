@@ -228,7 +228,7 @@
       "lower": "Lower tier",
       "below_average": "Below average relative to pool"
     },
-    "ordinal_suffix": "th",
+    "percentile_suffix": "{ordinal} percentile",
     "rank_info": "Rank: {rank} of {pool}",
     "pool_analyzed": "Pool: {pool} analyzed",
     "compared_with": "Compared with {count} analyzed candidates for this job",

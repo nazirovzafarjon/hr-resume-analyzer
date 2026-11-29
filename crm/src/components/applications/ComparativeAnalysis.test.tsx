@@ -47,7 +47,8 @@ describe("ComparativeAnalysis", () => {
     expect(screen.getByText(/85%/)).toBeTruthy();
     expect(screen.getByText("Relative Competitiveness")).toBeTruthy();
     expect(screen.getByText("92")).toBeTruthy();
-    expect(screen.getByText("th")).toBeTruthy();
+    // A percentile, labelled as one (not as a place in a ranking).
+    expect(screen.getByText("nd percentile")).toBeTruthy();
     expect(screen.getByText("Top tier")).toBeTruthy();
     expect(screen.getByText("Rank: 2 of 15")).toBeTruthy();
     expect(screen.getByText("Pool: 15 analyzed")).toBeTruthy();
@@ -82,7 +83,7 @@ describe("ComparativeAnalysis", () => {
 
     expect(screen.getByText("Talablarga moslik")).toBeTruthy();
     expect(screen.getByText("Nisbiy raqobatbardoshlik")).toBeTruthy();
-    expect(screen.getByText("-o'rin")).toBeTruthy();
+    expect(screen.getByText("-persentil")).toBeTruthy();
     expect(screen.getByText("Yetakchi daraja (Top tier)")).toBeTruthy();
     expect(screen.getByText("O'rin: 15 tadan 2")).toBeTruthy();
     expect(screen.getByText("Hovuz: 15 ta tahlil qilingan")).toBeTruthy();
@@ -117,11 +118,37 @@ describe("ComparativeAnalysis", () => {
 
     expect(screen.getByText("Соответствие требованиям")).toBeTruthy();
     expect(screen.getByText("Относительная конкурентоспособность")).toBeTruthy();
-    expect(screen.getByText("-й")).toBeTruthy();
+    expect(screen.getByText("-й процентиль")).toBeTruthy();
     expect(screen.getByText("Высший уровень (Top tier)")).toBeTruthy();
     expect(screen.getByText("Место: 2 из 15")).toBeTruthy();
     expect(screen.getByText("Пул: 15 проанализировано")).toBeTruthy();
     expect(screen.getByText("В сравнении с 15 проанализированными кандидатами на эту вакансию")).toBeTruthy();
     expect(screen.getByText("Исключительно для поддержки решений:")).toBeTruthy();
+  });
+
+  it.each([
+    [1, "st percentile"],
+    [11, "th percentile"],
+    [22, "nd percentile"],
+    [43, "rd percentile"],
+    [100, "th percentile"],
+  ])("labels the %s percentile with the right English ordinal", async (value, suffix) => {
+    vi.mocked(applicationsService.getApplicationComparison).mockResolvedValue({
+      application_id: 1,
+      job_id: 10,
+      relative_percentile: value,
+      comparison_pool_size: 15,
+      rank: 2,
+      has_comparison: true,
+      reason: null,
+    });
+
+    renderWithLang(
+      <ComparativeAnalysis applicationId={1} jobId={10} requirementsFitScore={85} isAnalyzed={true} />,
+      "en",
+    );
+
+    expect(await screen.findByText(suffix)).toBeTruthy();
+    expect(screen.getByText(String(value))).toBeTruthy();
   });
 });

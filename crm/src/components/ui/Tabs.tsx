@@ -1,4 +1,4 @@
-import { useId, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 
 export type TabItem = {
   id: string;
@@ -33,6 +33,23 @@ export default function Tabs({
 }: TabsProps) {
   const generated = useId();
   const prefix = idPrefix ?? generated;
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // On a phone the strip scrolls sideways: keep the selected tab in view
+  // instead of leaving it half cut off at the edge. Only the strip scrolls,
+  // never the page.
+  useEffect(() => {
+    const list = listRef.current;
+    const tab = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!list || !tab || list.scrollWidth <= list.clientWidth) return;
+    // The tab's position inside the scrolled content of the strip.
+    const start = tab.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft;
+    const end = start + tab.offsetWidth;
+    if (start >= list.scrollLeft && end <= list.scrollLeft + list.clientWidth) return;
+    const left = Math.max(0, start - (list.clientWidth - tab.offsetWidth) / 2);
+    if (typeof list.scrollTo === "function") list.scrollTo({ left, behavior: "smooth" });
+    else list.scrollLeft = left;
+  }, [activeId]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const delta = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
@@ -47,6 +64,7 @@ export default function Tabs({
 
   return (
     <div
+      ref={listRef}
       className={`tabs${className ? ` ${className}` : ""}`}
       role="tablist"
       aria-label={ariaLabel}

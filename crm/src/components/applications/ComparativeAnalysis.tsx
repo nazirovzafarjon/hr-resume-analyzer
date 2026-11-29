@@ -25,6 +25,12 @@ type ComparativeAnalysisProps = {
   isAnalyzed: boolean;
 };
 
+/** "st", "nd", "rd" or "th" for an English ordinal (1st, 22nd, 13th, 100th). */
+function englishOrdinalSuffix(value: number): string {
+  const suffixes: Record<string, string> = { one: "st", two: "nd", few: "rd", other: "th" };
+  return suffixes[new Intl.PluralRules("en", { type: "ordinal" }).select(value)] ?? "th";
+}
+
 export default function ComparativeAnalysis({
   applicationId,
   requirementsFitScore,
@@ -239,8 +245,9 @@ export default function ComparativeAnalysis({
                   marginBottom: "0.25rem",
                 }}>
                   {Math.round(percentile)}
+                  {/* A percentile, not a place: "100th percentile" is the top of the pool. */}
                   <span style={{ fontSize: "1.25rem", fontWeight: 600, marginLeft: "2px" }}>
-                    {t("assessment.ordinal_suffix")}
+                    {t("assessment.percentile_suffix", { ordinal: englishOrdinalSuffix(Math.round(percentile)) })}
                   </span>
                 </div>
                 <div style={{

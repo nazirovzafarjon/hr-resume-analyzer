@@ -7,7 +7,8 @@
 .help-fab {
   position: fixed;
   right: var(--space-lg);
-  bottom: var(--space-lg);
+  /* Above the iPhone home indicator when the page reaches the screen edge. */
+  bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px));
   z-index: var(--z-dropdown);
   display: inline-flex;
   align-items: center;
