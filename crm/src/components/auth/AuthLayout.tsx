@@ -6,6 +6,7 @@ import BrandMark from "../brand/BrandMark";
 import { Link } from "react-router-dom";
 import { LANDING_URL } from "../../config";
 import { useLanguage } from "../../contexts/LanguageContext";
+import { isMiniApp } from "../../telegram/miniApp";
 
 type AuthLayoutProps = {
   children: ReactNode;
@@ -18,17 +19,27 @@ type AuthLayoutProps = {
  */
 export default function AuthLayout({ children }: AuthLayoutProps) {
   const { t } = useLanguage();
+  const brand = (
+    <>
+      <BrandMark className="auth-brand-mark" />
+      <span className="auth-brand-text">
+        <span className="auth-brand-name">{t("app.name")}</span>
+        <span className="auth-brand-tag">{t("app.tagline")}</span>
+      </span>
+    </>
+  );
 
   return (
     <div className="auth-page">
       <div className="auth-topbar">
-        <Link to={LANDING_URL} className="auth-brand" aria-label="Home">
-          <BrandMark className="auth-brand-mark" />
-          <span className="auth-brand-text">
-            <span className="auth-brand-name">{t("app.name")}</span>
-            <span className="auth-brand-tag">{t("app.tagline")}</span>
-          </span>
-        </Link>
+        {isMiniApp() ? (
+          // Inside Telegram the landing page would only leave the app.
+          <span className="auth-brand">{brand}</span>
+        ) : (
+          <Link to={LANDING_URL} className="auth-brand" aria-label="Home">
+            {brand}
+          </Link>
+        )}
 
         <div className="auth-toolbar">
           <ThemeToggle />

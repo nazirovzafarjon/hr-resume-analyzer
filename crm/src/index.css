@@ -958,15 +958,20 @@ hr {
   margin-top: var(--space-lg);
 }
 
+/* Title on the left, actions on the right. When the actions would leave
+   the title less than ~16rem (phones, long translations, a long status
+   badge) they wrap below it instead of squeezing it into a one-word column
+   or pushing past the card edge. */
 .card-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-lg);
+  gap: var(--space-sm) var(--space-lg);
   margin-bottom: var(--space-lg);
 }
 
-.card-header-text { min-width: 0; }
+.card-header-text { flex: 1 1 16rem; min-width: 0; }
 
 .card-title {
   margin: 0;
@@ -983,12 +988,19 @@ hr {
 }
 
 .card-action {
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-sm);
+}
+
+/* A status badge in a header may be a whole sentence: let it wrap. */
+.card-action .badge {
+  white-space: normal;
+  max-width: 100%;
 }
 
 .card--flush { padding: 0; }

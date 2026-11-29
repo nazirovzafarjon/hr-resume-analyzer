@@ -428,6 +428,9 @@
   color: var(--color-text);
 }
 
+/* The globe must not be squeezed to nothing when the header is tight. */
+.language-selector-trigger > svg { flex-shrink: 0; }
+
 .language-selector-code {
   padding: 1px 5px;
   border-radius: var(--radius-sm);
@@ -3152,6 +3155,9 @@
     min-width: 0;
     padding: 0;
     border: 0;
+    /* An email or a link has no spaces to break at: wrap it anywhere
+       instead of pushing the card sideways. */
+    overflow-wrap: anywhere;
   }
   .table.table--stack td:first-child { grid-column: 1 / -1; }
   .table.table--stack td:not(:first-child)::before {
@@ -3392,4 +3398,29 @@
 @media (max-width: 480px) {
   .ai-provider-actions .btn { flex: 1 1 100%; }
   .ai-provider-actions-spacer { display: none; }
+}
+
+/* ---------------------------------------------------------------------------
+   19. Phones and the Telegram Mini App
+   ------------------------------------------------------------------------ */
+
+/* The help button floats over the bottom-right corner (48px + its offset):
+   the end of every page must be able to scroll clear of it. Doubled
+   selectors: index.css is imported after this file. */
+.app-content.app-content {
+  padding-bottom: calc(48px + var(--space-lg) * 2 + env(safe-area-inset-bottom, 0px));
+}
+
+/* Touch screens. iOS zooms into a field whose text is smaller than 16px as
+   soon as it is focused and does not zoom back out, which leaves the whole
+   page (and the Telegram Mini App) looking broken. Fields get 16px there;
+   the :not() parts lift the selector above component classes. */
+@media (hover: none) and (pointer: coarse) {
+  :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+    font-size: 16px;
+  }
+
+  /* Keyboard hints mean nothing without a keyboard. */
+  .palette-footer,
+  .palette-search kbd { display: none; }
 }

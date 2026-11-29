@@ -228,7 +228,7 @@
       "lower": "Quyi daraja",
       "below_average": "Hovuzdagi o'rtachadan past"
     },
-    "ordinal_suffix": "-o'rin",
+    "percentile_suffix": "-persentil",
     "rank_info": "O'rin: {pool} tadan {rank}",
     "pool_analyzed": "Hovuz: {pool} ta tahlil qilingan",
     "compared_with": "Ushbu ish uchun {count} ta tahlil qilingan nomzod bilan taqqoslandi",

@@ -350,7 +350,8 @@
 
 @media (max-width: 520px) {
   .portal-header-inner { padding: var(--space-sm) var(--space-md); }
-  .portal-main { padding: var(--space-lg) var(--space-md) var(--space-3xl); }
+  /* The bottom padding also keeps the last content clear of the help button. */
+  .portal-main { padding: var(--space-lg) var(--space-md) calc(48px + var(--space-lg) * 2 + env(safe-area-inset-bottom, 0px)); }
   .portal-brand-tag, .portal-signout span { display: none; }
   .portal-grid { grid-template-columns: 1fr; }
   .portal-stats { gap: var(--space-sm); }

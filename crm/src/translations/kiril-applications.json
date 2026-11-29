@@ -228,7 +228,7 @@
       "lower": "Қуйи даража",
       "below_average": "Ҳовуздаги ўртачадан паст"
     },
-    "ordinal_suffix": "-ўрин",
+    "percentile_suffix": "-персентил",
     "rank_info": "Ўрин: {pool} тадан {rank}",
     "pool_analyzed": "Ҳовуз: {pool} та таҳлил қилинган",
     "compared_with": "Ушбу иш учун {count} та таҳлил қилинган номзод билан таққосланди",
