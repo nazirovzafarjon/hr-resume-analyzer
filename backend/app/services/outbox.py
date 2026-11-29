@@ -11,6 +11,7 @@ import logging
 from typing import Any
 
 from kombu.exceptions import KombuError, OperationalError
+from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -64,27 +65,58 @@ def dispatch_event(event: OutboxEvent) -> None:
         raise ValueError(f"Unknown outbox event_type: {event_type}")
 
 
+#: Celery or Redis could not be reached. Redis' own errors are not the
+#: builtin ConnectionError, and they also come from the result store, which
+#: Celery subscribes to while sending a task.
+_HANDOFF_ERRORS = (KombuError, OperationalError, RedisError, ConnectionError, TimeoutError, OSError)
+
+
+def _is_handoff_error(exc: BaseException) -> bool:
+    """True when the task could not be handed to Celery, not when it failed.
+
+    Celery wraps a result store that stays unreachable in a RuntimeError
+    (``raise RuntimeError(...) from exc``), so the explicit causes count
+    too. Anything else, such as an error raised by an eagerly run task, is
+    not a delivery problem and must reach the caller.
+    """
+    current: BaseException | None = exc
+    while current is not None:
+        if isinstance(current, _HANDOFF_ERRORS):
+            return True
+        current = current.__cause__
+    return False
+
+
 def publish_outbox_event(db: Session, event: OutboxEvent) -> bool:
-    """Dispatch an outbox event to Celery and update its status in PostgreSQL."""
+    """Dispatch an outbox event to Celery and update its status in PostgreSQL.
+
+    A failed hand-off does not raise: the event is already committed, so the
+    recovery scanner publishes it later. Raising would tell the caller (an
+    API request, a bot button) that the action failed although it is queued
+    and will run.
+    """
     try:
         dispatch_event(event)
-        event.status = OutboxStatus.PUBLISHED
-        event.published_at = _utcnow()
-        db.commit()
-        return True
-    except (KombuError, OperationalError, ConnectionError, TimeoutError, OSError) as exc:
+    except Exception as exc:
+        if not _is_handoff_error(exc):
+            raise
         logger.warning(
-            "Failed to publish outbox event id=%s type=%s: %s",
+            "Failed to publish outbox event id=%s type=%s: %s: %s",
             event.id,
             event.event_type,
+            type(exc).__name__,
             exc,
         )
         event.retry_count += 1
-        event.last_error = str(exc)[:1000]
+        event.last_error = f"{type(exc).__name__}: {exc}"[:1000]
         if event.retry_count >= 5:
             event.status = OutboxStatus.FAILED
         db.commit()
         return False
+    event.status = OutboxStatus.PUBLISHED
+    event.published_at = _utcnow()
+    db.commit()
+    return True
 
 
 def record_and_dispatch(

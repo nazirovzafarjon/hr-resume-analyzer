@@ -274,15 +274,24 @@ def owner_of(db: Session, link: TelegramLink) -> Owner | None:
     return candidate_crud.get_by_id(db, link.candidate_account_id)
 
 
-def touch(db: Session, telegram_user_id: int, chat_id: int) -> None:
-    """Record activity and re-enable a chat that had blocked and unblocked the bot."""
+def touch(db: Session, telegram_user_id: int, chat_id: int, language_code: str | None = None) -> None:
+    """Record activity and re-enable a chat that had blocked and unblocked the bot.
+
+    Also keeps the notification language in step with the user's Telegram
+    language: notifications are sent in the stored one, while the bot's own
+    replies follow Telegram's current one, so a language changed after
+    linking would otherwise leave the two speaking different languages.
+    Telegram does not always send a language; then the stored one stays.
+    """
+    values = {
+        TelegramLink.last_seen_at: _utcnow(),
+        TelegramLink.chat_id: chat_id,
+        TelegramLink.is_active: True,
+    }
+    if language_code:
+        values[TelegramLink.language] = normalize_language(language_code)
     db.query(TelegramLink).filter(TelegramLink.telegram_user_id == telegram_user_id).update(
-        {
-            TelegramLink.last_seen_at: _utcnow(),
-            TelegramLink.chat_id: chat_id,
-            TelegramLink.is_active: True,
-        },
-        synchronize_session=False,
+        values, synchronize_session=False
     )
     db.commit()
 

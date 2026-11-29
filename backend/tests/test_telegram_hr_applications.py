@@ -13,6 +13,7 @@ from app.models.analysis_batch import AnalysisBatch
 from app.models.application import AnalysisStatus, Application, ApplicationStatus
 from app.models.application_form import ApplicationResponse
 from app.models.audit_log import AuditLog
+from app.models.outbox import OutboxEvent, OutboxStatus
 from app.models.telegram_link import TelegramAccountKind, TelegramLink
 from app.schemas.application_analysis import ApplicationAnalysis
 from tests.test_telegram_hr_notifications import (
@@ -463,3 +464,21 @@ def test_texts_exist_in_every_language(hr, job):
         assert word in str(reply.buttons)
     for lang, word in (("ru", "Заявки"), ("en", "Applications")):
         assert word in actions.hr_list(_profile(language_code=lang)).text
+
+
+def test_start_analysis_reports_started_when_celery_is_unreachable(hr, job):
+    """The run is committed to the outbox: a broker or result store outage
+    delays it (the recovery scanner sends it) but is not an error for HR."""
+    application_id = _add_application(job["id"])
+    from tests.test_outbox import result_store_gave_up
+
+    with patch(
+        "app.tasks.ai_analysis.analyze_single_application_task.delay",
+        side_effect=result_store_gave_up(),
+    ):
+        reply = actions.hr_start_analysis(_profile(), application_id)
+    assert "AI tahlili boshlandi" in reply.text
+    with SessionLocal() as db:
+        assert db.get(Application, application_id).analysis_status == AnalysisStatus.ANALYZING
+        [event] = db.query(OutboxEvent).filter(OutboxEvent.event_type == "analyze_single_application").all()
+        assert event.status == OutboxStatus.PENDING and event.payload["application_id"] == application_id

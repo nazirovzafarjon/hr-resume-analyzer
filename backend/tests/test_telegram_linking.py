@@ -396,3 +396,20 @@ def test_language_normalisation():
     assert linking.normalize_language("ru-RU") == "ru"
     assert linking.normalize_language("de") == "uz"
     assert linking.normalize_language(None) == "uz"
+
+
+def test_home_screen_keeps_the_notification_language_in_step(client, user, telegram_on, db_session):
+    """Notifications use the stored language; the bot replies in Telegram's
+    current one. Opening the menu brings the stored one up to date."""
+    actions.start(_profile(language_code="en"), _issue(client, user["headers"]))
+    link = db_session.query(TelegramLink).one()
+    assert link.language == "en"
+
+    actions.home(_profile(language_code="ru"))
+    db_session.refresh(link)
+    assert link.language == "ru"
+
+    # Telegram does not always send a language: keep the last known one.
+    actions.home(_profile(language_code=None))
+    db_session.refresh(link)
+    assert link.language == "ru"
