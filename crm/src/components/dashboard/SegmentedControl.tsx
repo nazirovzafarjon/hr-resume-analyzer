@@ -23,6 +23,7 @@ export default function SegmentedControl<T extends string>({
           key={option.value}
           type="button"
           className={`segmented-button${value === option.value ? " is-active" : ""}`}
+          aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
           disabled={disabled}
         >

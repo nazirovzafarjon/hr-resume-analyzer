@@ -6,7 +6,7 @@
  */
 import { apiRequest } from "./apiClient";
 import type { JobInput, JobCreateInput, JobAIAnalysisResult } from "../types/job";
-import type { ApplicationFieldDef, ApplicationFormConfig } from "../types/applicationForm";
+import type { ApplicationFieldDef, ApplicationFormConfig, FormLanguage } from "../types/applicationForm";
 
 /** Fetch the current user's jobs. */
 export async function fetchJobs(): Promise<JobInput[]> {
@@ -44,11 +44,17 @@ export async function deleteJob(id: number): Promise<void> {
   });
 }
 
-/** Analyze a vacancy using AI and return structured job information. */
-export async function analyzeVacancy(content: string): Promise<JobAIAnalysisResult> {
+/**
+ * Analyze a vacancy using AI and return structured job information. The
+ * suggested application questions are written in `formLanguage`.
+ */
+export async function analyzeVacancy(
+  content: string,
+  formLanguage: FormLanguage,
+): Promise<JobAIAnalysisResult> {
   return apiRequest<JobAIAnalysisResult>("/jobs/analyze", {
     method: "POST",
-    body: { content },
+    body: { content, form_language: formLanguage },
     auth: true,
   });
 }
@@ -60,14 +66,18 @@ export async function fetchApplicationForm(jobId: number): Promise<ApplicationFo
   return apiRequest<ApplicationFormConfig>(`/jobs/${jobId}/application-form`, { auth: true });
 }
 
-/** Update the application-form fields for a job. */
+/**
+ * Update the application-form fields for a job. `language` is stored when
+ * given; without it the form keeps its current language.
+ */
 export async function updateApplicationForm(
   jobId: number,
-  fields: ApplicationFieldDef[]
+  fields: ApplicationFieldDef[],
+  language?: FormLanguage,
 ): Promise<ApplicationFormConfig> {
   return apiRequest<ApplicationFormConfig>(`/jobs/${jobId}/application-form`, {
     method: "PUT",
-    body: { fields },
+    body: language ? { fields, language } : { fields },
     auth: true,
   });
 }

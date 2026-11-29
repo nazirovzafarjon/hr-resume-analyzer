@@ -3,8 +3,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { Check } from "lucide-react";
 import { analyzeVacancy, createJob, publishApplicationForm } from "../../services/jobsService";
 import { buildDefaultApplicationFields, reviewFieldsFromAnalysis, validateApplicationFields } from "../../utils/applicationFields";
-import { useLanguage } from "../../contexts/LanguageContext";
+import { LANGUAGE_LABELS, useLanguage } from "../../contexts/LanguageContext";
 import { useNotify } from "../../contexts/ToastContext";
+import SegmentedControl from "../../components/dashboard/SegmentedControl";
 import PageHeader from "../../components/ui/PageHeader";
 import BackButton from "../../components/ui/BackButton";
 import PageMeta from "../../components/seo/PageMeta";
@@ -18,11 +19,17 @@ import AIProcessingCard from "../../components/jobs/AIProcessingCard";
 import JobAIAnalysisCard from "../../components/jobs/JobAIAnalysisCard";
 import ApplicationFormBuilder from "../../components/application-form/ApplicationFormBuilder";
 import ApplicationLinkCard from "../../components/application-form/ApplicationLinkCard";
-import type { ApplicationFieldDef } from "../../types/applicationForm";
+import { FORM_LANGUAGES, type ApplicationFieldDef, type FormLanguage } from "../../types/applicationForm";
 import type { JobAIAnalysisResult } from "../../types/job";
 import { getAiErrorMessage, getErrorMessage } from "../../utils/apiError";
 
 type Step = "input" | "processing" | "review" | "published";
+
+/** Each language under its own name, as in the interface language selector. */
+const FORM_LANGUAGE_OPTIONS = FORM_LANGUAGES.map((value) => ({
+  value,
+  label: LANGUAGE_LABELS[value],
+}));
 
 /**
  * /jobs/create — AI-driven vacancy flow with real backend integration.
@@ -32,8 +39,11 @@ type Step = "input" | "processing" | "review" | "published";
  */
 export default function JobCreatePage() {
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const notify = useNotify();
+  // Asked before anything is generated: the AI (or our starter set) writes
+  // the questions in this language. Starts at the interface language.
+  const [formLanguage, setFormLanguage] = useState<FormLanguage>(language);
   const [company, setCompany] = useState("");
   const [position, setPosition] = useState("");
   const [experience, setExperience] = useState("");
@@ -47,7 +57,7 @@ export default function JobCreatePage() {
   const [positionError, setPositionError] = useState<string | undefined>();
   const [step, setStep] = useState<Step>("input");
   const [analysis, setAnalysis] = useState<JobAIAnalysisResult | null>(null);
-  const [formFields, setFormFields] = useState<ApplicationFieldDef[]>(buildDefaultApplicationFields());
+  const [formFields, setFormFields] = useState<ApplicationFieldDef[]>(() => buildDefaultApplicationFields(language));
   const [token, setToken] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
@@ -127,12 +137,12 @@ export default function JobCreatePage() {
 
     setAnalyzing(true);
     setStep("processing");
-    analyzeVacancy(content)
+    analyzeVacancy(content, formLanguage)
       .then((result) => {
         if (!mountedRef.current) return;
         setAnalysis(result);
         // AI drafts the questions; HR reviews them in the builder below.
-        setFormFields(reviewFieldsFromAnalysis(result.application_fields));
+        setFormFields(reviewFieldsFromAnalysis(result.application_fields, formLanguage));
         setStep("review");
       })
       .catch((err) => {
@@ -159,7 +169,7 @@ export default function JobCreatePage() {
       required_experience: experience.trim(),
       application_fields: null,
     });
-    setFormFields(buildDefaultApplicationFields());
+    setFormFields(buildDefaultApplicationFields(formLanguage));
     setManualEntry(true);
     setStep("review");
     // The AI path passes through the short "processing" card and lands at the
@@ -179,7 +189,8 @@ export default function JobCreatePage() {
         required_experience: analysis.required_experience.trim(),
         // Job + reviewed form are stored atomically; the public token comes
         // back with the job, so the shared link exists immediately.
-        application_form: formFields.length > 0 ? { fields: formFields } : undefined,
+        application_form:
+          formFields.length > 0 ? { fields: formFields, language: formLanguage } : undefined,
       });
       setCreatedJobId(job.id);
       let publicToken = job.application_form?.public_token ?? null;
@@ -353,6 +364,18 @@ export default function JobCreatePage() {
                 onSkillsChange={setSkills}
                 disabled={analyzing}
               />
+              </fieldset>
+
+              <fieldset className="form-section">
+                <legend className="form-section-title">{t("jobs.sections.formLanguage")}</legend>
+                <p className="form-section-hint">{t("jobs.sections.formLanguageHint")}</p>
+                <SegmentedControl
+                  value={formLanguage}
+                  onChange={setFormLanguage}
+                  options={FORM_LANGUAGE_OPTIONS}
+                  disabled={analyzing}
+                  ariaLabel={t("jobs.sections.formLanguage")}
+                />
               </fieldset>
 
               <fieldset className="form-section">

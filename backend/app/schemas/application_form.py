@@ -62,6 +62,10 @@ FIELD_TYPES: frozenset[str] = frozenset(
 #: Field types that carry an options list.
 OPTIONAL_FIELD_TYPES: frozenset[str] = frozenset({"select", "multi_select"})
 
+#: Language the form's questions are written in. Same codes as the CRM's
+#: interface languages: Uzbek (Latin), Uzbek (Cyrillic), Russian, English.
+FormLanguage = Literal["uz", "kiril", "ru", "en"]
+
 # ---------------------------------------------------------------------------
 # Limits (protect the public API from oversized/malformed payloads)
 # ---------------------------------------------------------------------------
@@ -163,6 +167,10 @@ class ApplicationFormPayload(BaseModel):
     """
 
     fields: list[dict[str, Any]] = Field(max_length=MAX_FIELDS)
+    #: Language the questions are written in. The public page opens in it
+    #: for candidates who have not picked a language themselves. Omitted on
+    #: an update, the stored language is kept.
+    language: FormLanguage | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -176,6 +184,7 @@ class ApplicationFormResponse(BaseModel):
     job_id: int
     public_token: str
     fields: list[ApplicationFieldDefinition]
+    language: FormLanguage | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -208,6 +217,9 @@ class PublicApplicationResponse(BaseModel):
 
     job: PublicApplicationJobInfo
     fields: list[ApplicationFieldDefinition]
+    #: Language of the questions (``None`` for forms made before it was
+    #: stored), so the page can open in the same language.
+    language: FormLanguage | None = None
 
 
 class PublicSubmissionResult(BaseModel):
@@ -283,10 +295,17 @@ def _normalise_single(raw: Any) -> ApplicationFieldDefinition | None:
     if field_type in OPTIONAL_FIELD_TYPES and not options:
         return None  # A select without options cannot render meaningfully.
 
+    # The AI sends an English key next to the label (``full_name`` for
+    # "To'liq ismingiz"), so a form in any language keeps the keys that
+    # candidate identity and autofill rely on. Without one, the key comes
+    # from the label as before.
+    raw_key = raw.get("key")
+    key = slugify_key(raw_key, fallback="") if isinstance(raw_key, str) else ""
+
     try:
         return ApplicationFieldDefinition(
             id=generate_field_id(),
-            key=slugify_key(label),
+            key=key or slugify_key(label),
             label=label,
             type=field_type,
             required=bool(raw.get("required", False)),

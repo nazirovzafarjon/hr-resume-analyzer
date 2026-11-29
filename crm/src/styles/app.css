@@ -694,6 +694,9 @@
 
 .segmented {
   display: inline-flex;
+  /* Wraps instead of overflowing on a phone (e.g. the four form languages). */
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: var(--space-2xs);
   padding: 3px;
   background-color: var(--color-surface-sunken);

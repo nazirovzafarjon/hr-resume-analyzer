@@ -131,7 +131,9 @@
       "requirements": "Requirements",
       "requirementsHint": "Resumes are scored against these skills and experience.",
       "ai": "AI assistance",
-      "aiHint": "Optional. Upload a job description file or give the AI extra instructions."
+      "aiHint": "Optional. Upload a job description file or give the AI extra instructions.",
+      "formLanguage": "Application form language",
+      "formLanguageHint": "Which language should candidates see the application form in? The questions are written in it, and the application page opens in it."
     }
   },
   "applicationForm": {

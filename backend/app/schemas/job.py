@@ -6,7 +6,11 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.application_form import ApplicationFormResponse, ApplicationFormPayload
+from app.schemas.application_form import (
+    ApplicationFormPayload,
+    ApplicationFormResponse,
+    FormLanguage,
+)
 
 
 class JobBase(BaseModel):
@@ -76,6 +80,9 @@ class JobAnalyzeRequest(BaseModel):
     """Request payload for AI vacancy analysis."""
 
     content: str = Field(min_length=1, max_length=50000)
+    #: Language HR chose for the application form: the AI writes the
+    #: suggested questions in it. Without one, it follows the vacancy text.
+    form_language: FormLanguage | None = None
 
 
 class JobAIAnalysisResult(BaseModel):
