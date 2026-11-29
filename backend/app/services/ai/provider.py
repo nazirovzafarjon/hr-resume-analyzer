@@ -425,11 +425,19 @@ def _rejected_model_message(provider_reason: str | None, api_key: str) -> str:
 
     400/404 almost always mean the model cannot be used (unknown ID, or a
     model of the wrong kind), and the provider's own text says which. The
-    user is testing their own key, so they may see it; the key itself is
-    masked in case a provider ever echoes it back.
+    user is testing their own key, so they may see it.
+    """
+    reason = provider_reason or ""
+    hint = TEST_EMBEDDING_MODEL if "embedding" in reason.lower() else TEST_MODEL_UNAVAILABLE
+    return _with_provider_reason(hint, reason, api_key)
+
+
+def _with_provider_reason(hint: str, provider_reason: str | None, api_key: str) -> str:
+    """``hint`` followed by the provider's own explanation, when it gave one.
+
+    The key itself is masked in case a provider ever echoes it back.
     """
     reason = (provider_reason or "").replace(api_key, "••••").strip()
-    hint = TEST_EMBEDDING_MODEL if "embedding" in reason.lower() else TEST_MODEL_UNAVAILABLE
     return f"{hint} {TEST_PROVIDER_SAID} {reason}" if reason else hint
 
 
@@ -484,8 +492,10 @@ async def test_connection(
             headers=_build_headers(cfg),
             cfg=cfg,
         )
-    except AIProviderAuthError:
-        result = AIProviderTestResult(ok=False, message=TEST_REJECTED)
+    except AIProviderAuthError as exc:
+        # The provider says why: expired, revoked or mistyped key, and so on.
+        message = _with_provider_reason(TEST_REJECTED, exc.provider_reason, api_key)
+        result = AIProviderTestResult(ok=False, message=message)
     except AIServiceError as exc:
         if exc.status_code in (400, 404):
             message = _rejected_model_message(exc.provider_reason, api_key)
