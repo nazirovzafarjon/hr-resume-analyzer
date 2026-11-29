@@ -6,9 +6,12 @@
 
 /* Shell identity: a distinct brand mark and an "Admin" chip in the header so
    an administrator always knows which workspace they are acting in. */
-.sidebar-brand-mark--admin {
-  background-color: var(--color-text);
-  color: var(--color-surface);
+.sidebar-brand-mark--admin .brand-mark-letter {
+  fill: var(--color-text);
+}
+
+.sidebar-brand-mark--admin .brand-mark-fold {
+  fill: var(--color-primary);
 }
 
 .app-shell--admin .header-title-block {

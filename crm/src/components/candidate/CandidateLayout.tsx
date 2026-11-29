@@ -4,6 +4,7 @@ import { CalendarDays, FileText, LayoutDashboard, LogOut, UserRound } from "luci
 import ThemeToggle from "../ui/ThemeToggle";
 import HelpWidget from "../support/HelpWidget";
 import LanguageSelector from "../ui/LanguageSelector";
+import BrandMark from "../brand/BrandMark";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { useCandidateAuth } from "../../context/CandidateAuthContext";
 import { candidateImageUrl } from "./portalFormat";
@@ -53,9 +54,7 @@ export default function CandidateLayout({ children }: { children: ReactNode }) {
       <header className="portal-header">
         <div className="portal-header-inner">
           <NavLink to="/candidate" className="portal-brand" end>
-            <span className="auth-brand-mark" aria-hidden="true">
-              RA
-            </span>
+            <BrandMark className="auth-brand-mark" />
             <span className="portal-brand-text">
               <span className="portal-brand-name">{t("app.name")}</span>
               <span className="portal-brand-tag">{t("portal.tagline")}</span>
