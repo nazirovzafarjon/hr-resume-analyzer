@@ -24,6 +24,15 @@ export const APPLICATION_FIELD_TYPES = [
 
 export type ApplicationFieldType = (typeof APPLICATION_FIELD_TYPES)[number];
 
+/**
+ * Language a form's questions are written in. Same codes as the interface
+ * languages (backend `FormLanguage`): Uzbek Latin, Uzbek Cyrillic, Russian,
+ * English.
+ */
+export const FORM_LANGUAGES = ["uz", "kiril", "ru", "en"] as const;
+
+export type FormLanguage = (typeof FORM_LANGUAGES)[number];
+
 /** One question rendered on the public application form. */
 export type ApplicationFieldDef = {
   id: string;
@@ -41,6 +50,8 @@ export type ApplicationFormConfig = {
   job_id: number;
   public_token: string;
   fields: ApplicationFieldDef[];
+  /** `null` for forms created before the language was stored. */
+  language?: FormLanguage | null;
   created_at: string;
   updated_at: string;
 };
@@ -52,6 +63,8 @@ export type ApplicationFormConfig = {
  */
 export type ApplicationFormPayload = {
   fields: ApplicationFieldDef[];
+  /** Omitted on an update, the backend keeps the stored language. */
+  language?: FormLanguage;
 };
 
 /** Job information shown to candidates on the public application page. */
@@ -67,6 +80,8 @@ export type PublicJobInfo = {
 export type PublicApplication = {
   job: PublicJobInfo;
   fields: ApplicationFieldDef[];
+  /** Language of the questions; the page opens in it unless the visitor chose one. */
+  language?: FormLanguage | null;
 };
 
 /** A candidate's value for one field (files are kept separately by id). */

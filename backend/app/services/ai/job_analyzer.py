@@ -228,7 +228,7 @@ _SYSTEM_PROMPT = (
     '  "required_skills": "string",\n'
     '  "required_experience": "string",\n'
     '  "application_fields": [\n'
-    '    {"label": "string", "type": "string", "required": boolean,\n'
+    '    {"key": "string", "label": "string", "type": "string", "required": boolean,\n'
     '     "description": "string", "options": ["string"]}\n'
     "  ]\n"
     "}\n\n"
@@ -252,7 +252,9 @@ Return ONLY a valid JSON object with exactly these fields:
 - required_experience: string (experience requirement like "3+ years", or "" if not mentioned)
 - application_fields: array of 4-8 questions candidates should answer when
   applying (optional). Each item is an object with:
-  - label: string (the question, e.g. "Full name", "Years of experience")
+  - key: string (a short English snake_case identifier that is never
+    translated, e.g. full_name, email, phone, resume, years_of_experience)
+  - label: string (the question shown to candidates)
   - type: one of text, textarea, email, phone, number, date, url, select,
     multi_select, checkbox, file
   - required: boolean
@@ -264,17 +266,47 @@ Rules:
 2. Do not invent or hallucinate company names, skills, or experience requirements.
 3. If information is not present, use an empty string "".
 4. Normalize skills into a comma-separated list with no bullet points.
-5. Always include a "Full name" (text), "Email" (email) and "Resume" (file)
-   question in application_fields.
-6. Return ONLY the JSON object -- no markdown fences, no commentary, no extra text.
+5. Always include the full name (type text, key "full_name"), email (type
+   email, key "email") and resume (type file, key "resume") questions in
+   application_fields.
+6. {language_rule}
+7. Return ONLY the JSON object -- no markdown fences, no commentary, no extra text.
 
 Vacancy content:
 {vacancy_content}"""
 
+#: How the prompt names each form language (codes of ``FormLanguage``). The
+#: script is spelled out because "Uzbek" alone is often answered in the
+#: other script.
+FORM_LANGUAGE_NAMES: dict[str, str] = {
+    "uz": "Uzbek in the Latin script (O'zbek tili, lotin yozuvi)",
+    "kiril": "Uzbek in the Cyrillic script (Ўзбек тили, кирилл ёзуви)",
+    "ru": "Russian (Русский язык)",
+    "en": "English",
+}
 
-def _build_prompt(vacancy_content: str) -> str:
+
+def _language_rule(form_language: str | None) -> str:
+    """The prompt rule that sets the language of the suggested questions."""
+    name = FORM_LANGUAGE_NAMES.get(form_language or "")
+    if name is None:
+        return (
+            "Write every application_fields label, description and option in "
+            "the language the vacancy is written in. Keys stay in English."
+        )
+    return (
+        f"Write every application_fields label, description and option in {name}, "
+        "whatever language the vacancy itself is written in. Keys stay in English. "
+        "Do not translate company_name, position, description, required_skills "
+        "or required_experience: extract them as they are written."
+    )
+
+
+def _build_prompt(vacancy_content: str, form_language: str | None = None) -> str:
     """Build the prompt for the AI provider to analyse the vacancy."""
-    return _PROMPT_TEMPLATE.format(vacancy_content=vacancy_content)
+    return _PROMPT_TEMPLATE.format(
+        vacancy_content=vacancy_content, language_rule=_language_rule(form_language)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -910,7 +942,12 @@ async def _request_and_parse(
 # Public API
 # ---------------------------------------------------------------------------
 
-async def analyze_vacancy(vacancy_content: str, *, cfg: dict[str, Any]) -> JobAIAnalysisResult:
+async def analyze_vacancy(
+    vacancy_content: str,
+    *,
+    cfg: dict[str, Any],
+    form_language: str | None = None,
+) -> JobAIAnalysisResult:
     """Analyse a vacancy using the configured AI provider and return structured job information.
 
     Args:
@@ -918,6 +955,9 @@ async def analyze_vacancy(vacancy_content: str, *, cfg: dict[str, Any]) -> JobAI
         cfg: The requesting user's provider config from
             ``app.services.ai.provider.resolve_for_user``. Required, so no AI
             call can bypass the per-user credential resolution.
+        form_language: Language HR chose for the application form (``uz``,
+            ``kiril``, ``ru`` or ``en``); the suggested questions are written
+            in it. ``None`` lets them follow the vacancy text.
 
     Returns:
         JobAIAnalysisResult with the extracted company_name, position,
@@ -948,7 +988,7 @@ async def analyze_vacancy(vacancy_content: str, *, cfg: dict[str, Any]) -> JobAI
             "AI service is not configured. Please contact the administrator."
         )
 
-    prompt = _build_prompt(vacancy_content)
+    prompt = _build_prompt(vacancy_content, form_language)
     headers = _build_headers(cfg)
     payload = _build_payload(cfg, prompt)
     provider = cfg["provider"]

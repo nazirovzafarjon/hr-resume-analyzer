@@ -27,19 +27,32 @@ def get_form_by_token(db: Session, token: str) -> ApplicationForm | None:
 
 
 def create_form(
-    db: Session, job: Job, fields: list[dict], public_token: str
+    db: Session,
+    job: Job,
+    fields: list[dict],
+    public_token: str,
+    language: str | None = None,
 ) -> ApplicationForm:
     """Create the application form for a job (one per job)."""
-    form = ApplicationForm(job_id=job.id, fields=fields, public_token=public_token)
+    form = ApplicationForm(
+        job_id=job.id, fields=fields, public_token=public_token, language=language
+    )
     db.add(form)
     db.commit()
     db.refresh(form)
     return form
 
 
-def update_fields(db: Session, form: ApplicationForm, fields: list[dict]) -> ApplicationForm:
-    """Replace the stored field configuration, keeping the public token."""
+def update_fields(
+    db: Session, form: ApplicationForm, fields: list[dict], language: str | None = None
+) -> ApplicationForm:
+    """Replace the stored field configuration, keeping the public token.
+
+    ``language`` replaces the stored one only when given.
+    """
     form.fields = fields
+    if language is not None:
+        form.language = language
     db.commit()
     db.refresh(form)
     return form

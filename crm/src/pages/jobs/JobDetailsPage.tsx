@@ -42,7 +42,7 @@ const SAVE_DEBOUNCE_MS = 700;
 
 /** /jobs/:id — overview, AI-generated form, candidates. */
 export default function JobDetailsPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const notify = useNotify();
   const navigate = useNavigate();
   const params = useParams();
@@ -249,7 +249,8 @@ export default function JobDetailsPage() {
     setCreatingForm(true);
     setFormSaveError(null);
     try {
-      const created = await updateApplicationForm(id, buildDefaultApplicationFields());
+      // The starter questions in the language HR is working in.
+      const created = await updateApplicationForm(id, buildDefaultApplicationFields(language), language);
       setAppFormConfig(created);
       notify.success(t("toast.jobCreated") || "Application form created");
     } catch (err) {

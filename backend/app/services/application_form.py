@@ -156,6 +156,7 @@ def build_public_payload(job: Job, form: ApplicationForm) -> PublicApplicationRe
         fields=sorted(
             form.fields, key=lambda field: field.get("order", 0)
         ),
+        language=form.language,
     )
 
 
@@ -165,26 +166,30 @@ def build_public_payload(job: Job, form: ApplicationForm) -> PublicApplicationRe
 
 
 def create_form_for_job(
-    db: Session, job: Job, raw_fields: Any
+    db: Session, job: Job, raw_fields: Any, language: str | None = None
 ) -> ApplicationForm:
     """Validate HR fields and create the job's form config + public token."""
     fields = validate_application_form_fields(raw_fields)
     return application_form_crud.create_form(
-        db, job, fields, generate_public_token()
+        db, job, fields, generate_public_token(), language
     )
 
 
 def upsert_form_for_job(
-    db: Session, job: Job, raw_fields: Any
+    db: Session, job: Job, raw_fields: Any, language: str | None = None
 ) -> ApplicationForm:
-    """Create or update a job's form configuration (preserving the token)."""
+    """Create or update a job's form configuration (preserving the token).
+
+    ``language`` is stored when given; an update without it keeps the form's
+    current language.
+    """
     fields = validate_application_form_fields(raw_fields)
     form = application_form_crud.get_form_by_job(db, job.id)
     if form is None:
         return application_form_crud.create_form(
-            db, job, fields, generate_public_token()
+            db, job, fields, generate_public_token(), language
         )
-    return application_form_crud.update_fields(db, form, fields)
+    return application_form_crud.update_fields(db, form, fields, language)
 
 
 def publish_form(
@@ -450,7 +455,8 @@ def extract_candidate_identity(
     """Map submitted values to the Application record's name/email.
 
     Matches canonical keys first (``full_name``/``name``, ``email``), then
-    falls back to a key/label search. When the HR-authored form has neither a
+    falls back to a key/label search (and, for email, the field type). When
+    the HR-authored form has neither a
     name nor an email question, safe fallbacks keep the existing candidate
     pipeline working (those columns are NOT NULL).
     """
@@ -483,7 +489,10 @@ def extract_candidate_identity(
         for field in fields:
             haystack = f"{field.get('key', '')} {field.get('label', '')}".lower()
             value = values.get(field["id"])
-            if "email" in haystack and isinstance(value, str) and _EMAIL_RE.match(value):
+            # The field type also counts: a form in Uzbek or Russian labels
+            # its email question "Elektron pochta" / "Электронная почта".
+            is_email_field = field.get("type") == "email" or "email" in haystack
+            if is_email_field and isinstance(value, str) and _EMAIL_RE.match(value):
                 email = value
                 break
 

@@ -131,7 +131,9 @@
       "requirements": "Talablar",
       "requirementsHint": "Rezyumelar shu ko'nikmalar va tajriba bo'yicha baholanadi.",
       "ai": "AI yordami",
-      "aiHint": "Ixtiyoriy. Tavsif faylini yuklang yoki AIga qo'shimcha ko'rsatma bering."
+      "aiHint": "Ixtiyoriy. Tavsif faylini yuklang yoki AIga qo'shimcha ko'rsatma bering.",
+      "formLanguage": "Ariza shakli tili",
+      "formLanguageHint": "Nomzodlar ariza shaklini qaysi tilda ko'rsin? Savollar shu tilda tayyorlanadi va ariza sahifasi ham shu tilda ochiladi."
     }
   },
   "applicationForm": {

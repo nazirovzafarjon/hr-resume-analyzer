@@ -1,18 +1,25 @@
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react";
 import { telegramLanguage } from "../telegram/miniApp";
+import { LANGUAGE_STORAGE_KEY, storedLanguage } from "./languageStorage";
 
 export type Language = "uz" | "en" | "ru" | "kiril";
 
+type SetLanguageOptions = {
+  /**
+   * `false` shows the page in `lang` without remembering it as the visitor's
+   * choice (e.g. an application form opening in its own language).
+   */
+  persist?: boolean;
+};
+
 type LanguageContextValue = {
   language: Language;
-  setLanguage: (lang: Language) => void;
+  setLanguage: (lang: Language, options?: SetLanguageOptions) => void;
   t: (key: string, params?: Record<string, string | number>) => string;
   isLoading: boolean;
 };
 
 const LanguageContext = createContext<LanguageContextValue | undefined>(undefined);
-
-const LANGUAGE_STORAGE_KEY = "resume-analyzer-language";
 
 const LANGUAGE_LABELS: Record<Language, string> = {
   uz: "O'zbekcha",
@@ -23,8 +30,8 @@ const LANGUAGE_LABELS: Record<Language, string> = {
 
 function getPreferredLanguage(): Language {
   if (typeof window !== "undefined") {
-    const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    if (stored === "uz" || stored === "en" || stored === "ru" || stored === "kiril") {
+    const stored = storedLanguage();
+    if (stored) {
       return stored;
     }
     // Opened from the bot: start in the language the user's Telegram speaks.
@@ -165,9 +172,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       language === "kiril" ? "uz-Cyrl" : language === "uz" ? "uz" : language;
   }, [language]);
 
-  const setLanguage = useCallback((lang: Language) => {
+  const setLanguage = useCallback((lang: Language, options?: SetLanguageOptions) => {
     setLanguageState(lang);
-    if (typeof localStorage !== "undefined") {
+    if (options?.persist !== false && typeof localStorage !== "undefined") {
       localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
     }
   }, []);

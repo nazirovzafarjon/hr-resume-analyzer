@@ -40,6 +40,9 @@ class ApplicationForm(Base):
     )
     public_token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     fields: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    #: Language the questions are written in (``uz``, ``kiril``, ``ru`` or
+    #: ``en``); NULL for forms created before HR chose one.
+    language: Mapped[str | None] = mapped_column(String(8), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
