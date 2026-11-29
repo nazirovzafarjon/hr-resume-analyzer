@@ -1,17 +1,19 @@
-# SaraLab brand mark
+# YolLab brand mark
 
-The name comes from the Uzbek *saralab*, "picking out the best", which is
-what the product helps HR teams do with applicants. In English it reads as
-"Sara Lab".
+The name comes from the Uzbek *yollab*, "hiring", which is what the product
+helps teams do. In English it reads as "Yol Lab"; to an Uzbek ear *yol* also
+recalls *yo'l*, the road, as in a career path.
 
-The logo is the **folded S**: a capital S whose top stroke ends in a folded
-page corner. It joins the product's initial with the thing it works on, the
-resume.
+The logo is the **folded page**: a resume page whose top-right corner is
+folded over, with a capital Y cut out of it. It joins the product's initial
+with the thing it works on, the resume. The Y sits inside a page on purpose:
+a bare white Y on an orange tile would look like Y Combinator's and Hacker
+News' icons, above all as a 16 px favicon.
 
 | File | Use |
 | --- | --- |
 | `logo-mark.svg`, `logo-mark-512.png` | The mark on its own, in brand colours, on light or dark backgrounds |
-| `logo-lockup.svg`, `logo-lockup.png` | Mark + "SaraLab" on light backgrounds |
+| `logo-lockup.svg`, `logo-lockup.png` | Mark + "YolLab" on light backgrounds |
 | `logo-lockup-dark.svg`, `logo-lockup-dark.png` | The same on dark backgrounds |
 | `logo-app-icon.svg`, `logo-app-icon-512.png` | White mark on an orange rounded tile: avatars, app stores, favicons |
 | `logo-mark-black.svg`, `logo-mark-white.svg` | One-colour versions (print, engraving, photos); the fold is cut out by a thin gap |
@@ -24,19 +26,19 @@ everywhere without the font installed.
 
 | Role | Hex |
 | --- | --- |
-| Letter | `#f97316` (`--color-primary`) |
+| Page (the Y is cut out, so the background shows through) | `#f97316` (`--color-primary`) |
 | Fold on the plain mark | `#c2410c` (`--color-primary-active`) |
 | Fold on the orange tile | `#fed7aa` (`--color-primary-border`) |
-| Lockup text "Sara" | `#18181b` on light, `#fafaf9` on dark |
+| Lockup text "Yol" | `#18181b` on light, `#fafaf9` on dark |
 | Lockup text "Lab" | `#f97316` (`--color-primary`) on both |
 
-The admin console recolours the in-app mark (ink letter, orange fold) so an
+The admin console recolours the in-app mark (ink page, orange fold) so an
 administrator can tell the workspaces apart; that variant lives only in the CRM.
 
 ## Type
 
-The lockup sets "SaraLab" in Manrope ExtraBold (800), tracking −0.02 em:
-"Sara" in the text colour, "Lab" in the brand orange, so both readings of
+The lockup sets "YolLab" in Manrope ExtraBold (800), tracking −0.02 em:
+"Yol" in the text colour, "Lab" in the brand orange, so both readings of
 the name show. The apps keep the system font for the name next to the mark
 but use the same two colours (`BrandName.tsx` in the CRM, `Logo.tsx` on the
 landing, the email header).
@@ -72,8 +74,8 @@ landing, the email header).
 The bot's profile photo is a one-off step in
 [@BotFather](https://t.me/BotFather): send `/setuserpic`, pick the bot and
 upload `docs/brand/telegram-bot-avatar.png`. Telegram crops it to a circle;
-the letter stays inside it. Send `/setname` there too, so the bot's display
-name reads "SaraLab" (the greeting texts in `backend/app/bot/texts.py`
+the page stays inside it. Send `/setname` there too, so the bot's display
+name reads "YolLab" (the greeting texts in `backend/app/bot/texts.py`
 already do).
 
 The same image (or `og-image.png`) can be uploaded as the GitHub repository's
@@ -83,8 +85,9 @@ social preview under Settings → General.
 
 Every image listed above is rendered by
 [`scripts/brand/render-brand-assets.mjs`](../../scripts/brand/render-brand-assets.mjs),
-which holds the mark geometry. If the mark changes, update the path data there
-and in both `BrandMark.tsx` files, then run (no Node needed on the host):
+which holds the mark geometry. If the mark changes, update the path data there,
+in both `BrandMark.tsx` files and in the boot splash in `crm/index.html`, then
+run (no Node needed on the host):
 
 ```sh
 MSYS_NO_PATHCONV=1 docker run --rm -v "$PWD:/repo" node:24-alpine sh -c '

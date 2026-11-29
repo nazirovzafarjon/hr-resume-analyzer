@@ -2,7 +2,7 @@
 
 ## 1. Overview & Architecture
 
-SaraLab is designed for deployment on modern Linux servers (Ubuntu 22.04/24.04 LTS or Debian 12) using Docker and Docker Compose with an edge Nginx reverse proxy.
+YolLab is designed for deployment on modern Linux servers (Ubuntu 22.04/24.04 LTS or Debian 12) using Docker and Docker Compose with an edge Nginx reverse proxy.
 
 ```
 Internet (HTTPS 443 / HTTP 80)

@@ -1,1 +1,1 @@
-"""SaraLab backend application package."""
+"""YolLab backend application package."""

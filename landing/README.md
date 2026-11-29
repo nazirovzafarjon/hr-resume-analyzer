@@ -1,6 +1,6 @@
-# SaraLab — Landing site
+# YolLab — Landing site
 
-The public marketing site for SaraLab. It is a separate Vite + React +
+The public marketing site for YolLab. It is a separate Vite + React +
 TypeScript app next to the CRM (`crm/`) and the API (`backend/`).
 
 ```text

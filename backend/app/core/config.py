@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     """Application settings."""
 
     # General
-    APP_NAME: str = "SaraLab API"
+    APP_NAME: str = "YolLab API"
     DEBUG: bool = False
     API_PREFIX: str = "/api"
 
@@ -125,7 +125,7 @@ class Settings(BaseSettings):
     # HTTP-Referer header value. Must be an absolute URL.
     OPENROUTER_REFERER: str = "http://localhost:8000"
     # Application title reported to OpenRouter in the X-Title header.
-    OPENROUTER_APP_TITLE: str = "SaraLab"
+    OPENROUTER_APP_TITLE: str = "YolLab"
     # Maximum accepted length of vacancy_content passed to the AI provider.
     OPENROUTER_MAX_CONTENT_LENGTH: int = 50000
     # Maximum number of resume characters sent to the AI provider when an
@@ -182,7 +182,7 @@ class Settings(BaseSettings):
     # HTTP-Referer header value for AI provider attribution.
     AI_HTTP_REFERER: str = ""
     # X-Title header value for AI provider attribution.
-    AI_APP_TITLE: str = "SaraLab"
+    AI_APP_TITLE: str = "YolLab"
 
     # Redis and Celery background task processing
     # REDIS_URL acts as the default broker and cache connection.

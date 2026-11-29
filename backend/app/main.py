@@ -221,7 +221,7 @@ def _warn_if_sandbox_sender() -> None:
         logger.warning(
             "EMAIL_FROM still uses the Resend sandbox sender (@resend.dev). "
             "It can only deliver to your own Resend account address. Verify a "
-            "domain (e.g. edubaselearning.uz) and set EMAIL_FROM to a sender on it."
+            "domain (e.g. yollab.uz) and set EMAIL_FROM to a sender on it."
         )
 
 

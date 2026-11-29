@@ -164,7 +164,7 @@ class TestSendVerificationCodeEmail:
         payload = captured["json"]
         assert payload["from"] == "onboarding@resend.dev"
         assert payload["to"] == [EMAIL]
-        assert payload["subject"] == "Verify Your Email — SaraLab"
+        assert payload["subject"] == "Verify Your Email — YolLab"
         assert self.CODE in payload["html"]
         assert self.CODE in payload["text"]
         assert "expires in" in payload["text"]

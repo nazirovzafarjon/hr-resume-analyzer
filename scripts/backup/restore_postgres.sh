@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# SaraLab - Production PostgreSQL Restore & Verification Script
+# YolLab - Production PostgreSQL Restore & Verification Script
 # ==============================================================================
 # Restores a PostgreSQL backup (.dump) into an explicitly specified target
 # database, validates archive checksum and structure, and performs
