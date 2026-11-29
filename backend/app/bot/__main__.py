@@ -20,27 +20,15 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import BotCommand, MenuButtonDefault, MenuButtonWebApp, WebAppInfo
+from aiogram.types import MenuButtonDefault, MenuButtonWebApp, WebAppInfo
 
 from app.bot.handlers import router
+from app.bot.profile import configure_profile
 from app.core.config import settings
 from app.core.logging_config import configure_logging
 from app.services.telegram import webapp
 
 logger = logging.getLogger("app.bot")
-
-COMMANDS = [
-    BotCommand(command="start", description="Start / Boshlash"),
-    BotCommand(command="applications", description="Applications / Arizalar"),
-    BotCommand(command="new", description="New applications (HR) / Yangi arizalar"),
-    BotCommand(command="jobs", description="Jobs (HR) / Vakansiyalar"),
-    BotCommand(command="interviews", description="Interviews (HR) / Suhbatlar"),
-    BotCommand(command="stats", description="Stats (HR) / Statistika"),
-    BotCommand(command="settings", description="Notifications / Sozlamalar"),
-    BotCommand(command="status", description="Connected accounts / Ulangan akkauntlar"),
-    BotCommand(command="unlink", description="Disconnect / Uzish"),
-    BotCommand(command="help", description="Help / Yordam"),
-]
 
 ALLOWED_UPDATES = ["message", "callback_query"]
 
@@ -100,7 +88,7 @@ def _build() -> tuple[Bot, Dispatcher]:
 
 async def run_polling() -> None:
     bot, dispatcher = _build()
-    await bot.set_my_commands(COMMANDS)
+    await configure_profile(bot)
     await configure_menu_button(bot)
     # Polling and a webhook cannot both be active; clear any leftover webhook.
     await bot.delete_webhook(drop_pending_updates=False)
@@ -119,7 +107,7 @@ async def run_webhook() -> None:
     secret = settings.TELEGRAM_WEBHOOK_SECRET
 
     async def on_startup(**_: object) -> None:
-        await bot.set_my_commands(COMMANDS)
+        await configure_profile(bot)
         await configure_menu_button(bot)
         await bot.set_webhook(
             settings.TELEGRAM_WEBHOOK_URL.strip(),
