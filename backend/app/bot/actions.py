@@ -12,6 +12,7 @@ import html
 import logging
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
+from typing import Any
 from urllib.parse import urlparse
 
 from sqlalchemy import func, or_
@@ -38,7 +39,7 @@ from app.models.telegram_link import TelegramAccountKind
 from app.schemas.application import ApplicationUpdate
 from app.schemas.interview import InterviewCreate, InterviewUpdate
 from app.services import audit, candidate_portal
-from app.services.telegram import linking, notifier
+from app.services.telegram import linking, notifier, webapp
 from app.services.telegram.linking import TelegramProfile
 
 logger = logging.getLogger(__name__)
@@ -131,6 +132,10 @@ def _home_rows(lang: str | None, kinds, role: TelegramAccountKind | None) -> But
         ]
     else:
         rows = [[{"text": t(lang, key), "callback_data": data} for key, data in row] for row in HOME_MENUS[role]]
+        # The full CRM inside Telegram, signed in as this account (Mini App).
+        launch = webapp.launch_url(role)
+        if launch:
+            rows.append([{"text": t(lang, f"btn_webapp_{role.value}"), "web_app": {"url": launch}}])
     # Settings remember the menu they were opened from, for their "Main menu" button.
     settings_data = f"cfg:open:{role.value}" if role is not None else "cfg:open"
     rows.append([{"text": t(lang, "btn_home_settings"), "callback_data": settings_data}])
@@ -232,7 +237,7 @@ def help_text(profile: TelegramProfile) -> str:
 
 PAGE_SIZE = 5
 
-Buttons = list[list[dict[str, str]]]
+Buttons = list[list[dict[str, Any]]]
 
 
 @dataclass(frozen=True)
@@ -375,9 +380,9 @@ def application_detail(profile: TelegramProfile, application_id: int, page: int 
         lines.append(f"{TIMELINE_STATE_EMOJI[step.state.value]} {label}{date}")
 
     buttons: Buttons = []
-    url = notifier.portal_url(summary.id)
-    if url:
-        buttons.append([{"text": t(lang, "btn_open_site"), "url": url}])
+    site = notifier.site_button(lang, "btn_open_site", f"/candidate/applications/{summary.id}", CANDIDATE_ROLE)
+    if site:
+        buttons.append([site])
     buttons.append(back)
     return Reply("\n".join(lines), buttons)
 
@@ -726,9 +731,9 @@ def _hr_card(lang: str, application: Application, page: int, notice: str | None 
             for target in targets
         ]
         buttons += [actions_row[i : i + 2] for i in range(0, len(actions_row), 2)]
-    url = notifier.crm_url(application.id)
-    if url:
-        buttons.append([{"text": t(lang, "btn_open_crm"), "url": url}])
+    site = notifier.site_button(lang, "btn_open_crm", f"/applications/{application.id}", HR_ROLE)
+    if site:
+        buttons.append([site])
     buttons.append(_back_to_list(lang, page))
     return Reply("\n".join(lines), buttons)
 
@@ -1790,9 +1795,9 @@ def hr_job_detail(profile: TelegramProfile, job_id: int, page: int = 0) -> Reply
     public_form = _site_link(f"/apply/{token}") if token else None
     if public_form:
         links.append({"text": t(lang, "btn_open_form"), "url": public_form})
-    crm = _site_link(f"/jobs/{job_id}")
+    crm = notifier.site_button(lang, "btn_open_crm", f"/jobs/{job_id}", HR_ROLE)
     if crm:
-        links.append({"text": t(lang, "btn_open_crm"), "url": crm})
+        links.append(crm)
     if links:
         buttons.append(links)
     buttons.append(back)
@@ -2093,9 +2098,9 @@ def hr_stats(profile: TelegramProfile, range_: str = "7d") -> Reply:
         for key in STATS_RANGES
     ]
     buttons: Buttons = [ranges]
-    url = _site_link("/analytics")
-    if url:
-        buttons.append([{"text": t(lang, "btn_open_crm"), "url": url}])
+    site = notifier.site_button(lang, "btn_open_crm", "/analytics", HR_ROLE)
+    if site:
+        buttons.append([site])
     buttons.append(home_row(lang, HR_ROLE))
     return Reply("\n".join(lines), buttons)
 

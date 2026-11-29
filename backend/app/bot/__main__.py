@@ -19,11 +19,13 @@ from urllib.parse import urlparse
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.types import BotCommand
+from aiogram.exceptions import TelegramAPIError
+from aiogram.types import BotCommand, MenuButtonDefault, MenuButtonWebApp, WebAppInfo
 
 from app.bot.handlers import router
 from app.core.config import settings
 from app.core.logging_config import configure_logging
+from app.services.telegram import webapp
 
 logger = logging.getLogger("app.bot")
 
@@ -41,6 +43,10 @@ COMMANDS = [
 ]
 
 ALLOWED_UPDATES = ["message", "callback_query"]
+
+#: Label of the chat menu button that opens the Mini App (one for every
+#: language: the bot-wide default cannot be translated per user).
+MENU_BUTTON_TEXT = "CRM"
 
 #: What Telegram accepts as ``secret_token`` (1-256 of A-Z a-z 0-9 _ -).
 _SECRET_RE = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
@@ -63,6 +69,25 @@ def webhook_path() -> str:
     return urlparse(settings.TELEGRAM_WEBHOOK_URL.strip()).path or "/"
 
 
+async def configure_menu_button(bot: Bot) -> None:
+    """Point the chat menu button at the Mini App, or back to the command list.
+
+    Set as the bot-wide default on every start and never per chat: a per-chat
+    button would keep pointing at the old address after the CRM moves to
+    another domain. A failure is logged, not fatal: the bot works without it.
+    """
+    url = webapp.launch_url()
+    button = (
+        MenuButtonWebApp(text=MENU_BUTTON_TEXT, web_app=WebAppInfo(url=url)) if url else MenuButtonDefault()
+    )
+    try:
+        await bot.set_chat_menu_button(menu_button=button)
+    except TelegramAPIError as exc:
+        logger.warning("Could not set the chat menu button: %s", exc)
+    else:
+        logger.info("Chat menu button: %s", url or "commands (Mini App not available)")
+
+
 def _build() -> tuple[Bot, Dispatcher]:
     bot = Bot(
         token=settings.TELEGRAM_BOT_TOKEN,
@@ -76,6 +101,7 @@ def _build() -> tuple[Bot, Dispatcher]:
 async def run_polling() -> None:
     bot, dispatcher = _build()
     await bot.set_my_commands(COMMANDS)
+    await configure_menu_button(bot)
     # Polling and a webhook cannot both be active; clear any leftover webhook.
     await bot.delete_webhook(drop_pending_updates=False)
     logger.info("Telegram bot @%s started (polling)", settings.TELEGRAM_BOT_USERNAME)
@@ -94,6 +120,7 @@ async def run_webhook() -> None:
 
     async def on_startup(**_: object) -> None:
         await bot.set_my_commands(COMMANDS)
+        await configure_menu_button(bot)
         await bot.set_webhook(
             settings.TELEGRAM_WEBHOOK_URL.strip(),
             secret_token=secret,

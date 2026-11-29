@@ -89,5 +89,17 @@
     "expired": "Сеанс муддати тугади. Қайта киринг.",
     "signInAgain": "Қайта кириш",
     "useAnotherAccount": "Бошқа аккаунт билан кириш"
+  },
+  "telegramApp": {
+    "signingIn": "Telegram орқали кирилмоқда…",
+    "notLinkedTitle": "Telegram ҳали уланмаган",
+    "notLinkedText": "Бир марта email билан киринг ва ҳисоб созламаларида Telegram'ни уланг. Шундан кейин илова ботдан паролсиз очилади.",
+    "signInHr": "HR сифатида кириш",
+    "signInCandidate": "Номзод сифатида кириш",
+    "expiredTitle": "Иловани қайта очинг",
+    "expiredText": "Telegram сизни тасдиқлай олмади. Иловани ёпиб, ботдан қайта очинг.",
+    "close": "Ёпиш",
+    "errorTitle": "Кириб бўлмади",
+    "retry": "Қайта уриниш"
   }
 }

@@ -80,7 +80,7 @@ def send_message(
     chat_id: int,
     text: str,
     *,
-    buttons: list[list[dict[str, str]]] | None = None,
+    buttons: list[list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """Send an HTML message. ``buttons`` are rows of inline keyboard buttons."""
     payload: dict[str, Any] = {

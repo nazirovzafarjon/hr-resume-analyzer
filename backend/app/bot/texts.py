@@ -42,7 +42,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "status_changed": "📌 <b>Ariza holati yangilandi</b>\n\n<b>{position}</b> — {company}\n{emoji} {status}",
         "application_received": "📨 <b>Arizangiz qabul qilindi</b>\n\n<b>{position}</b> — {company}\nHolat o'zgarganda shu yerga xabar beraman.",
         "btn_details": "🔎 Batafsil",
-        "btn_open_site": "🌐 Saytda ochish",
+        "btn_open_site": "🌐 Kabinetda ochish",
         "btn_back": "‹ Ro'yxatga",
         "btn_prev": "‹ Oldingi",
         "btn_next": "Keyingi ›",
@@ -233,6 +233,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "btn_home": "🏠 Bosh menyu",
         "btn_to_job": "‹ Vakansiyaga",
         "btn_open_app": "👤 Arizani ochish",
+        "btn_webapp_hr": "📱 CRM'ni ochish",
+        "btn_webapp_candidate": "📱 Kabinetni ochish",
     },
     "ru": {
         "welcome": (
@@ -269,7 +271,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "status_changed": "📌 <b>Статус заявки обновлён</b>\n\n<b>{position}</b> — {company}\n{emoji} {status}",
         "application_received": "📨 <b>Ваша заявка получена</b>\n\n<b>{position}</b> — {company}\nЯ сообщу сюда, когда статус изменится.",
         "btn_details": "🔎 Подробнее",
-        "btn_open_site": "🌐 Открыть на сайте",
+        "btn_open_site": "🌐 Открыть в кабинете",
         "btn_back": "‹ К списку",
         "btn_prev": "‹ Назад",
         "btn_next": "Далее ›",
@@ -460,6 +462,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "btn_home": "🏠 Главное меню",
         "btn_to_job": "‹ К вакансии",
         "btn_open_app": "👤 Открыть заявку",
+        "btn_webapp_hr": "📱 Открыть CRM",
+        "btn_webapp_candidate": "📱 Открыть кабинет",
     },
     "en": {
         "welcome": (
@@ -496,7 +500,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "status_changed": "📌 <b>Application status updated</b>\n\n<b>{position}</b> — {company}\n{emoji} {status}",
         "application_received": "📨 <b>Your application was received</b>\n\n<b>{position}</b> — {company}\nI'll message you here when its status changes.",
         "btn_details": "🔎 Details",
-        "btn_open_site": "🌐 Open on the website",
+        "btn_open_site": "🌐 Open in my account",
         "btn_back": "‹ Back to list",
         "btn_prev": "‹ Previous",
         "btn_next": "Next ›",
@@ -687,6 +691,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "btn_home": "🏠 Main menu",
         "btn_to_job": "‹ To the job",
         "btn_open_app": "👤 Open the application",
+        "btn_webapp_hr": "📱 Open the CRM",
+        "btn_webapp_candidate": "📱 Open my account",
     },
 }
 

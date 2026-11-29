@@ -89,5 +89,17 @@
     "expired": "Seans muddati tugadi. Qayta kiring.",
     "signInAgain": "Qayta kirish",
     "useAnotherAccount": "Boshqa akkaunt bilan kirish"
+  },
+  "telegramApp": {
+    "signingIn": "Telegram orqali kirilmoqda…",
+    "notLinkedTitle": "Telegram hali ulanmagan",
+    "notLinkedText": "Bir marta email bilan kiring va hisob sozlamalarida Telegram'ni ulang. Shundan keyin ilova botdan parolsiz ochiladi.",
+    "signInHr": "HR sifatida kirish",
+    "signInCandidate": "Nomzod sifatida kirish",
+    "expiredTitle": "Ilovani qayta oching",
+    "expiredText": "Telegram sizni tasdiqlay olmadi. Ilovani yopib, botdan qayta oching.",
+    "close": "Yopish",
+    "errorTitle": "Kirib bo'lmadi",
+    "retry": "Qayta urinish"
   }
 }

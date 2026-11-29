@@ -43,3 +43,21 @@ export function createTelegramLinkToken(kind: TelegramKind): Promise<TelegramLin
 export function deleteTelegramLink(kind: TelegramKind): Promise<void> {
   return apiRequest(`/telegram/${kind}/link`, { ...options(kind), method: "DELETE" });
 }
+
+/** A session for the account linked to the Telegram user who opened the Mini App. */
+export type TelegramWebAppSession = {
+  kind: TelegramKind;
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+};
+
+/**
+ * POST — exchange the Mini App's signed launch data (`Telegram.WebApp.initData`)
+ * for a session. Public: the signature is the credential. `kind` null lets
+ * the server pick (HR first). 404: this Telegram account is not linked;
+ * 401: the launch data is forged or too old.
+ */
+export function openTelegramSession(initData: string, kind: TelegramKind | null): Promise<TelegramWebAppSession> {
+  return apiRequest("/telegram/webapp/session", { method: "POST", body: { init_data: initData, kind } });
+}

@@ -2,7 +2,9 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from app.models.telegram_link import TelegramAccountKind
 
 
 class TelegramLinkStatus(BaseModel):
@@ -24,3 +26,20 @@ class TelegramLinkToken(BaseModel):
 
     deep_link: str
     expires_at: datetime
+
+
+class TelegramWebAppSessionRequest(BaseModel):
+    """The Mini App's signed launch data (``Telegram.WebApp.initData``)."""
+
+    init_data: str = Field(min_length=1, max_length=4096)
+    #: Which linked account to sign in with; omitted = HR first, then candidate.
+    kind: TelegramAccountKind | None = None
+
+
+class TelegramWebAppSession(BaseModel):
+    """A session for the linked account; ``kind`` says which CRM side it opens."""
+
+    kind: TelegramAccountKind
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"

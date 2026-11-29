@@ -534,7 +534,7 @@ async def _run(profile: TelegramProfile, action, *args) -> "actions.Reply":
         return actions.Reply(t(profile.language_code, "error"), [actions.home_row(profile.language_code)])
 
 
-def _keyboard(rows: list[list[dict[str, str]]]) -> InlineKeyboardMarkup | None:
+def _keyboard(rows: actions.Buttons) -> InlineKeyboardMarkup | None:
     if not rows:
         return None
     return InlineKeyboardMarkup(

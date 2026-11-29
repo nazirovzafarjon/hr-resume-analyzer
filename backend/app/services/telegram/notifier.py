@@ -29,6 +29,7 @@ import html
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from typing import Any
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -46,6 +47,7 @@ from app.models.telegram_link import (
     TelegramReminderWindow,
 )
 from app.schemas.candidate import CandidateStatus
+from app.services.telegram import webapp
 
 logger = logging.getLogger(__name__)
 
@@ -239,21 +241,40 @@ def crm_url(application_id: int) -> str | None:
     return _site_url(f"/applications/{application_id}")
 
 
-def application_buttons(lang: str, application_id: int, page: int = 0) -> list[list[dict[str, str]]]:
+def site_button(lang: str | None, text_key: str, path: str, kind: str) -> dict[str, Any] | None:
+    """A button that opens a CRM page, or ``None`` when Telegram cannot open it.
+
+    With the Mini App available the page opens inside Telegram, already
+    signed in as the linked ``kind`` ("hr" or "candidate") account; otherwise
+    it is a plain link to the website. Messages go to private chats only,
+    where Telegram allows ``web_app`` buttons.
+    """
+    launch = webapp.launch_url(kind, path)
+    if launch:
+        return {"text": t(lang, text_key), "web_app": {"url": launch}}
+    url = _site_url(path)
+    return {"text": t(lang, text_key), "url": url} if url else None
+
+
+def application_buttons(lang: str, application_id: int, page: int = 0) -> list[list[dict[str, Any]]]:
     """"Details" (opens the card in the bot) and, when reachable, the website."""
-    rows = [[{"text": t(lang, "btn_details"), "callback_data": f"app:{application_id}:{page}"}]]
-    url = portal_url(application_id)
-    if url:
-        rows.append([{"text": t(lang, "btn_open_site"), "url": url}])
+    rows: list[list[dict[str, Any]]] = [
+        [{"text": t(lang, "btn_details"), "callback_data": f"app:{application_id}:{page}"}]
+    ]
+    button = site_button(lang, "btn_open_site", f"/candidate/applications/{application_id}", "candidate")
+    if button:
+        rows.append([button])
     return rows
 
 
-def hr_application_buttons(lang: str, application_id: int, page: int = 0) -> list[list[dict[str, str]]]:
+def hr_application_buttons(lang: str, application_id: int, page: int = 0) -> list[list[dict[str, Any]]]:
     """HR card in the bot and, when reachable, the application in the CRM."""
-    rows = [[{"text": t(lang, "btn_details"), "callback_data": f"hr:app:{application_id}:{page}"}]]
-    url = crm_url(application_id)
-    if url:
-        rows.append([{"text": t(lang, "btn_open_crm"), "url": url}])
+    rows: list[list[dict[str, Any]]] = [
+        [{"text": t(lang, "btn_details"), "callback_data": f"hr:app:{application_id}:{page}"}]
+    ]
+    button = site_button(lang, "btn_open_crm", f"/applications/{application_id}", "hr")
+    if button:
+        rows.append([button])
     return rows
 
 

@@ -15,6 +15,7 @@ const ForgotPasswordPage = lazy(() => import("../pages/auth/ForgotPasswordPage")
 const ResetPasswordPage = lazy(() => import("../pages/auth/ResetPasswordPage"));
 const VerifyEmailPage = lazy(() => import("../pages/auth/VerifyEmailPage"));
 const RoleSelectPage = lazy(() => import("../pages/auth/RoleSelectPage"));
+const TelegramLaunchPage = lazy(() => import("../pages/telegram/TelegramLaunchPage"));
 const DashboardPage = lazy(() => import("../pages/dashboard/DashboardPage"));
 const JobListPage = lazy(() => import("../pages/jobs/JobListPage"));
 const JobCreatePage = lazy(() => import("../pages/jobs/JobCreatePage"));
@@ -146,6 +147,8 @@ export const routes: RouteObject[] = [
   { path: "/verify-email", element: publicPage(<VerifyEmailPage />) },
   { path: "/select-role", element: publicPage(<RoleSelectPage />) },
   { path: "/oauth/callback", element: <GoogleAuthCallback /> },
+  // Telegram Mini App entry (the bot's buttons): signs in with Telegram.
+  { path: "/tg", element: publicPage(<TelegramLaunchPage />) },
   { path: "/apply/:token", element: publicPage(<ApplyPage />) },
   { path: "/dashboard", element: protectedPage(<DashboardPage />) },
   { path: "/jobs", element: protectedPage(<JobListPage />) },

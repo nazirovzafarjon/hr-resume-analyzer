@@ -114,5 +114,17 @@
     "expired": "Your session has expired. Please sign in again.",
     "signInAgain": "Sign in again",
     "useAnotherAccount": "Sign in with a different account"
+  },
+  "telegramApp": {
+    "signingIn": "Signing you in with Telegram…",
+    "notLinkedTitle": "Telegram is not connected yet",
+    "notLinkedText": "Sign in with your email once and connect Telegram in your account settings. After that the app opens from the bot without a password.",
+    "signInHr": "Sign in as HR",
+    "signInCandidate": "Sign in as a candidate",
+    "expiredTitle": "Please reopen the app",
+    "expiredText": "Telegram could not confirm who you are. Close the app and open it again from the bot.",
+    "close": "Close",
+    "errorTitle": "Could not sign you in",
+    "retry": "Try again"
   }
 }
