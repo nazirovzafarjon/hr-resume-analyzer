@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 
-// Vite configuration for the Resume Analyzer landing site.
+// Vite configuration for the SaraLab landing site.
 // Runs on 5174 so it can sit next to the CRM dev server (5173).
 // The CRM origin is read from VITE_APP_URL (see .env.example).
 //

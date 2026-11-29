@@ -1,13 +1,17 @@
-# Resume Analyzer brand mark
+# SaraLab brand mark
 
-The logo is the **folded R**: a capital R whose top-right corner is folded like
-the corner of a page. It joins the product's initial with the thing it works
-on, the resume.
+The name comes from the Uzbek *saralab*, "picking out the best", which is
+what the product helps HR teams do with applicants. In English it reads as
+"Sara Lab".
+
+The logo is the **folded S**: a capital S whose top stroke ends in a folded
+page corner. It joins the product's initial with the thing it works on, the
+resume.
 
 | File | Use |
 | --- | --- |
 | `logo-mark.svg`, `logo-mark-512.png` | The mark on its own, in brand colours, on light or dark backgrounds |
-| `logo-lockup.svg`, `logo-lockup.png` | Mark + "Resume Analyzer" on light backgrounds |
+| `logo-lockup.svg`, `logo-lockup.png` | Mark + "SaraLab" on light backgrounds |
 | `logo-lockup-dark.svg`, `logo-lockup-dark.png` | The same on dark backgrounds |
 | `logo-app-icon.svg`, `logo-app-icon-512.png` | White mark on an orange rounded tile: avatars, app stores, favicons |
 | `logo-mark-black.svg`, `logo-mark-white.svg` | One-colour versions (print, engraving, photos); the fold is cut out by a thin gap |
@@ -23,16 +27,19 @@ everywhere without the font installed.
 | Letter | `#f97316` (`--color-primary`) |
 | Fold on the plain mark | `#c2410c` (`--color-primary-active`) |
 | Fold on the orange tile | `#fed7aa` (`--color-primary-border`) |
-| Lockup text | `#18181b` on light, `#fafaf9` on dark |
+| Lockup text "Sara" | `#18181b` on light, `#fafaf9` on dark |
+| Lockup text "Lab" | `#f97316` (`--color-primary`) on both |
 
 The admin console recolours the in-app mark (ink letter, orange fold) so an
 administrator can tell the workspaces apart; that variant lives only in the CRM.
 
 ## Type
 
-The lockup sets "Resume" in Manrope ExtraBold (800) and "Analyzer" in Manrope
-Medium (500), tracking −0.02 em. The apps themselves keep the system font for
-the name next to the mark.
+The lockup sets "SaraLab" in Manrope ExtraBold (800), tracking −0.02 em:
+"Sara" in the text colour, "Lab" in the brand orange, so both readings of
+the name show. The apps keep the system font for the name next to the mark
+but use the same two colours (`BrandName.tsx` in the CRM, `Logo.tsx` on the
+landing, the email header).
 
 ## Usage
 
@@ -60,12 +67,14 @@ the name next to the mark.
   start with `backend/app/assets/brand/logo-lockup.png`; PDF, Word and Excel
   table headers use the brand orange.
 
-### Telegram bot photo
+### Telegram bot photo and name
 
 The bot's profile photo is a one-off step in
 [@BotFather](https://t.me/BotFather): send `/setuserpic`, pick the bot and
 upload `docs/brand/telegram-bot-avatar.png`. Telegram crops it to a circle;
-the letter stays inside it.
+the letter stays inside it. Send `/setname` there too, so the bot's display
+name reads "SaraLab" (the greeting texts in `backend/app/bot/texts.py`
+already do).
 
 The same image (or `og-image.png`) can be uploaded as the GitHub repository's
 social preview under Settings → General.

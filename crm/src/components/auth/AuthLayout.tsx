@@ -3,6 +3,7 @@ import "../../styles/auth.css";
 import ThemeToggle from "../ui/ThemeToggle";
 import LanguageSelector from "../ui/LanguageSelector";
 import BrandMark from "../brand/BrandMark";
+import BrandName from "../brand/BrandName";
 import { Link } from "react-router-dom";
 import { LANDING_URL } from "../../config";
 import { useLanguage } from "../../contexts/LanguageContext";
@@ -23,7 +24,7 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
     <>
       <BrandMark className="auth-brand-mark" />
       <span className="auth-brand-text">
-        <span className="auth-brand-name">{t("app.name")}</span>
+        <BrandName className="auth-brand-name" />
         <span className="auth-brand-tag">{t("app.tagline")}</span>
       </span>
     </>

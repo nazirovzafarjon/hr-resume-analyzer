@@ -8,7 +8,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "Resume Analyzer API instance is DOWN"
+          summary: "SaraLab API instance is DOWN"
           description: "API instance {{ $labels.instance }} has been unreachable for more than 1 minute."
 
       # 2. Elevated HTTP 5xx Error Rate

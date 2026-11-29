@@ -376,11 +376,16 @@ figure {
   letter-spacing: var(--tracking-tight);
 }
 
+/* "Lab" in the two-tone product name. */
+.logo-name-accent {
+  color: var(--color-primary);
+}
+
 .logo:hover {
   text-decoration: none;
 }
 
-/* The folded-R brand mark (BrandMark.tsx): a 5:6 SVG, brand colours built in. */
+/* The folded-S brand mark (BrandMark.tsx): a 5:6 SVG, brand colours built in. */
 .logo-mark {
   display: block;
   flex-shrink: 0;

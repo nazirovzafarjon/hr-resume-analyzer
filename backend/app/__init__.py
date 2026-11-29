@@ -1,1 +1,1 @@
-"""Resume Analyzer backend application package."""
+"""SaraLab backend application package."""

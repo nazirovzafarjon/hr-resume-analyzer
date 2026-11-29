@@ -2,7 +2,7 @@
 @import './styles/export.css';
 
 /* ============================================================================
-   Resume Analyzer — Design System
+   SaraLab — Design System
    ----------------------------------------------------------------------------
    Single source of truth for tokens (color, type, space, radius, depth, motion,
    layering) plus the primitives shared by the app shell and the auth pages:
@@ -1888,6 +1888,11 @@ hr {
   gap: var(--space-lg);
   padding: var(--space-2xl) var(--space-lg);
   text-align: center;
+}
+
+/* "Lab" in the two-tone product name (BrandName.tsx). */
+.brand-name-accent {
+  color: var(--color-primary);
 }
 
 .error-boundary-brand {

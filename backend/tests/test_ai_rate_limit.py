@@ -65,7 +65,7 @@ def _make_cfg(provider="openrouter", model="test/model", api_key=FAKE_API_KEY):
         "retry_budget": 45,
         "request_timeout": 60,
         "http_referer": "http://localhost:8000",
-        "app_title": "Resume Analyzer",
+        "app_title": "SaraLab",
         "max_content_length": 50000,
     }
 
