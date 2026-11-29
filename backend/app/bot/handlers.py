@@ -65,6 +65,18 @@ async def on_start(message: Message, command: CommandObject, state: FSMContext) 
     await message.answer(text, reply_markup=_keyboard(buttons), disable_web_page_preview=True)
 
 
+@router.callback_query(F.data.startswith("home:"))
+async def on_home_callback(query: CallbackQuery, state: FSMContext) -> None:
+    """``home:<hr|candidate>``: the role picker and the "switch menu" buttons."""
+    if query.message is None:
+        await _answer(query)
+        return
+    await state.set_state(None)
+    profile = _profile(query.message, query.from_user)
+    reply = await _run(profile, actions.home, profile, query.data.split(":", 1)[1])
+    await _show(query, reply)
+
+
 @router.message(Command("status"))
 async def on_status(message: Message) -> None:
     await _reply(message, actions.status)
@@ -72,7 +84,18 @@ async def on_status(message: Message) -> None:
 
 @router.message(Command("unlink"))
 async def on_unlink(message: Message) -> None:
-    await _reply(message, actions.unlink)
+    await _command(message, actions.unlink)
+
+
+@router.callback_query(F.data.startswith("unl:"))
+async def on_unlink_callback(query: CallbackQuery) -> None:
+    """``unl:<hr|candidate|all|keep>``: the answer to ``/unlink`` with two accounts."""
+    if query.message is None:
+        await _answer(query)
+        return
+    profile = _profile(query.message, query.from_user)
+    reply = await _run(profile, actions.unlink_choice, profile, query.data.split(":", 1)[1])
+    await _show(query, reply)
 
 
 @router.message(Command("help"))
