@@ -13,6 +13,15 @@
   background-color: var(--color-background);
 }
 
+/* Same size as the boot splash in index.html, so the logo stays put when the
+   app takes over from it. */
+.telegram-launch-mark {
+  display: block;
+  width: 40px;
+  height: 48px;
+  margin-bottom: var(--space-sm);
+}
+
 .telegram-launch-text {
   margin: 0;
   color: var(--color-text-muted);

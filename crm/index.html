@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)" />
@@ -48,7 +49,31 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <!--
+      Boot splash: the logo while the bundle (and, inside Telegram, the Mini
+      App SDK) loads. React replaces everything inside #root on its first
+      render. It fades in late so a fast load never flashes it.
+    -->
+    <style>
+      .boot-splash {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        animation: boot-splash-in 0.3s ease-out 0.25s both;
+      }
+      .boot-splash svg { width: 40px; height: 48px; }
+      @keyframes boot-splash-in { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+    <div id="root">
+      <div class="boot-splash" aria-hidden="true">
+        <svg viewBox="12 8 40 48">
+          <path fill="#f97316" fill-rule="evenodd" d="M14 10H40L48 18V26C48 31.2 44.7 35 40.3 35.8L50 54H38.8L29.9 36.4H24V54H14ZM24 19H35.5C37.4 19 39 20.6 39 22.5V23.5C39 25.4 37.4 27 35.5 27H24Z" />
+          <path fill="#c2410c" d="M40 10V18H48Z" />
+        </svg>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

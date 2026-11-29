@@ -5,10 +5,14 @@ Handles filtering, querying, and generating exports in PDF, XLSX, and DOCX forma
 
 from datetime import date, datetime, timedelta
 from io import BytesIO
+from pathlib import Path
 from typing import Any
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, RGBColor
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
@@ -16,7 +20,8 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+from reportlab.lib.utils import ImageReader
+from reportlab.platypus import Image, SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
 from sqlalchemy import select, or_
 from sqlalchemy.orm import Session, contains_eager
 
@@ -74,6 +79,26 @@ RESOURCE_COLUMNS = {
         "created_at": "Created At",
     },
 }
+
+# Brand: the logo heads PDF and Word exports (rendered from the mark by
+# scripts/brand/render-brand-assets.mjs), and table headers use the CRM's
+# primary orange with its dark "on primary" text, as on the app's buttons.
+BRAND_LOGO_PATH = Path(__file__).resolve().parents[1] / "assets" / "brand" / "logo-lockup.png"
+BRAND_LOGO_WIDTH_INCHES = 2.2
+BRAND_PRIMARY = "F97316"
+BRAND_ON_PRIMARY = "431407"
+BRAND_INK = "18181B"
+BRAND_MUTED = "52525B"
+BRAND_BORDER = "E4E4E7"
+
+
+def _shade_docx_cell(cell: Any, fill: str) -> None:
+    """Gives a Word table cell a solid background (python-docx has no API for it)."""
+    shading = OxmlElement("w:shd")
+    shading.set(qn("w:val"), "clear")
+    shading.set(qn("w:color"), "auto")
+    shading.set(qn("w:fill"), fill)
+    cell._tc.get_or_add_tcPr().append(shading)
 
 
 class ExportService:
@@ -455,8 +480,9 @@ class ExportService:
         ws.append(headers)
 
         # Style header row
-        header_fill = PatternFill(start_color="366092", end_color="366092", fill_type="solid")
-        header_font = Font(bold=True, color="FFFFFF")
+        # No logo here: the header stays on row 1 so the sheet imports cleanly.
+        header_fill = PatternFill(start_color=BRAND_PRIMARY, end_color=BRAND_PRIMARY, fill_type="solid")
+        header_font = Font(bold=True, color=BRAND_ON_PRIMARY)
         for cell in ws[1]:
             cell.fill = header_fill
             cell.font = header_font
@@ -525,12 +551,24 @@ class ExportService:
         elements = []
         styles = getSampleStyleSheet()
 
+        # Brand logo
+        logo_px_width, logo_px_height = ImageReader(str(BRAND_LOGO_PATH)).getSize()
+        logo_width = BRAND_LOGO_WIDTH_INCHES * inch
+        logo = Image(
+            str(BRAND_LOGO_PATH),
+            width=logo_width,
+            height=logo_width * logo_px_height / logo_px_width,
+        )
+        logo.hAlign = "LEFT"
+        elements.append(logo)
+        elements.append(Spacer(1, 0.2 * inch))
+
         # Title
         title_style = ParagraphStyle(
             'CustomTitle',
             parent=styles['Heading1'],
             fontSize=18,
-            textColor=colors.HexColor("#1a365d"),
+            textColor=colors.HexColor(f"#{BRAND_INK}"),
             spaceAfter=12,
             alignment=WD_ALIGN_PARAGRAPH.LEFT,
         )
@@ -542,7 +580,7 @@ class ExportService:
             'Meta',
             parent=styles['Normal'],
             fontSize=9,
-            textColor=colors.HexColor("#4a5568"),
+            textColor=colors.HexColor(f"#{BRAND_MUTED}"),
             spaceAfter=6,
         )
 
@@ -599,8 +637,8 @@ class ExportService:
 
             table = Table(table_data, colWidths=[col_width] * col_count, repeatRows=1)
             table.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor("#366092")),
-                ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor(f"#{BRAND_PRIMARY}")),
+                ('TEXTCOLOR', (0, 0), (-1, 0), colors.HexColor(f"#{BRAND_ON_PRIMARY}")),
                 ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
                 ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
                 ('FONTSIZE', (0, 0), (-1, 0), 9),
@@ -609,7 +647,7 @@ class ExportService:
                 ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
                 ('TOPPADDING', (0, 1), (-1, -1), 4),
                 ('BOTTOMPADDING', (0, 1), (-1, -1), 4),
-                ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+                ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor(f"#{BRAND_BORDER}")),
                 ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ]))
             elements.append(table)
@@ -638,9 +676,14 @@ class ExportService:
         """
         doc = Document()
 
-        # Title
+        # Brand logo (add_picture keeps the aspect ratio from the width)
+        doc.add_picture(str(BRAND_LOGO_PATH), width=Inches(BRAND_LOGO_WIDTH_INCHES))
+
+        # Title (ink instead of the default theme's blue heading)
         title = doc.add_heading(f"{resource.capitalize()} Report", level=1)
         title.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        for run in title.runs:
+            run.font.color.rgb = RGBColor.from_string(BRAND_INK)
 
         # Metadata
         now = datetime.now()
@@ -690,16 +733,17 @@ class ExportService:
             headers = [column_map[col] for col in columns]
 
             table = doc.add_table(rows=1, cols=len(columns))
-            table.style = 'Light Grid Accent 1'
+            table.style = 'Table Grid'
 
-            # Header row
+            # Header row: brand orange with dark bold text
             header_cells = table.rows[0].cells
             for idx, header in enumerate(headers):
                 header_cells[idx].text = header
-                # Bold header
+                _shade_docx_cell(header_cells[idx], BRAND_PRIMARY)
                 for paragraph in header_cells[idx].paragraphs:
                     for run in paragraph.runs:
                         run.font.bold = True
+                        run.font.color.rgb = RGBColor.from_string(BRAND_ON_PRIMARY)
 
             # Data rows
             for record in data:

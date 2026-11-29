@@ -340,6 +340,19 @@
 
 .header-menu-button:hover { background-color: var(--color-surface-sunken); }
 
+/* Logo in the top bar: only below 900px, where the sidebar is a drawer. */
+.header-brand {
+  display: none;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.header-brand-mark {
+  display: block;
+  width: 20px;
+  height: 24px;
+}
+
 .header-title-block {
   display: flex;
   flex-direction: column;
@@ -3056,7 +3069,8 @@
   .app-body,
   .app-shell--collapsed .app-body { padding-left: 0; }
 
-  .header-menu-button { display: inline-flex; }
+  .header-menu-button,
+  .header-brand { display: inline-flex; }
   .app-header { padding: 0 var(--space-lg); }
   /* Touch devices have no Ctrl/Cmd+K: keep search reachable as an icon. */
   .header-search {
@@ -3075,6 +3089,9 @@
 @media (max-width: 700px) {
   .app-content { padding: var(--space-lg) var(--space-md) var(--space-2xl); }
   .app-header { padding: 0 var(--space-md); gap: var(--space-sm); }
+  /* A smaller mark, closer to the menu button, leaves the title its room. */
+  .header-brand { margin-left: -2px; }
+  .header-brand-mark { width: 17px; height: 20px; }
 
   .card { padding: var(--space-lg); border-radius: var(--radius-md); }
   .card--flush .card-header { padding: var(--space-lg) var(--space-lg) 0; }

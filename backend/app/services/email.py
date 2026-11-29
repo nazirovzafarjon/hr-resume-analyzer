@@ -288,42 +288,100 @@ def log_development_link(message: str, link: str) -> None:
         )
 
 
-def _render_reset_html(reset_link: str) -> str:
-    """Inline-styled HTML body for the reset email (no external assets).
+#: Brand colours of the HTML emails, the same tokens as the CRM
+#: (crm/src/index.css): buttons are the primary orange with its dark
+#: "on primary" text, codes use the deep orange, readable on white.
+_BRAND_PRIMARY = "#f97316"
+_BRAND_ON_PRIMARY = "#431407"
+_BRAND_DEEP = "#c2410c"
+_BRAND_INK = "#18181b"
+_FONT_STACK = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 
-    Only the reset link is interpolated; it is HTML-escaped so a hostile token
-    cannot smuggle markup into the message.
+#: Inline style of the call-to-action link in every email.
+_BUTTON_STYLE = (
+    "display:inline-block;padding:12px 22px;border-radius:8px;"
+    f"background-color:{_BRAND_PRIMARY};color:{_BRAND_ON_PRIMARY};font-size:15px;"
+    "text-decoration:none;font-weight:600"
+)
+
+
+def email_logo_url() -> str:
+    """Absolute URL of the logo emails show (``crm/public/email-logo.png``).
+
+    Mail clients do not render SVG and block ``data:`` images, so the logo is
+    a PNG served by the CRM. When it cannot load (a localhost base URL, or a
+    client that blocks remote images), the wordmark next to it still reads.
     """
-    link = html.escape(reset_link, quote=True)
+    return f"{settings.FRONTEND_BASE_URL.strip().rstrip('/')}/email-logo.png"
 
+
+def _render_email(heading: str, content: str) -> str:
+    """Wraps ``content`` in the shared email layout: brand header and card.
+
+    ``heading`` and ``content`` are trusted template text; callers escape
+    every interpolated value before passing it in.
+    """
+    logo = html.escape(email_logo_url(), quote=True)
     return f"""\
 <!doctype html>
 <html lang="en">
   <head><meta charset="utf-8" /></head>
   <body style="margin:0;padding:0;background-color:#f4f4f5">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-           style="background-color:#f4f4f5">
+           style="background-color:#f4f4f5;font-family:{_FONT_STACK}">
       <tr>
         <td align="center" style="padding:32px 8px">
           <table role="presentation" width="560" cellpadding="0" cellspacing="0"
                  style="background-color:#ffffff;border-radius:8px;border:1px solid #e0e0e0">
             <tr>
-              <td style="padding:28px 32px">
-                <h1 style="margin:0 0 16px;font-size:22px;color:#1f2937">
-                  Reset your password
+              <td style="padding:24px 32px 0">
+                <table role="presentation" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td style="vertical-align:middle">
+                      <img src="{logo}" width="40" height="40" alt=""
+                           style="display:block;border:0;border-radius:9px" />
+                    </td>
+                    <td style="vertical-align:middle;padding-left:12px;font-size:17px;
+                               font-weight:800;letter-spacing:-0.2px;color:{_BRAND_INK}">
+                      Resume Analyzer
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:24px 32px 28px">
+                <h1 style="margin:0 0 16px;font-size:22px;color:{_BRAND_INK}">
+                  {heading}
                 </h1>
+{content}
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>"""
+
+
+def _render_reset_html(reset_link: str) -> str:
+    """Inline-styled HTML body for the reset email.
+
+    Only the reset link is interpolated; it is HTML-escaped so a hostile token
+    cannot smuggle markup into the message.
+    """
+    link = html.escape(reset_link, quote=True)
+    return _render_email(
+        "Reset your password",
+        f"""\
                 <p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#374151">
                   We received a request to reset your Resume Analyzer password.
                   Open the link below to choose a new password — or keep your
                   current one and sign in straight away.
                 </p>
                 <p style="margin:0 0 20px">
-                  <a href="{link}"
-                     style="display:inline-block;padding:12px 20px;border-radius:6px;
-                            background-color:#2563eb;color:#ffffff;font-size:15px;
-                            text-decoration:none;font-weight:600">
-                    Reset your password
-                  </a>
+                  <a href="{link}" style="{_BUTTON_STYLE}">Reset your password</a>
                 </p>
                 <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#6b7280">
                   Or copy this link into your browser:<br />
@@ -332,48 +390,23 @@ def _render_reset_html(reset_link: str) -> str:
                 <p style="margin:0;font-size:13px;line-height:1.5;color:#6b7280">
                   This link expires in {settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES} minutes.
                   If you did not request a reset, you can safely ignore this email.
-                </p>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>"""
+                </p>""",
+    )
 
 
 def _render_verify_html(verify_link: str) -> str:
     """Inline-styled HTML body for the "Verify your email" message."""
     link = html.escape(verify_link, quote=True)
-    return f"""\
-<!doctype html>
-<html lang="en">
-  <head><meta charset="utf-8" /></head>
-  <body style="margin:0;padding:0;background-color:#f4f4f5">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-           style="background-color:#f4f4f5">
-      <tr>
-        <td align="center" style="padding:32px 8px">
-          <table role="presentation" width="560" cellpadding="0" cellspacing="0"
-                 style="background-color:#ffffff;border-radius:8px;border:1px solid #e0e0e0">
-            <tr>
-              <td style="padding:28px 32px">
-                <h1 style="margin:0 0 16px;font-size:22px;color:#1f2937">
-                  Verify your email
-                </h1>
+    return _render_email(
+        "Verify your email",
+        f"""\
                 <p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#374151">
                   Confirm this email address to continue creating your Resume
                   Analyzer panel. Email verification is required before the HR
                   or Candidate panel can be used.
                 </p>
                 <p style="margin:0 0 20px">
-                  <a href="{link}"
-                     style="display:inline-block;padding:12px 20px;border-radius:6px;
-                            background-color:#2563eb;color:#ffffff;font-size:15px;
-                            text-decoration:none;font-weight:600">
-                    Verify my email
-                  </a>
+                  <a href="{link}" style="{_BUTTON_STYLE}">Verify my email</a>
                 </p>
                 <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#6b7280">
                   Or copy this link into your browser:<br />
@@ -382,15 +415,8 @@ def _render_verify_html(verify_link: str) -> str:
                 <p style="margin:0;font-size:13px;line-height:1.5;color:#6b7280">
                   This link expires in {settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES} minutes.
                   If you did not create an account, you can safely ignore this email.
-                </p>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>"""
+                </p>""",
+    )
 
 
 def send_verification_email(email: str, token: str, path: str = "/verify-email") -> bool:
@@ -439,36 +465,18 @@ def _render_hr_verify_html(verify_link: str, code: str | None = None, minutes: i
                 <p style="margin:20px 0 8px;font-size:14px;color:#4b5563">
                   Or use this 6-digit confirmation code:
                 </p>
-                <p style="margin:0 0 20px;font-size:28px;font-weight:700;letter-spacing:6px;color:#2563eb;font-family:monospace">
+                <p style="margin:0 0 20px;font-size:28px;font-weight:700;letter-spacing:6px;color:{_BRAND_DEEP};font-family:monospace">
                   {safe_code}
                 </p>"""
-    return f"""\
-<!doctype html>
-<html lang="en">
-  <head><meta charset="utf-8" /></head>
-  <body style="margin:0;padding:0;background-color:#f4f4f5">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-           style="background-color:#f4f4f5">
-      <tr>
-        <td align="center" style="padding:32px 8px">
-          <table role="presentation" width="560" cellpadding="0" cellspacing="0"
-                 style="background-color:#ffffff;border-radius:8px;border:1px solid #e0e0e0">
-            <tr>
-              <td style="padding:28px 32px">
-                <h1 style="margin:0 0 16px;font-size:22px;color:#1f2937">
-                  Verify your email — Resume Analyzer
-                </h1>
+    return _render_email(
+        "Verify your email — Resume Analyzer",
+        f"""\
                 <p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#374151">
                   Thank you for registering. Confirm your email address to complete creating your
                   Resume Analyzer account. Email verification is required before the HR panel can be used.
                 </p>
                 <p style="margin:0 0 20px">
-                  <a href="{link}"
-                     style="display:inline-block;padding:12px 24px;border-radius:6px;
-                            background-color:#2563eb;color:#ffffff;font-size:15px;
-                            text-decoration:none;font-weight:600">
-                    It's me — Verify Email
-                  </a>
+                  <a href="{link}" style="{_BUTTON_STYLE}">It's me — Verify Email</a>
                 </p>
 {code_block}
                 <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#6b7280">
@@ -477,15 +485,8 @@ def _render_hr_verify_html(verify_link: str, code: str | None = None, minutes: i
                 </p>
                 <p style="margin:0;font-size:13px;line-height:1.5;color:#6b7280">
                   This link expires in {minutes} minutes. If you did not create an account, you can safely ignore this email.
-                </p>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>"""
+                </p>""",
+    )
 
 
 def send_hr_registration_email(
@@ -532,43 +533,23 @@ def send_hr_registration_email(
 def _render_verify_code_html(code: str, minutes: int) -> str:
     """Inline-styled HTML body for the 6-digit verification-code email."""
     safe_code = html.escape(code, quote=True)
-    return f"""\
-<!doctype html>
-<html lang="en">
-  <head><meta charset="utf-8" /></head>
-  <body style="margin:0;padding:0;background-color:#f4f4f5">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-           style="background-color:#f4f4f5">
-      <tr>
-        <td align="center" style="padding:32px 8px">
-          <table role="presentation" width="560" cellpadding="0" cellspacing="0"
-                 style="background-color:#ffffff;border-radius:8px;border:1px solid #e0e0e0">
-            <tr>
-              <td style="padding:28px 32px">
-                <h1 style="margin:0 0 16px;font-size:22px;color:#1f2937">
-                  Verify Your Email — Resume Analyzer
-                </h1>
+    return _render_email(
+        "Verify Your Email — Resume Analyzer",
+        f"""\
                 <p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#374151">
                   You received this email because an account was registered with this
                   email address on Resume Analyzer. Enter this 6-digit verification
                   code to confirm your email and activate your account:
                 </p>
                 <p style="margin:0 0 20px;font-size:32px;font-weight:700;
-                          letter-spacing:8px;color:#2563eb;font-family:monospace">
+                          letter-spacing:8px;color:{_BRAND_DEEP};font-family:monospace">
                   {safe_code}
                 </p>
                 <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#6b7280">
                   This code expires in {minutes} minutes. If you did not create an
                   account, you can safely ignore this email.
-                </p>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>"""
+                </p>""",
+    )
 
 
 def send_verification_code_email(email: str, code: str) -> EmailDeliveryResult:
