@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Tooltip from "../ui/Tooltip";
+import BrandMark from "../brand/BrandMark";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
@@ -169,12 +170,9 @@ export default function Sidebar({
       >
         <div className="sidebar-brand">
           <NavLink to={homePath} className="sidebar-brand-link">
-            <span
+            <BrandMark
               className={`sidebar-brand-mark${isAdminShell ? " sidebar-brand-mark--admin" : ""}`}
-              aria-hidden="true"
-            >
-              RA
-            </span>
+            />
             <span className="sidebar-brand-text">
               <span className="sidebar-brand-name">{t("app.name")}</span>
               <span className="sidebar-brand-tag">

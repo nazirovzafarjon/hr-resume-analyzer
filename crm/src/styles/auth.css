@@ -81,19 +81,12 @@
   text-decoration: none;
 }
 
+/* The folded-R brand mark (BrandMark.tsx): a 5:6 SVG, brand colours built in. */
 .auth-brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
+  display: block;
+  width: 32px;
   height: 38px;
-  border-radius: var(--radius-md);
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
-  font-size: var(--text-base);
-  font-weight: var(--font-bold);
   flex-shrink: 0;
-  box-shadow: 0 2px 4px rgb(249 115 22 / 0.2);
 }
 
 .auth-brand-text {

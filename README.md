@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-lockup-dark.png" />
+    <img src="docs/brand/logo-lockup.png" alt="Resume Analyzer" width="420" />
+  </picture>
+</p>
+
 # Resume Analyzer
 
 A modern, full-stack recruitment platform and applicant tracking system (ATS) powered by multi-provider AI analysis, granular role-based access control, and dedicated workspaces for HR recruiters, platform administrators, and job applicants.
@@ -1644,6 +1651,7 @@ Phase 1 provides an enterprise-grade production foundation with comprehensive op
 - **[Incident Response Guide](docs/operations/INCIDENT_RESPONSE.md)**: Step-by-step diagnostic and safe recovery playbooks for SEV-1 to SEV-4 incidents (API outages, database outages, Redis broker disconnects, Celery worker stalls, backup failures, disk exhaustion, and external provider issues).
 - **[Environment Configuration Reference](docs/operations/ENVIRONMENT_CONFIGURATION.md)**: Complete security-classified audit of all configuration settings across Backend, CRM, and Landing.
 - **[Production Readiness Checklist](docs/operations/PRODUCTION_READINESS_CHECKLIST.md)**: Transparent status breakdown of implemented and verified controls vs external setup requirements.
+- **[Brand Mark](docs/brand/README.md)**: The folded-R logo kit (mark, lockups, app icon, one-colour versions), colours, usage rules, and the script that regenerates favicons, app icons and the Open Graph image.
 
 ---
 
