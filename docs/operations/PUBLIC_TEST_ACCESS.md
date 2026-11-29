@@ -78,6 +78,14 @@ Local addresses while public access is on:
 - **ngrok warning page.** On the free plan, a browser's first visit shows an
   ngrok notice; testers click *Visit Site* once. API calls and Telegram are not
   affected.
+- **Telegram Mini App.** While public, the bot's **CRM** menu button and its
+  *Open the CRM* buttons open the CRM inside Telegram, signed in through the
+  linked account (Telegram only opens Mini Apps over https, so this works only
+  in public mode). The first launch on a phone may show the ngrok notice: tap
+  *Visit Site*, and if the app then says *Please reopen the app*, close it and
+  open it from the bot again. The notice does not come back on that phone.
+  The bot sets the menu button when it starts, so `down` turns it back into
+  the command list.
 - **Only the CRM is public.** The free plan has one domain, and the landing site
   and the CRM both need `/`, so the landing site stays local
   (`npm run dev` in `landing/`).

@@ -11,6 +11,7 @@ import ErrorBoundary from "./components/routing/ErrorBoundary";
 import Toaster from "./components/ui/Toaster";
 import GoogleAuthCallback from "./components/auth/GoogleAuthCallback";
 import { GOOGLE_AUTH_ENABLED, GOOGLE_CLIENT_ID } from "./auth/googleConfig";
+import TelegramBackButton from "./telegram/TelegramBackButton";
 
 /**
  * Mounts the Google OAuth provider only when a client id is configured.
@@ -63,6 +64,7 @@ export default function App() {
                 <LanguageProvider>
                   <ToastProvider>
                     <AppRoutes />
+                    <TelegramBackButton />
                     <Toaster />
                   </ToastProvider>
                 </LanguageProvider>

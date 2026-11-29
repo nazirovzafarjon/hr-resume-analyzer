@@ -8,6 +8,7 @@ import { useCandidateAuth } from "../../context/CandidateAuthContext";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { getErrorMessage } from "../../utils/apiError";
 import AuthMessage from "./AuthMessage";
+import { isMiniApp } from "../../telegram/miniApp";
 import { safeNext } from "../candidate/safeNext";
 import {
   GOOGLE_AUTH_ENABLED,
@@ -35,7 +36,9 @@ export default function GoogleAuthButton({
   next,
 }: GoogleAuthButtonProps) {
   const { t } = useLanguage();
-  if (!GOOGLE_AUTH_ENABLED) {
+  // Google refuses OAuth inside embedded browsers such as Telegram's
+  // (403 disallowed_useragent), so the Mini App offers email sign-in only.
+  if (!GOOGLE_AUTH_ENABLED || isMiniApp()) {
     return null;
   }
   return (

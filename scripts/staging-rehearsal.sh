@@ -73,13 +73,16 @@ check() {
     bad "CRM bundle still points at localhost:8000 (or no bundle found)"
   fi
 
-  for target in "$APP /" "$APP /uploads/profile/missing.png" "$SITE /"; do
+  # Framing: the app allows Telegram Web (Mini App) through CSP
+  # frame-ancestors, the landing page stays same-origin (X-Frame-Options).
+  for target in "$APP / 0 1" "$APP /uploads/profile/missing.png 0 1" "$SITE / 1 0"; do
     set -- $target
     headers=$(https "$1" "$2" -D - -o /dev/null || true)
     hsts=$(printf '%s' "$headers" | grep -ci '^strict-transport-security:' || true)
     xfo=$(printf '%s' "$headers" | grep -ci '^x-frame-options:' || true)
-    if [ "$hsts" = 1 ] && [ "$xfo" = 1 ]; then ok "security headers once on $1$2"
-    else bad "security headers on $1$2: HSTS x$hsts, X-Frame-Options x$xfo (want 1 each)"; fi
+    csp=$(printf '%s' "$headers" | grep -ci '^content-security-policy:.*frame-ancestors' || true)
+    if [ "$hsts" = 1 ] && [ "$xfo" = "$3" ] && [ "$csp" = "$4" ]; then ok "security headers once on $1$2"
+    else bad "security headers on $1$2: HSTS x$hsts, X-Frame-Options x$xfo (want $3), frame-ancestors x$csp (want $4)"; fi
   done
 
   san=$(echo | openssl s_client -connect "127.0.0.1:$HTTPS_PORT" -servername "$APP" 2>/dev/null \

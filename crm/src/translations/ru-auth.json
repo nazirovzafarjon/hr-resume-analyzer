@@ -89,5 +89,17 @@
     "expired": "Сеанс истёк. Войдите снова.",
     "signInAgain": "Войти снова",
     "useAnotherAccount": "Войти в другой аккаунт"
+  },
+  "telegramApp": {
+    "signingIn": "Входим через Telegram…",
+    "notLinkedTitle": "Telegram ещё не подключён",
+    "notLinkedText": "Войдите один раз по email и подключите Telegram в настройках аккаунта. После этого приложение будет открываться из бота без пароля.",
+    "signInHr": "Войти как HR",
+    "signInCandidate": "Войти как кандидат",
+    "expiredTitle": "Откройте приложение заново",
+    "expiredText": "Telegram не смог подтвердить, кто вы. Закройте приложение и откройте его снова из бота.",
+    "close": "Закрыть",
+    "errorTitle": "Не удалось войти",
+    "retry": "Повторить"
   }
 }

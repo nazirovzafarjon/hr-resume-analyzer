@@ -1,0 +1,28 @@
+/* Telegram Mini App launch screen (/tg): a quiet full-height spinner while
+   the session is exchanged, then the regular auth card for any problem. */
+
+.telegram-launch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-md);
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: var(--space-xl);
+  background-color: var(--color-background);
+}
+
+.telegram-launch-text {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.telegram-launch-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-top: var(--space-lg);
+}

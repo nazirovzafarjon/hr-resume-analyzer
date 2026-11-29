@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react";
+import { telegramLanguage } from "../telegram/miniApp";
 
 export type Language = "uz" | "en" | "ru" | "kiril";
 
@@ -26,6 +27,9 @@ function getPreferredLanguage(): Language {
     if (stored === "uz" || stored === "en" || stored === "ru" || stored === "kiril") {
       return stored;
     }
+    // Opened from the bot: start in the language the user's Telegram speaks.
+    const fromTelegram = telegramLanguage();
+    if (fromTelegram) return fromTelegram;
   }
   return "en";
 }
