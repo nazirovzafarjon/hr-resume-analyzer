@@ -24,6 +24,7 @@ import ApplyAccountBanner from "../../components/candidate/ApplyAccountBanner";
 import { useCandidateAuth } from "../../context/CandidateAuthContext";
 import PageMeta from "../../components/seo/PageMeta";
 import { useLanguage } from "../../contexts/LanguageContext";
+import { hasChosenLanguage } from "../../contexts/languageStorage";
 import { validateApplicationValues, validateResumeFile } from "../../utils/applicationFields";
 import { ApiError } from "../../utils/apiError";
 import type {
@@ -97,7 +98,7 @@ function ApplySkeleton() {
 }
 
 export default function ApplyPage() {
-  const { t } = useLanguage();
+  const { t, setLanguage } = useLanguage();
   const params = useParams();
   const token = params.token as string;
   const { isAuthenticated: candidateSignedIn, profile: candidateProfile } = useCandidateAuth();
@@ -151,6 +152,14 @@ export default function ApplyPage() {
   useEffect(() => {
     loadApplication();
   }, [loadApplication]);
+
+  // The page opens in the language the form's questions are written in, so
+  // buttons and messages match them. A language the visitor picked
+  // themselves always wins, and this one is not remembered as their choice.
+  const formLanguage = application?.language;
+  useEffect(() => {
+    if (formLanguage && !hasChosenLanguage()) setLanguage(formLanguage, { persist: false });
+  }, [formLanguage, setLanguage]);
 
   // Signed-in candidates start with their name/email/phone filled in (only
   // empty fields; they can still edit everything before submitting).

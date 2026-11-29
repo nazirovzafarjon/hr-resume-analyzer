@@ -93,7 +93,10 @@ def create_job(
     if payload.application_form is not None:
         try:
             application_form_service.create_form_for_job(
-                db, job, payload.application_form.model_dump()["fields"]
+                db,
+                job,
+                payload.application_form.model_dump()["fields"],
+                payload.application_form.language,
             )
         except FormValidationError as exc:
             # ``create_job`` already committed, so remove the job again to
@@ -203,7 +206,9 @@ def save_application_form(
     """
     job = _get_owned_job(db, job_id, scope)
     try:
-        form = application_form_service.upsert_form_for_job(db, job, payload.fields)
+        form = application_form_service.upsert_form_for_job(
+            db, job, payload.fields, payload.language
+        )
     except FormValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=exc.message
@@ -278,7 +283,9 @@ async def analyze_job(
     try:
         # The user's own provider when configured, else the platform's.
         cfg = ai_provider_service.resolve_for_user(db, scope.user.id)
-        result = await analyze_vacancy(payload.content, cfg=cfg)
+        result = await analyze_vacancy(
+            payload.content, cfg=cfg, form_language=payload.form_language
+        )
     except AIServiceError as exc:
         # Neither a rejected vacancy text (422) nor missing AI configuration
         # reached a provider, so neither is an AI attempt worth monitoring.

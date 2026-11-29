@@ -9,6 +9,7 @@ import type {
   ApplicationFieldType,
   ApplicationValues,
   ApplicationFieldErrors,
+  FormLanguage,
 } from "../types/applicationForm";
 import { FIELD_TYPE_REGISTRY, isOptionFieldType } from "./fieldTypes";
 import { isValidEmail } from "./validate";
@@ -61,26 +62,70 @@ export function createEmptyField(
   };
 }
 
+type DefaultFieldText = { label: string; description: string };
+
+/** The starter questions: fixed English keys, whatever the form's language. */
+const DEFAULT_FIELDS: Array<Pick<ApplicationFieldDef, "key" | "type" | "required">> = [
+  { key: "full_name", type: "text", required: true },
+  { key: "email", type: "email", required: true },
+  { key: "phone", type: "phone", required: false },
+  { key: "resume", type: "file", required: true },
+  { key: "years_of_experience", type: "number", required: false },
+  { key: "portfolio_or_linkedin_url", type: "url", required: false },
+];
+
 /**
- * Deterministic starter set used when the AI provides no usable suggestions.
- * This is *our own* default data (not AI output) — rendered by the same
- * fixed public template as everything else.
+ * Starter question texts in every form language. They are form *data* in the
+ * language HR chose for the form, not interface text, so they live here and
+ * not in the interface translations (`t()` only reads the current UI
+ * language). Labels use the same wording as `common.full_name` & co.
  */
-export function buildDefaultApplicationFields(): ApplicationFieldDef[] {
-  const raw: Array<
-    Pick<ApplicationFieldDef, "label" | "type" | "required" | "description">
-  > = [
-    { label: "Full name", type: "text", required: true, description: "Your first and last name." },
-    { label: "Email", type: "email", required: true, description: "We will contact you at this address." },
-    { label: "Phone", type: "phone", required: false, description: "" },
-    { label: "Resume", type: "file", required: true, description: "PDF, DOC, DOCX or TXT (max 10MB)." },
-    { label: "Years of experience", type: "number", required: false, description: "" },
-    { label: "Portfolio or LinkedIn URL", type: "url", required: false, description: "" },
-  ];
-  return raw.map((field, index) => ({
+const DEFAULT_FIELD_TEXT: Record<FormLanguage, Record<string, DefaultFieldText>> = {
+  en: {
+    full_name: { label: "Full name", description: "Your first and last name." },
+    email: { label: "Email", description: "We will contact you at this address." },
+    phone: { label: "Phone", description: "" },
+    resume: { label: "Resume", description: "PDF, DOC, DOCX or TXT (max 10MB)." },
+    years_of_experience: { label: "Years of experience", description: "" },
+    portfolio_or_linkedin_url: { label: "Portfolio or LinkedIn URL", description: "" },
+  },
+  uz: {
+    full_name: { label: "To'liq ism", description: "Ismingiz va familiyangiz." },
+    email: { label: "Elektron pochta", description: "Siz bilan shu manzil orqali bog'lanamiz." },
+    phone: { label: "Telefon raqami", description: "" },
+    resume: { label: "Rezyume", description: "PDF, DOC, DOCX yoki TXT (10 MB gacha)." },
+    years_of_experience: { label: "Ish tajribasi (yil)", description: "" },
+    portfolio_or_linkedin_url: { label: "Portfolio yoki LinkedIn havolasi", description: "" },
+  },
+  kiril: {
+    full_name: { label: "Тўлиқ исм", description: "Исмингиз ва фамилиянгиз." },
+    email: { label: "Электрон почта", description: "Сиз билан шу манзил орқали боғланамиз." },
+    phone: { label: "Телефон рақами", description: "" },
+    resume: { label: "Резюме", description: "PDF, DOC, DOCX ёки TXT (10 МБ гача)." },
+    years_of_experience: { label: "Иш тажрибаси (йил)", description: "" },
+    portfolio_or_linkedin_url: { label: "Портфолио ёки LinkedIn ҳаволаси", description: "" },
+  },
+  ru: {
+    full_name: { label: "Полное имя", description: "Ваши имя и фамилия." },
+    email: { label: "Электронная почта", description: "Мы свяжемся с вами по этому адресу." },
+    phone: { label: "Номер телефона", description: "" },
+    resume: { label: "Резюме", description: "PDF, DOC, DOCX или TXT (до 10 МБ)." },
+    years_of_experience: { label: "Опыт работы (лет)", description: "" },
+    portfolio_or_linkedin_url: { label: "Портфолио или ссылка на LinkedIn", description: "" },
+  },
+};
+
+/**
+ * Deterministic starter set used when the AI provides no usable suggestions,
+ * written in the form's language. This is *our own* default data (not AI
+ * output) — rendered by the same fixed public template as everything else.
+ */
+export function buildDefaultApplicationFields(language: FormLanguage = "en"): ApplicationFieldDef[] {
+  const text = DEFAULT_FIELD_TEXT[language] ?? DEFAULT_FIELD_TEXT.en;
+  return DEFAULT_FIELDS.map((field, index) => ({
     ...field,
+    ...text[field.key],
     id: newFieldId(),
-    key: slugifyKey(field.label),
     options: [],
     order: index,
   }));
@@ -137,11 +182,14 @@ export function normaliseSuggestedFields(rawFields: unknown): ApplicationFieldDe
 
 /**
  * The AI-drafted questions for the review step: the suggestion set when the AI
- * returned usable fields, otherwise our own deterministic starter set.
+ * returned usable fields, otherwise our own starter set in the form's language.
  */
-export function reviewFieldsFromAnalysis(rawFields: unknown): ApplicationFieldDef[] {
+export function reviewFieldsFromAnalysis(
+  rawFields: unknown,
+  language: FormLanguage = "en",
+): ApplicationFieldDef[] {
   const suggested = normaliseSuggestedFields(rawFields);
-  return suggested.length > 0 ? suggested : buildDefaultApplicationFields();
+  return suggested.length > 0 ? suggested : buildDefaultApplicationFields(language);
 }
 
 /** Reindex `order` to list position after any reorder/edit. */
