@@ -1,11 +1,11 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-lockup-dark.png" />
-    <img src="docs/brand/logo-lockup.png" alt="SaraLab" width="420" />
+    <img src="docs/brand/logo-lockup.png" alt="YolLab" width="420" />
   </picture>
 </p>
 
-# SaraLab
+# YolLab
 
 A modern, full-stack recruitment platform and applicant tracking system (ATS) powered by multi-provider AI analysis, granular role-based access control, and dedicated workspaces for HR recruiters, platform administrators, and job applicants.
 
@@ -45,7 +45,7 @@ A modern, full-stack recruitment platform and applicant tracking system (ATS) po
 
 ## Overview
 
-**SaraLab** is an enterprise-ready recruitment management platform consisting of three tightly integrated applications:
+**YolLab** is an enterprise-ready recruitment management platform consisting of three tightly integrated applications:
 
 1. **Backend REST API (`backend/`)**: A high-performance FastAPI service backed by PostgreSQL and SQLAlchemy, featuring multi-provider LLM integrations (OpenRouter, Groq, Google Gemini, Anthropic, OpenAI, DeepSeek, and SSRF-safe custom endpoints), zero-dependency resume document text extraction (PDF, DOCX, TXT), automated background batch processing, document export generation (PDF, Excel, Word), and cryptographic security.
 2. **HR & Admin CRM (`crm/`)**: A responsive single-page application built with React 19, TypeScript, Vite, and React Router v7. It features dedicated workspaces for HR recruiters, a superuser admin console, a candidate application portal, and dynamic public application forms.
@@ -321,7 +321,7 @@ To prevent the overhead and vulnerability footprint of heavyweight third-party d
 ## Background Processing Architecture (Celery + Redis)
 
 ### 1. Overview
-The SaraLab background processing system decouples long-running, compute-intensive, and I/O-bound tasks from the synchronous FastAPI HTTP request cycle. It uses **Celery** as the distributed task execution framework, **Redis** as the high-throughput message broker, **PostgreSQL** as the authoritative source of truth for business data and task states, and a **Transactional Outbox** pattern to guarantee at-least-once task delivery without dual-write race conditions.
+The YolLab background processing system decouples long-running, compute-intensive, and I/O-bound tasks from the synchronous FastAPI HTTP request cycle. It uses **Celery** as the distributed task execution framework, **Redis** as the high-throughput message broker, **PostgreSQL** as the authoritative source of truth for business data and task states, and a **Transactional Outbox** pattern to guarantee at-least-once task delivery without dual-write race conditions.
 
 Key architectural benefits:
 - **Zero Request Thread Blocking**: Fast response times for recruiters (< 100ms) while AI models take 5–30 seconds to parse and score candidate resumes.
@@ -1363,7 +1363,7 @@ New HR and candidate registrations undergo two-phase verification:
 
 | Variable | Type | Default | Required | Purpose |
 |---|---|---|---|---|
-| `APP_NAME` | string | `SaraLab API` | No | Application display name |
+| `APP_NAME` | string | `YolLab API` | No | Application display name |
 | `DEBUG` | boolean | `false` | No | Enables verbose logging and localhost HTTP for Generic AI |
 | `API_PREFIX` | string | `/api` | No | Global URL routing prefix |
 | `SECRET_KEY` | string | `change-me-in-production` | **Yes** | Cryptographic key for signing JWT tokens (min 32 chars) |
@@ -1404,11 +1404,11 @@ New HR and candidate registrations undergo two-phase verification:
 | `AI_RETRY_BUDGET` | integer | `45` | No | Cumulative timeout budget across all AI retries |
 | `AI_REQUEST_TIMEOUT` | integer | `60` | No | HTTP timeout (seconds) for AI requests |
 | `AI_HTTP_REFERER` | string | `""` | No | HTTP-Referer header passed for provider attribution |
-| `AI_APP_TITLE` | string | `SaraLab` | No | X-Title header passed for provider attribution |
+| `AI_APP_TITLE` | string | `YolLab` | No | X-Title header passed for provider attribution |
 | `OPENROUTER_API_KEY` | string | `""` | Optional | Legacy OpenRouter API key |
 | `OPENROUTER_MODEL` | string | `google/gemma-4-26b-a4b-it:free` | No | Legacy OpenRouter model identifier |
 | `OPENROUTER_REFERER` | string | `http://localhost:8000` | No | Legacy OpenRouter HTTP-Referer |
-| `OPENROUTER_APP_TITLE` | string | `SaraLab` | No | Legacy OpenRouter X-Title |
+| `OPENROUTER_APP_TITLE` | string | `YolLab` | No | Legacy OpenRouter X-Title |
 | `OPENROUTER_MAX_CONTENT_LENGTH` | integer | `50000` | No | Max characters allowed in vacancy text |
 | `APPLICATION_RESUME_MAX_CHARS` | integer | `20000` | No | Max resume text characters sent to LLM prompt |
 | `UPLOAD_DIR` | string | `uploads` | No | Relative or absolute directory for uploaded files |
@@ -1654,7 +1654,7 @@ Phase 1 provides an enterprise-grade production foundation with comprehensive op
 - **[Incident Response Guide](docs/operations/INCIDENT_RESPONSE.md)**: Step-by-step diagnostic and safe recovery playbooks for SEV-1 to SEV-4 incidents (API outages, database outages, Redis broker disconnects, Celery worker stalls, backup failures, disk exhaustion, and external provider issues).
 - **[Environment Configuration Reference](docs/operations/ENVIRONMENT_CONFIGURATION.md)**: Complete security-classified audit of all configuration settings across Backend, CRM, and Landing.
 - **[Production Readiness Checklist](docs/operations/PRODUCTION_READINESS_CHECKLIST.md)**: Transparent status breakdown of implemented and verified controls vs external setup requirements.
-- **[Brand Mark](docs/brand/README.md)**: The folded-S logo kit (mark, lockups, app icon, one-colour versions), colours, usage rules, and the script that regenerates favicons, app icons and the Open Graph image.
+- **[Brand Mark](docs/brand/README.md)**: The folded-page logo kit (mark, lockups, app icon, one-colour versions), colours, usage rules, and the script that regenerates favicons, app icons and the Open Graph image.
 
 ---
 

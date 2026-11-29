@@ -54,7 +54,7 @@ This document provides a comprehensive audit of all configuration variables acro
 | :--- | :---: | :--- | :--- | :--- |
 | `RESEND_API_KEY` | 🔴 | **Mandatory** | `re_prod_xxxxxxxxxxxx` | API key from https://resend.com. |
 | `EMAIL_FROM` | 🟡 | **Verified Domain** | `noreply@yourcompany.com` | Must belong to a verified domain in Resend with SPF/DKIM configured. |
-| `EMAIL_FROM_NAME` | 🟢 | Optional | `SaraLab Careers` | Display name in recipient inboxes. |
+| `EMAIL_FROM_NAME` | 🟢 | Optional | `YolLab Careers` | Display name in recipient inboxes. |
 
 ### 2.5 Observability
 

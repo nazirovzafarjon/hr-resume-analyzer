@@ -1,4 +1,4 @@
-// Renders every derived SaraLab brand file from the mark geometry
+// Renders every derived YolLab brand file from the mark geometry
 // below: the logo kit in docs/brand/, the favicons and app icons of both
 // frontends, and the landing's Open Graph image. Text is converted to
 // outlines, so no output depends on fonts installed where it is displayed.
@@ -24,17 +24,17 @@ const INK = "#18181b";
 const PAPER = "#fafaf9";
 const MUTED = "#a1a1aa";
 
-// "Folded S": an S whose top stroke ends in a folded page corner.
-// 64-unit grid; the letter spans x 14..50, y 10..54 (centred on 32,32).
-// Vertical strokes are 10 units wide, horizontal ones 9 high; the four
-// turns of the S are rounded, the bottom-left end is square.
+// "Folded page": a resume page whose top-right corner is folded over,
+// with a Y cut out of it (fill-rule evenodd).
+// 64-unit grid; the page spans x 14..50, y 10..54 (centred on 32,32), with
+// r4 corners. The Y has 9-unit strokes, arms at slope 2 meeting at x 32 and
+// a stem down to y 49; it sits low so the fold stays clear of its right arm.
 // Keep in sync with BrandMark.tsx in crm/ and landing/ and crm/index.html.
 const LETTER =
-  "M22 10H41L50 19H27C25.34 19 24 20.34 24 22V24.5C24 26.16 25.34 27.5 27 27.5H42" +
-  "C46.42 27.5 50 31.08 50 35.5V46C50 50.42 46.42 54 42 54H14V45H37C38.66 45 40 43.66 40 42V39.5" +
-  "C40 37.84 38.66 36.5 37 36.5H22C17.58 36.5 14 32.92 14 28.5V18C14 13.58 17.58 10 22 10Z";
+  "M18 10H41L50 19V50C50 52.21 48.21 54 46 54H18C15.79 54 14 52.21 14 50V14C14 11.79 15.79 10 18 10Z" +
+  "M19 21H28L32 29L36 21H45L36.5 38V49H27.5V38Z";
 const FOLD = "M41 10V19H50Z";
-const TILE_SCALE = 0.8; // letter size inside the app-icon tile
+const TILE_SCALE = 0.8; // page size inside the app-icon tile
 
 // --- SVG helpers -----------------------------------------------------------
 
@@ -46,7 +46,7 @@ const mark = (letter, fold, transform = "") =>
   `<path fill="${letter}" fill-rule="evenodd" d="${LETTER}"/>` +
   `<path fill="${fold}" d="${FOLD}"/></g>`;
 
-// One-colour version: the fold is cut out of the letter by a thin gap, so it
+// One-colour version: the fold is cut out of the page by a thin gap, so it
 // still reads when the mark can only be printed or engraved in one colour.
 const monoMark = (color) =>
   `<defs><mask id="fold-gap" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">` +
@@ -68,7 +68,7 @@ const roundedTile = (size) =>
 
 // Full-bleed square for PNG app icons: iOS rounds apple-touch icons itself and
 // Android masks manifest icons, so they must not carry their own corners. The
-// letter stays inside the central 80% circle that maskable icons guarantee.
+// page stays inside the central 80% circle that maskable icons guarantee.
 const squareTile = (size) =>
   `<rect width="${size}" height="${size}" fill="${ORANGE}"/>` + mark("#ffffff", PEACH, tileTransform(size));
 
@@ -115,13 +115,13 @@ function layout(runs, x, baseline) {
 
 const capHeight = (f) => f.tables.os2.sCapHeight / f.unitsPerEm;
 
-// --- Lockup: mark + "SaraLab" in Manrope, "Lab" in the brand orange ----------------------------
+// --- Lockup: mark + "YolLab" in Manrope, "Lab" in the brand orange ----------------------------
 
 function lockup(textColor) {
   const size = 100;
   const bold = manrope(800);
   const cap = capHeight(bold[0]) * size;
-  const markScale = (cap * 1.5) / 44; // the S stands 1.5x the cap height
+  const markScale = (cap * 1.5) / 44; // the page stands 1.5x the cap height
   const pad = 8;
   const markLeft = pad - 14 * markScale;
   const capTop = pad + (44 * markScale - cap) / 2;
@@ -129,7 +129,7 @@ function lockup(textColor) {
   const textX = pad + 36 * markScale + 0.5 * size;
   const text = layout(
     [
-      { text: "Sara", fonts: bold, size, tracking: -0.02, fill: textColor },
+      { text: "Yol", fonts: bold, size, tracking: -0.02, fill: textColor },
       { text: "Lab", fonts: bold, size, tracking: -0.02, fill: ORANGE },
     ],
     textX,
@@ -145,7 +145,7 @@ function lockup(textColor) {
 function ogImage() {
   const title = layout(
     [
-      { text: "Sara", fonts: manrope(800), size: 92, tracking: -0.02, fill: PAPER },
+      { text: "Yol", fonts: manrope(800), size: 92, tracking: -0.02, fill: PAPER },
       { text: "Lab", fonts: manrope(800), size: 92, tracking: -0.02, fill: ORANGE },
     ],
     80,
@@ -200,7 +200,7 @@ write("docs/brand/logo-app-icon-512.png", png(appIcon, 512));
 write("docs/brand/logo-lockup.png", png(lockupLight, 1200));
 write("docs/brand/logo-lockup-dark.png", png(lockupDark, 1200));
 
-// Telegram crops bot avatars to a circle; the letter sits inside it.
+// Telegram crops bot avatars to a circle; the page sits inside it.
 write("docs/brand/telegram-bot-avatar.png", png(svg(640, 640, squareTile(640)), 640));
 
 for (const app of ["crm", "landing"]) {

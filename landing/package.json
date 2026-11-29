@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "SaraLab public landing site (React + Vite + TypeScript). Auth lives in the CRM app (crm/).",
+  "description": "YolLab public landing site (React + Vite + TypeScript). Auth lives in the CRM app (crm/).",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs",

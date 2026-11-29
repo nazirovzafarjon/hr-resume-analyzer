@@ -7,11 +7,11 @@
  */
 export const en = {
   meta: {
-    title: "SaraLab — AI-assisted hiring for companies and candidates",
+    title: "YolLab — AI-assisted hiring for companies and candidates",
     description: "A hiring platform for both sides: companies publish vacancies, analyze resumes and manage interviews; candidates apply, track their progress and understand how their resume fits the role.",
   },
   common: {
-    appName: "SaraLab",
+    appName: "YolLab",
     sampleData: "Sample data for illustration",
     skipToContent: "Skip to content",
   },
@@ -32,7 +32,7 @@ export const en = {
     themeLight: "Light",
     themeDark: "Dark",
     themeSystem: "System",
-    home: "SaraLab home",
+    home: "YolLab home",
     forCompanies: "For companies",
     forCandidates: "For candidates",
     candidatePortal: "Candidate portal",
@@ -46,7 +46,7 @@ export const en = {
     secondaryCta: "I'm looking for a job",
     note: "Companies get a hiring workspace; candidates get a personal portal.",
     mockupLabel:
-      "Illustrative preview of the SaraLab dashboard showing jobs, applications, candidates and interviews with sample data.",
+      "Illustrative preview of the YolLab dashboard showing jobs, applications, candidates and interviews with sample data.",
     trackApplication: "Already applied? Track your application",
   },
   mockup: {
@@ -65,7 +65,7 @@ export const en = {
     ],
   },
   trust: {
-    label: "What SaraLab gives your team",
+    label: "What YolLab gives your team",
     items: [
       { title: "AI-assisted resume analysis", text: "Resumes scored against each job's requirements" },
       { title: "Centralized candidates", text: "Every application in one organized workspace" },
@@ -77,7 +77,7 @@ export const en = {
     eyebrow: "For companies",
     title: "Everything your hiring workflow needs, in one place",
     subtitle:
-      "From the first vacancy to the final decision, SaraLab keeps the work structured so your team can focus on people, not paperwork.",
+      "From the first vacancy to the final decision, YolLab keeps the work structured so your team can focus on people, not paperwork.",
     items: [
       {
         title: "Resume analysis",
@@ -207,13 +207,13 @@ export const en = {
       { title: "Interview", text: "Schedule and record outcome" },
       { title: "Hiring decision", text: "Made by your team" },
     ],
-    note: "SaraLab supports your decisions — it never makes them for you. Your team stays in control at every step.",
+    note: "YolLab supports your decisions — it never makes them for you. Your team stays in control at every step.",
   },
   analysis: {
     eyebrow: "Resume analysis",
     title: "See how well a candidate fits before you open the resume",
     subtitle:
-      "SaraLab reads the resume, compares it with the skills the job requires and gives your team a structured starting point for review.",
+      "YolLab reads the resume, compares it with the skills the job requires and gives your team a structured starting point for review.",
     points: [
       { title: "Match score", text: "A percentage that shows how closely the resume aligns with the job." },
       { title: "Matched and missing skills", text: "See exactly which requirements are covered and which are not." },
@@ -236,7 +236,7 @@ export const en = {
   solutions: {
     eyebrow: "Who it's for",
     title: "Built for the people who run hiring",
-    subtitle: "Whether you hire occasionally or every week, SaraLab gives your process structure without adding complexity.",
+    subtitle: "Whether you hire occasionally or every week, YolLab gives your process structure without adding complexity.",
     items: [
       {
         title: "Recruiters",
@@ -300,15 +300,15 @@ export const en = {
     subtitle: "Can't find your answer? Get in touch through the contact section below.",
     items: [
       {
-        q: "What is SaraLab?",
-        a: "SaraLab is a hiring platform with two sides. Companies publish vacancies, collect applications, analyze resumes against job requirements and manage candidates and interviews. Candidates get a personal portal to follow their applications.",
+        q: "What is YolLab?",
+        a: "YolLab is a hiring platform with two sides. Companies publish vacancies, collect applications, analyze resumes against job requirements and manage candidates and interviews. Candidates get a personal portal to follow their applications.",
       },
       {
-        q: "Who is SaraLab for?",
+        q: "Who is YolLab for?",
         a: "It is designed for recruiters, HR specialists and hiring teams — from companies that hire occasionally to teams managing several open positions at once.",
       },
       {
-        q: "What can I manage with SaraLab?",
+        q: "What can I manage with YolLab?",
         a: "Job vacancies and their requirements, application forms and their public links, candidates and their resumes, resume analysis results, interviews and each candidate's hiring status. A dashboard and analytics page summarize the activity.",
       },
       {
@@ -317,7 +317,7 @@ export const en = {
       },
       {
         q: "Do I need technical knowledge?",
-        a: "No. SaraLab is built around everyday HR tasks: creating jobs, reviewing candidates and scheduling interviews. If you can use email and spreadsheets, you can use SaraLab.",
+        a: "No. YolLab is built around everyday HR tasks: creating jobs, reviewing candidates and scheduling interviews. If you can use email and spreadsheets, you can use YolLab.",
       },
       {
         q: "Can I manage multiple vacancies?",
@@ -356,7 +356,7 @@ export const en = {
   contact: {
     eyebrow: "Contact",
     title: "Have a question? We're here to help.",
-    subtitle: "Questions about SaraLab, your account or how it fits your hiring process — write to us.",
+    subtitle: "Questions about YolLab, your account or how it fits your hiring process — write to us.",
     emailLabel: "Email",
     firstName: "First name",
     lastName: "Last name",

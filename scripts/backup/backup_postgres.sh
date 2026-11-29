@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# SaraLab - PostgreSQL backup
+# YolLab - PostgreSQL backup
 # ==============================================================================
 # pg_dump in custom format (-Fc), verified with pg_restore --list, SHA256
 # checksum, then grandfather-father-son retention (retention.sh).

@@ -2,11 +2,11 @@ import type { Dictionary } from "./en";
 
 export const uz: Dictionary = {
   meta: {
-    title: "SaraLab — kompaniyalar va nomzodlar uchun AI yordamidagi ishga olish",
+    title: "YolLab — kompaniyalar va nomzodlar uchun AI yordamidagi ishga olish",
     description: "Ikki tomon uchun ishga olish platformasi: kompaniyalar vakansiya e'lon qiladi, rezyumelarni tahlil qiladi va suhbatlarni boshqaradi; nomzodlar ariza topshiradi, jarayonni kuzatadi va rezyumesi vakansiyaga qanchalik mosligini ko'radi.",
   },
   common: {
-    appName: "SaraLab",
+    appName: "YolLab",
     sampleData: "Namuna uchun misol ma'lumotlar",
     skipToContent: "Asosiy mazmunga o'tish",
   },
@@ -27,7 +27,7 @@ export const uz: Dictionary = {
     themeLight: "Yorug'",
     themeDark: "Qorong'i",
     themeSystem: "Tizim",
-    home: "SaraLab bosh sahifasi",
+    home: "YolLab bosh sahifasi",
     forCompanies: "Kompaniyalarga",
     forCandidates: "Nomzodlarga",
     candidatePortal: "Nomzod portali",
@@ -41,7 +41,7 @@ export const uz: Dictionary = {
     secondaryCta: "Men ish qidiryapman",
     note: "Kompaniyalar ishga olish maydonini, nomzodlar shaxsiy portalni oladi.",
     mockupLabel:
-      "SaraLab boshqaruv panelining namunaviy ko'rinishi: ishlar, arizalar, nomzodlar va suhbatlar misol ma'lumotlar bilan.",
+      "YolLab boshqaruv panelining namunaviy ko'rinishi: ishlar, arizalar, nomzodlar va suhbatlar misol ma'lumotlar bilan.",
     trackApplication: "Ariza topshirganmisiz? Arizangizni kuzating",
   },
   mockup: {
@@ -60,7 +60,7 @@ export const uz: Dictionary = {
     ],
   },
   trust: {
-    label: "SaraLab jamoangizga nima beradi",
+    label: "YolLab jamoangizga nima beradi",
     items: [
       { title: "Sun'iy intellekt yordamida tahlil", text: "Rezyumelar har bir vakansiya talablari bo'yicha baholanadi" },
       { title: "Nomzodlar bir joyda", text: "Barcha arizalar tartibli yagona maydonda" },
@@ -72,7 +72,7 @@ export const uz: Dictionary = {
     eyebrow: "Kompaniyalarga",
     title: "Ishga qabul uchun kerakli hamma narsa — bir joyda",
     subtitle:
-      "Birinchi vakansiyadan yakuniy qarorgacha SaraLab ishni tartibga soladi — jamoangiz qog'ozlar bilan emas, odamlar bilan shug'ullanadi.",
+      "Birinchi vakansiyadan yakuniy qarorgacha YolLab ishni tartibga soladi — jamoangiz qog'ozlar bilan emas, odamlar bilan shug'ullanadi.",
     items: [
       {
         title: "Rezyume tahlili",
@@ -202,13 +202,13 @@ export const uz: Dictionary = {
       { title: "Suhbat", text: "Rejalashtirish va natija" },
       { title: "Qaror", text: "Jamoangiz qabul qiladi" },
     ],
-    note: "SaraLab qaror qabul qilishga yordam beradi, lekin hech qachon siz uchun qaror qilmaydi. Har bir qadam jamoangiz nazoratida.",
+    note: "YolLab qaror qabul qilishga yordam beradi, lekin hech qachon siz uchun qaror qilmaydi. Har bir qadam jamoangiz nazoratida.",
   },
   analysis: {
     eyebrow: "Rezyume tahlili",
     title: "Rezyumeni ochmasdan nomzod qanchalik mosligini biling",
     subtitle:
-      "SaraLab rezyumeni o'qiydi, uni vakansiya talab qiladigan ko'nikmalar bilan solishtiradi va jamoangizga baholash uchun tartibli boshlang'ich nuqta beradi.",
+      "YolLab rezyumeni o'qiydi, uni vakansiya talab qiladigan ko'nikmalar bilan solishtiradi va jamoangizga baholash uchun tartibli boshlang'ich nuqta beradi.",
     points: [
       { title: "Moslik foizi", text: "Rezyume vakansiyaga qanchalik mos kelishini ko'rsatadi." },
       { title: "Mos va yetishmayotgan ko'nikmalar", text: "Qaysi talablar bajarilgan va qaysilari yo'qligini aniq ko'ring." },
@@ -231,7 +231,7 @@ export const uz: Dictionary = {
   solutions: {
     eyebrow: "Kimlar uchun",
     title: "Ishga qabulni boshqaradiganlar uchun yaratilgan",
-    subtitle: "Vaqti-vaqti bilan yoki har hafta xodim olasizmi — SaraLab jarayonga murakkablik emas, tartib qo'shadi.",
+    subtitle: "Vaqti-vaqti bilan yoki har hafta xodim olasizmi — YolLab jarayonga murakkablik emas, tartib qo'shadi.",
     items: [
       {
         title: "Rekruterlar",
@@ -295,15 +295,15 @@ export const uz: Dictionary = {
     subtitle: "Javob topa olmadingizmi? Quyidagi aloqa bo'limi orqali yozing.",
     items: [
       {
-        q: "SaraLab nima?",
-        a: "SaraLab — ikki tomonlama ishga olish platformasi. Kompaniyalar vakansiya e'lon qiladi, arizalarni yig'adi, rezyumelarni tahlil qiladi va nomzodlar hamda suhbatlarni boshqaradi. Nomzodlar arizalarini kuzatish uchun shaxsiy portal oladi.",
+        q: "YolLab nima?",
+        a: "YolLab — ikki tomonlama ishga olish platformasi. Kompaniyalar vakansiya e'lon qiladi, arizalarni yig'adi, rezyumelarni tahlil qiladi va nomzodlar hamda suhbatlarni boshqaradi. Nomzodlar arizalarini kuzatish uchun shaxsiy portal oladi.",
       },
       {
-        q: "SaraLab kimlar uchun?",
+        q: "YolLab kimlar uchun?",
         a: "Rekruterlar, HR mutaxassislari va ishga qabul jamoalari uchun — vaqti-vaqti bilan xodim oladigan kompaniyalardan tortib bir nechta ochiq lavozimni boshqaradigan jamoalargacha.",
       },
       {
-        q: "SaraLab'da nimalarni boshqarish mumkin?",
+        q: "YolLab'da nimalarni boshqarish mumkin?",
         a: "Vakansiyalar va ularning talablari, ariza shakllari va ochiq havolalari, nomzodlar va rezyumelari, rezyume tahlili natijalari, suhbatlar va har bir nomzodning holati. Boshqaruv paneli va tahlil sahifasi faollikni umumlashtiradi.",
       },
       {
@@ -312,7 +312,7 @@ export const uz: Dictionary = {
       },
       {
         q: "Texnik bilim kerakmi?",
-        a: "Yo'q. SaraLab kundalik HR vazifalari atrofida qurilgan: vakansiya yaratish, nomzodlarni ko'rib chiqish va suhbat belgilash. Email va jadvallardan foydalana olsangiz, SaraLab'dan ham foydalana olasiz.",
+        a: "Yo'q. YolLab kundalik HR vazifalari atrofida qurilgan: vakansiya yaratish, nomzodlarni ko'rib chiqish va suhbat belgilash. Email va jadvallardan foydalana olsangiz, YolLab'dan ham foydalana olasiz.",
       },
       {
         q: "Bir nechta vakansiyani boshqarsa bo'ladimi?",
@@ -351,7 +351,7 @@ export const uz: Dictionary = {
   contact: {
     eyebrow: "Aloqa",
     title: "Savolingiz bormi? Yordam berishga tayyormiz.",
-    subtitle: "SaraLab, hisobingiz yoki uning ishga qabul jarayoningizga qanday mos kelishi haqida savollar bo'lsa — bizga yozing.",
+    subtitle: "YolLab, hisobingiz yoki uning ishga qabul jarayoningizga qanday mos kelishi haqida savollar bo'lsa — bizga yozing.",
     emailLabel: "Email",
     firstName: "Ism",
     lastName: "Familiya",

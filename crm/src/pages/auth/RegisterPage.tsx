@@ -137,7 +137,7 @@ export default function RegisterPage() {
       <PageMeta title={t("auth.register")} />
       <AuthCard
         title={t("auth.register") || "Create your account"}
-        subtitle={t("auth.registerSubtitle") || "Start managing your hiring workflow with SaraLab."}
+        subtitle={t("auth.registerSubtitle") || "Start managing your hiring workflow with YolLab."}
         footer={
           <>
             {t("auth.haveAccount") || "Already have an account?"}{" "}

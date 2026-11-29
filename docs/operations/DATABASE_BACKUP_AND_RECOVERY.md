@@ -2,7 +2,7 @@
 
 ## 1. Overview & Strategy
 
-The SaraLab platform processes and stores critical recruitment, candidate, and organizational data:
+The YolLab platform processes and stores critical recruitment, candidate, and organizational data:
 - HR accounts, credentials, and settings.
 - Job vacancies, custom application forms, and requirements.
 - Candidate profiles, resumes, and extracted text.

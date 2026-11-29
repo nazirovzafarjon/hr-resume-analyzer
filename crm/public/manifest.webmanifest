@@ -1,6 +1,6 @@
 {
-  "name": "SaraLab",
-  "short_name": "SaraLab",
+  "name": "YolLab",
+  "short_name": "YolLab",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#fafaf9",

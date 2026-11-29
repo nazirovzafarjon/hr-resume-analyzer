@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# SaraLab - uploaded files backup (resumes, avatars)
+# YolLab - uploaded files backup (resumes, avatars)
 # ==============================================================================
 # A tar.gz of UPLOAD_DIR's contents with a SHA256 checksum, then the same
 # grandfather-father-son retention as the database (retention.sh). Run right

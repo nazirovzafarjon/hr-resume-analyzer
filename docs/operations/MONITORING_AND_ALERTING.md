@@ -2,7 +2,7 @@
 
 ## 1. Observability Architecture Overview
 
-The SaraLab production observability stack consists of three complementary pillars:
+The YolLab production observability stack consists of three complementary pillars:
 
 ```
 +--------------------------------------------------------------------------+
