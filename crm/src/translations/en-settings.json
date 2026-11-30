@@ -62,6 +62,9 @@
     "profileSubtitle": "Manage your name, email and avatar.",
     "uploadPicture": "Upload picture",
     "languageSubtitle": "Select your preferred language. Updates across the application immediately.",
-    "passwordSubtitle": "Update your account password."
+    "passwordSubtitle": "Update your account password.",
+    "themeLightDesc": "Clean, high-contrast crisp theme",
+    "themeDarkDesc": "Calm, low-light surface hierarchy",
+    "themeSystemDesc": "Syncs with your operating system"
   }
 }
