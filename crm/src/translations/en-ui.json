@@ -76,6 +76,8 @@
     "jobDeleted": "Job deleted",
     "deleteFailed": "Couldn't delete",
     "profileSaved": "Profile updated",
+    "profileImageUpdated": "Profile picture updated",
+    "profileImageRemoved": "Profile picture removed",
     "passwordChanged": "Password changed",
     "settingsSaved": "Settings saved",
     "analysisStarted": "AI analysis started",

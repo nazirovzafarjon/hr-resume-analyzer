@@ -76,6 +76,8 @@
     "jobDeleted": "Vakansiya o'chirildi",
     "deleteFailed": "O'chirib bo'lmadi",
     "profileSaved": "Profil yangilandi",
+    "profileImageUpdated": "Profil rasmi yangilandi",
+    "profileImageRemoved": "Profil rasmi o'chirildi",
     "passwordChanged": "Parol o'zgartirildi",
     "settingsSaved": "Sozlamalar saqlandi",
     "analysisStarted": "AI tahlili boshlandi",
