@@ -472,11 +472,13 @@ export default function JobDetailsPage() {
                 },
                 {
                   header: t("candidates.aiScore") || "AI score",
-                  render: (application) => (
-                    <span className="table-number">
-                      {Math.round(application.ai_score)}%
-                    </span>
-                  ),
+                  // Not analysed yet: a dash, as on the Applications page, never "0%".
+                  render: (application) =>
+                    application.analysis_status === "completed" ? (
+                      <span className="table-number">{Math.round(application.ai_score)}%</span>
+                    ) : (
+                      <span className="table-muted">—</span>
+                    ),
                 },
                 {
                   header: t("labels.status") || "Hiring status",
