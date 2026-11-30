@@ -406,9 +406,9 @@ export default function InterviewsPage() {
           value={interviewer}
           onChange={setInterviewer}
           required
-          placeholder="e.g. Anna HR"
+          placeholder={t("interviews.form.interviewerPlaceholder")}
         />
-        <FormField label={t("interviews.scheduled") || "Scheduled at"} required hint="Local time; stored as UTC.">
+        <FormField label={t("interviews.scheduled") || "Scheduled at"} required hint={t("interviews.form.timeHint")}>
           {(id) => (
             <input
               id={id}
@@ -419,7 +419,7 @@ export default function InterviewsPage() {
             />
           )}
         </FormField>
-        <FormField label={`${t("interviews.duration") || "Duration"} (minutes)`} required>
+        <FormField label={t("interviews.form.durationMinutes")} required>
           {(id) => (
             <input
               id={id}
@@ -433,8 +433,8 @@ export default function InterviewsPage() {
           )}
         </FormField>
         <FormField
-          label="Meeting link"
-          hint="Zoom, Google Meet, or Microsoft Teams link."
+          label={t("interviews.meetingLink")}
+          hint={t("interviews.form.meetingHint")}
         >
           {(id) => (
             <input
@@ -443,15 +443,15 @@ export default function InterviewsPage() {
               type="url"
               value={meetingLink}
               onChange={(event) => setMeetingLink(event.target.value)}
-              placeholder="https://meet.example.com/round-1"
+              placeholder="https://meet.google.com/abc-defg-hij"
             />
           )}
         </FormField>
         <TextArea
-          label="Notes"
+          label={t("interviews.notes")}
           value={notes}
           onChange={setNotes}
-          placeholder="Agenda, round, topics to cover…"
+          placeholder={t("interviews.form.notesPlaceholder")}
         />
         {formError && (
           <p className="field-error" role="alert">

@@ -60,6 +60,8 @@
       "loadFailed": "AI provayder sozlamalarini yuklab bo'lmadi."
     },
     "profileSubtitle": "Ismingiz, email va profil rasmingizni boshqaring.",
-    "uploadPicture": "Rasm yuklash"
+    "uploadPicture": "Rasm yuklash",
+    "languageSubtitle": "Interfeys tilini tanlang. O'zgarish butun ilovada darhol qo'llanadi.",
+    "passwordSubtitle": "Hisobingiz parolini yangilang."
   }
 }

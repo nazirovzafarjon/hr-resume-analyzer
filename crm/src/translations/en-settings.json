@@ -60,6 +60,8 @@
       "loadFailed": "We couldn't load your AI provider settings."
     },
     "profileSubtitle": "Manage your name, email and avatar.",
-    "uploadPicture": "Upload picture"
+    "uploadPicture": "Upload picture",
+    "languageSubtitle": "Select your preferred language. Updates across the application immediately.",
+    "passwordSubtitle": "Update your account password."
   }
 }
