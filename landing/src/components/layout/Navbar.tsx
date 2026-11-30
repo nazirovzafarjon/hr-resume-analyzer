@@ -31,6 +31,7 @@ export default function Navbar() {
   // Both audiences are visible from the first glance.
   const links = [
     { href: `${homeHref}#features`, label: t.nav.forCompanies },
+    { href: `${homeHref}#video-guide`, label: t.nav.videoGuide },
     { href: `${homeHref}#for-candidates`, label: t.nav.forCandidates },
     { href: `${homeHref}#how-it-works`, label: t.nav.howItWorks },
     { href: `${homeHref}#faq`, label: t.nav.faq },

@@ -7,7 +7,9 @@ import path from "node:path";
 
 export const BASE = process.env.DEMO_BASE_URL || "https://app.yollab.uz";
 const VIEWPORT = { width: 1280, height: 720 };
-const SCALE = 1.5; // 1280x720 CSS px -> 1920x1080 frames
+// Rendered at 1.5x for smoother text; the screencast still delivers frames at
+// the CSS viewport size, so the videos come out 1280x720.
+const SCALE = 1.5;
 const OVERLAY = fs.readFileSync(new URL("./overlay.js", import.meta.url), "utf8");
 
 // Small CSS tweaks for the recordings only: no scrollbars, no support bubble.
