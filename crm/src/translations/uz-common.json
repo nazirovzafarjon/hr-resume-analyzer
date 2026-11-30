@@ -42,6 +42,14 @@
       "range": "{total} tadan {from}–{to}",
       "previous": "Oldingi",
       "next": "Keyingi"
+    },
+    "exportTable": "Jadvalni eksport qilish",
+    "skills": {
+      "add": "Qo'shish",
+      "added": "{count} ta ko'nikma qo'shildi.",
+      "hint": "Ko'nikmani yozing va Enter yoki «Qo'shish» tugmasini bosing.",
+      "placeholder": "Ko'nikma qo'shing",
+      "remove": "{skill} ni olib tashlash"
     }
   },
   "notifications": {

@@ -331,7 +331,7 @@ export default function SettingsPage() {
 
       {activeTab === "profile" && (
         <div className="stack">
-          <Card title={t("settings.profile") || "Profile"} subtitle="Manage your name, email and avatar.">
+          <Card title={t("settings.profile") || "Profile"} subtitle={t("settings.profileSubtitle")}>
             <div className="settings-profile-row">
               <span className="settings-avatar" aria-hidden="true">
                 {avatarSrc ? (
@@ -344,7 +344,7 @@ export default function SettingsPage() {
               <div className="settings-avatar-actions">
                 <label className="btn btn--secondary btn--sm">
                   <Upload size={14} style={{ marginRight: "4px" }} />
-                  {imageBusy ? (t("common.loading") || "Uploading…") : "Upload picture"}
+                  {imageBusy ? (t("common.loading") || "Uploading…") : t("settings.uploadPicture")}
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"

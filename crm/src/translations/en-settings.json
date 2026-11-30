@@ -58,6 +58,8 @@
       "disabled": "Custom providers aren't enabled on this server yet. Ask your administrator to set AI_CREDENTIAL_ENCRYPTION_KEY.",
       "testing": "Testing…",
       "loadFailed": "We couldn't load your AI provider settings."
-    }
+    },
+    "profileSubtitle": "Manage your name, email and avatar.",
+    "uploadPicture": "Upload picture"
   }
 }

@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent, type ChangeEvent } from "react";
 import FormField from "./FormField";
+import { useLanguage } from "../../contexts/LanguageContext";
 
 type SkillsInputProps = {
   label: string;
@@ -20,9 +21,10 @@ export default function SkillsInput({
   skills,
   onSkillsChange,
   hint,
-  placeholder = "Add a skill",
+  placeholder,
   disabled = false,
 }: SkillsInputProps) {
+  const { t } = useLanguage();
   const [draft, setDraft] = useState("");
 
   function addDraft() {
@@ -65,7 +67,7 @@ export default function SkillsInput({
                     onSkillsChange(skills.filter((_, i) => i !== index))
                   }
                   disabled={disabled}
-                  aria-label={`Remove ${skill}`}
+                  aria-label={t("common.skills.remove", { skill })}
                 >
                   ×
                 </button>
@@ -81,7 +83,7 @@ export default function SkillsInput({
               onChange={handleChange}
               onKeyDown={handleKeyDown}
               onBlur={addDraft}
-              placeholder={skills.length === 0 ? "Python, FastAPI, …" : placeholder}
+              placeholder={skills.length === 0 ? "Python, FastAPI, …" : placeholder ?? t("common.skills.placeholder")}
               disabled={disabled}
             />
             <button
@@ -90,13 +92,13 @@ export default function SkillsInput({
               onClick={addDraft}
               disabled={disabled || !draft.trim()}
             >
-              Add
+              {t("common.skills.add")}
             </button>
           </div>
           <p className="field-hint">
             {skills.length > 0
-              ? `${skills.length} skill${skills.length === 1 ? "" : "s"} added.`
-              : "Enter a skill and press Enter or Add."}
+              ? t("common.skills.added", { count: skills.length })
+              : t("common.skills.hint")}
           </p>
         </div>
       )}

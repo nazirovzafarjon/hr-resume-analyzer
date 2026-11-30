@@ -136,7 +136,8 @@
       "downloadFor": "Rezyumeni yuklab olish: {name}",
       "unavailableTitle": "Rezyume mavjud emas",
       "loadFailed": "Rezyumeni ochib bo'lmadi. Qayta urinib ko'ring."
-    }
+    },
+    "aiRecommendation": "AI tavsiyasi: {label}"
   },
   "appStats": {
     "total": "Jami arizalar",

@@ -38,7 +38,8 @@
     "noCandidatesOption": "Hali nomzodlar yo'q",
     "selectCandidate": "Nomzodni tanlang",
     "noNotes": "Hali izohlar yo'q",
-    "searchPlaceholder": "Nomzod, ish yoki suhbatdosh bo'yicha qidirish…"
+    "searchPlaceholder": "Nomzod, ish yoki suhbatdosh bo'yicha qidirish…",
+    "join": "Qo'shilish"
   },
   "stats": {
     "total": "Suhbatlar",

@@ -4,6 +4,7 @@
 
 import { Download } from "lucide-react";
 import Button from "../ui/Button";
+import { useLanguage } from "../../contexts/LanguageContext";
 
 interface ExportButtonProps {
   onClick: () => void;
@@ -11,6 +12,7 @@ interface ExportButtonProps {
 }
 
 export function ExportButton({ onClick, disabled }: ExportButtonProps) {
+  const { t } = useLanguage();
   return (
     <Button
       variant="secondary"
@@ -18,7 +20,7 @@ export function ExportButton({ onClick, disabled }: ExportButtonProps) {
       onClick={onClick}
       disabled={disabled}
     >
-      Export Table
+      {t("common.exportTable")}
     </Button>
   );
 }
