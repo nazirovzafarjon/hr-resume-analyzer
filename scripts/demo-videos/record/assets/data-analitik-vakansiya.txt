@@ -1,0 +1,17 @@
+VAKANSIYA: Data analitik
+Kompaniya: Navo Digital (Toshkent, gibrid format)
+
+Biz mahsulot jamoamizga ma'lumotlar asosida qaror qabul qilishga yordam beradigan data analitik qidiryapmiz.
+
+Vazifalar:
+- SQL orqali ma'lumotlarni yig'ish va tozalash
+- Power BI'da interaktiv dashboardlar yaratish
+- A/B testlar natijalarini tahlil qilish
+- Rahbariyat uchun haftalik hisobotlar tayyorlash
+
+Talablar:
+- kamida 2 yil analitika tajribasi
+- SQL, Python (pandas), Power BI, Excel
+- statistika asoslari, A/B testlar
+
+Biz taklif qilamiz: gibrid format, ta'lim byudjeti, tibbiy sug'urta.
