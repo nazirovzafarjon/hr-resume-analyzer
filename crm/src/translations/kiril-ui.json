@@ -76,6 +76,8 @@
     "jobDeleted": "Вакансия ўчирилди",
     "deleteFailed": "Ўчириб бўлмади",
     "profileSaved": "Профил янгиланди",
+    "profileImageUpdated": "Профил расми янгиланди",
+    "profileImageRemoved": "Профил расми ўчирилди",
     "passwordChanged": "Парол ўзгартирилди",
     "settingsSaved": "Созламалар сақланди",
     "analysisStarted": "AI таҳлили бошланди",

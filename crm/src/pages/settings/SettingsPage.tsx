@@ -130,8 +130,18 @@ export default function SettingsPage() {
     setImagePreview(null);
   }
 
-  async function handleSaveProfile() {
+  /**
+   * The profile card shows one banner at a time: the picture's banner sits
+   * under the avatar and the form's above the save button, so each action
+   * clears both before it reports, or an old "Profile updated" stays on screen.
+   */
+  function clearProfileCardFeedback() {
     setProfileFeedback(null);
+    setImageFeedback(null);
+  }
+
+  async function handleSaveProfile() {
+    clearProfileCardFeedback();
     const nextNameError = name.trim() ? null : t("auth.nameRequired") || "Full name is required.";
     const nextEmailError = !isValidEmail(email)
       ? t("auth.invalidEmail") || "Enter a valid email address."
@@ -147,7 +157,7 @@ export default function SettingsPage() {
         email: email.trim(),
       });
       applyProfile(data);
-      const msg = t("toast.profileSaved") || "Profile updated successfully.";
+      const msg = t("toast.profileSaved");
       setProfileFeedback({ kind: "success", text: msg });
       notify.success(msg);
     } catch (error) {
@@ -163,8 +173,8 @@ export default function SettingsPage() {
   async function handleFileSelected(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = ""; // allow re-selecting the same file later
-    setImageFeedback(null);
     if (!file) return;
+    clearProfileCardFeedback();
 
     if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
       setImageFeedback({
@@ -188,7 +198,7 @@ export default function SettingsPage() {
     try {
       const data = await uploadProfileImage(file);
       applyProfile(data);
-      const msg = t("toast.profileSaved") || "Profile image updated.";
+      const msg = t("toast.profileImageUpdated");
       setImageFeedback({ kind: "success", text: msg });
       notify.success(msg);
     } catch (error) {
@@ -202,12 +212,12 @@ export default function SettingsPage() {
   }
 
   async function handleRemoveImage() {
-    setImageFeedback(null);
+    clearProfileCardFeedback();
     setImageBusy(true);
     try {
       const data = await removeProfileImage();
       applyProfile(data);
-      const msg = t("toast.profileSaved") || "Profile image removed.";
+      const msg = t("toast.profileImageRemoved");
       setImageFeedback({ kind: "success", text: msg });
       notify.success(msg);
     } catch (error) {

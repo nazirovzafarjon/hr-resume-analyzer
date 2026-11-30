@@ -76,6 +76,8 @@
     "jobDeleted": "Вакансия удалена",
     "deleteFailed": "Не удалось удалить",
     "profileSaved": "Профиль обновлён",
+    "profileImageUpdated": "Фото профиля обновлено",
+    "profileImageRemoved": "Фото профиля удалено",
     "passwordChanged": "Пароль изменён",
     "settingsSaved": "Настройки сохранены",
     "analysisStarted": "ИИ-анализ запущен",
