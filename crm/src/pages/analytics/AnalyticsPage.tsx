@@ -13,6 +13,7 @@ import HiringPipeline from "../../components/dashboard/HiringPipeline";
 import LineTrendChart from "../../components/charts/LineTrendChart";
 import { useChartPalette } from "../../components/charts/chartTheme";
 import { APPLICATION_STATUS_LABELS, translateOr } from "../../utils/statusLabels";
+import { formatChartDay } from "../../utils/date";
 import type { ApplicationStatus } from "../../types/candidate";
 
 const STATUS_ORDER: ApplicationStatus[] = ["new", "reviewing", "shortlisted", "interview", "hired", "rejected", "withdrawn"];
@@ -105,11 +106,7 @@ export default function AnalyticsPage() {
   }));
   const maxBucket = Math.max(1, ...analytics.score_distribution.map((b) => b.count));
   const analyzedCount = analytics.analysis_status_counts.completed;
-  const locale = language === "kiril" ? "uz-Cyrl-UZ" : language === "uz" ? "uz-Latn-UZ" : language === "ru" ? "ru-RU" : "en-US";
-  const formatWeek = (iso: string) =>
-    new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "UTC" }).format(
-      new Date(`${iso}T00:00:00Z`),
-    );
+  const formatWeek = (iso: string) => formatChartDay(iso, language);
 
   const header = (
     <>

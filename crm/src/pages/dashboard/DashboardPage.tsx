@@ -38,6 +38,7 @@ import SegmentedControl from "../../components/dashboard/SegmentedControl";
 import HiringPipeline, { type PipelineStage } from "../../components/dashboard/HiringPipeline";
 import RecentActivityList from "../../components/dashboard/RecentActivityList";
 import { APPLICATION_STATUS_LABELS, translateOr } from "../../utils/statusLabels";
+import { formatChartDay } from "../../utils/date";
 import type { AnalyticsGroupBy, ApplicationStatus } from "../../types/candidate";
 
 type SectionError = { detail: string | null } | null;
@@ -55,18 +56,11 @@ const RANGE_OPTIONS: { value: AnalyticsRange; label: string }[] = [
 const STATUS_FLOW: ApplicationStatus[] = ["new", "reviewing", "shortlisted", "interview", "hired"];
 const STATUS_TERMINAL: ApplicationStatus[] = ["rejected", "withdrawn"];
 
-const LOCALE_MAP: Record<string, string> = {
-  en: "en-US",
-  ru: "ru-RU",
-  uz: "uz-Latn-UZ",
-  kiril: "uz-Cyrl-UZ",
-};
 
 /** /dashboard — the HR hiring overview: KPIs, trend, pipeline, jobs and activity. */
 export default function DashboardPage() {
   const { t, language } = useLanguage();
   const palette = useChartPalette();
-  const locale = LOCALE_MAP[language] ?? "en-US";
 
   const [groupBy, setGroupBy] = useState<AnalyticsGroupBy>("company");
   const [range, setRange] = useState<AnalyticsRange>("30d");
@@ -213,8 +207,7 @@ export default function DashboardPage() {
   // --- Trend chart -----------------------------------------------------
 
   function formatTrendDate(iso: string): string {
-    const date = new Date(`${iso}T00:00:00Z`);
-    return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "UTC" }).format(date);
+    return formatChartDay(iso, language);
   }
 
   const trendData = useMemo(
