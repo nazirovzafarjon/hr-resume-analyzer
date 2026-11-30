@@ -1,0 +1,5 @@
+# Recording work files, local credentials and the rendered videos
+.work/
+.demo.env
+.demo-api.env
+videos/
