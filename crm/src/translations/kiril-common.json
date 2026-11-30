@@ -42,6 +42,14 @@
       "range": "{total} тадан {from}–{to}",
       "previous": "Олдинги",
       "next": "Кейинги"
+    },
+    "exportTable": "Жадвални экспорт қилиш",
+    "skills": {
+      "add": "Қўшиш",
+      "added": "{count} та кўникма қўшилди.",
+      "hint": "Кўникмани ёзинг ва Enter ёки «Қўшиш» тугмасини босинг.",
+      "placeholder": "Кўникма қўшинг",
+      "remove": "{skill} ни олиб ташлаш"
     }
   },
   "notifications": {

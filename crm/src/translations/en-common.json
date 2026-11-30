@@ -42,6 +42,14 @@
       "range": "Showing {from}–{to} of {total}",
       "previous": "Previous",
       "next": "Next"
+    },
+    "exportTable": "Export table",
+    "skills": {
+      "add": "Add",
+      "added": "{count} skill(s) added.",
+      "hint": "Enter a skill and press Enter or Add.",
+      "placeholder": "Add a skill",
+      "remove": "Remove {skill}"
     }
   },
   "notifications": {

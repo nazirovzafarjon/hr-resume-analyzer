@@ -516,7 +516,7 @@ export default function ApplicationDetailsPage() {
                 <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
                   <StatusBadge kind="hiring" value={analysis.ai_recommendation as AIRecommendationType} />
                   <div>
-                    <strong>AI Recommendation: {aiRec.label}</strong>
+                    <strong>{t("applications.aiRecommendation", { label: aiRec.label })}</strong>
                     <div style={{ fontSize: "0.875rem", color: "var(--color-text-secondary)" }}>
                       {aiRec.desc}
                     </div>

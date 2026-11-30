@@ -58,6 +58,8 @@
       "disabled": "Bu serverda shaxsiy provayderlar hali yoqilmagan. Administratordan AI_CREDENTIAL_ENCRYPTION_KEY ni sozlashni so'rang.",
       "testing": "Tekshirilmoqda…",
       "loadFailed": "AI provayder sozlamalarini yuklab bo'lmadi."
-    }
+    },
+    "profileSubtitle": "Ismingiz, email va profil rasmingizni boshqaring.",
+    "uploadPicture": "Rasm yuklash"
   }
 }

@@ -38,7 +38,8 @@
     "noCandidatesOption": "No candidates yet",
     "selectCandidate": "Select a candidate",
     "noNotes": "No notes yet",
-    "searchPlaceholder": "Search by candidate, job or interviewer…"
+    "searchPlaceholder": "Search by candidate, job or interviewer…",
+    "join": "Join"
   },
   "stats": {
     "total": "Interviews",

@@ -334,7 +334,7 @@ export default function InterviewsPage() {
                       rel="noreferrer"
                       style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
                     >
-                      <Video size={14} /> Join
+                      <Video size={14} /> {t("interviews.join")}
                     </a>
                   ) : (
                     "—"

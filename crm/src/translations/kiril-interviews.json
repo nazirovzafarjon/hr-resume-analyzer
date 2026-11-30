@@ -38,7 +38,8 @@
     "noCandidatesOption": "Ҳали номзодлар йўқ",
     "selectCandidate": "Номзодни танланг",
     "noNotes": "Ҳали изоҳлар йўқ",
-    "searchPlaceholder": "Номзод, иш ёки суҳбатдош бўйича қидириш…"
+    "searchPlaceholder": "Номзод, иш ёки суҳбатдош бўйича қидириш…",
+    "join": "Қўшилиш"
   },
   "stats": {
     "total": "Суҳбатлар",
