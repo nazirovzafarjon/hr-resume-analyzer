@@ -3,7 +3,7 @@
 Scripted screen recordings of the HR panel, one per menu, for the landing
 page. Each video opens with a title card, walks through the real CRM with a
 visible cursor, Uzbek captions and a spotlight on the part being explained,
-and ends with a call to action. Output: 1920×1080 H.264 MP4 + a poster JPG in
+and ends with a call to action. Output: 1280×720 H.264 MP4 + a poster JPG in
 `videos/`.
 
 | File | Menu | What it shows |
@@ -93,6 +93,13 @@ and the result to `videos/<scene>.mp4` + `.jpg`.
 
 To change a caption or a step, edit `record/scenes.mjs` and record that scene
 again. Captions accept `<b>…</b>` for the orange highlight.
+
+## On the landing page
+
+The landing's "Video qo'llanma" section (`landing/src/components/sections/VideoGuide.tsx`)
+plays these files from `landing/public/videos/`. After re-recording, copy the
+new `videos/<scene>.mp4` and `.jpg` there under the same names, and update the
+durations in `VideoGuide.tsx` if a video got longer or shorter.
 
 ## Clean up
 
