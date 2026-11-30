@@ -206,7 +206,7 @@ export default function InterviewDetailsPage() {
         backButton={<BackButton fallbackPath="/interviews" />}
       />
       <div className="job-summary-grid">
-        <Card title={t("interviews.scheduled") || "Schedule"} subtitle="When and where this interview takes place.">
+        <Card title={t("interviews.scheduled") || "Schedule"} subtitle={t("interviews.details.scheduleSubtitle")}>
           <dl className="detail-list">
             <dt>{t("interviews.scheduled") || "Scheduled at"}</dt>
             <dd>{formatDateTime(interview.scheduled_at)}</dd>
@@ -232,7 +232,7 @@ export default function InterviewDetailsPage() {
           </div>
         </Card>
 
-        <Card title={`${t("labels.status") || "Status"} & Notes`} subtitle="Track the outcome of this interview.">
+        <Card title={t("interviews.details.statusNotesTitle")} subtitle={t("interviews.details.statusNotesSubtitle")}>
           <div className="chip-row">
             <InterviewStatusBadge value={interview.status} />
           </div>
@@ -251,7 +251,7 @@ export default function InterviewDetailsPage() {
           <dl className="detail-list">
             <dt>{t("interviews.candidate") || "Candidate"}</dt>
             <dd>{interview.candidate_name}</dd>
-            <dt>Notes</dt>
+            <dt>{t("interviews.notes")}</dt>
             <dd>{interview.notes && interview.notes.trim() ? interview.notes : t("interviews.noNotes")}</dd>
           </dl>
           <div className="job-form-actions">
@@ -284,9 +284,9 @@ export default function InterviewDetailsPage() {
           value={interviewer}
           onChange={setInterviewer}
           required
-          placeholder="e.g. Anna HR"
+          placeholder={t("interviews.form.interviewerPlaceholder")}
         />
-        <FormField label={t("interviews.scheduled") || "Scheduled at"} required hint="Local time; stored as UTC.">
+        <FormField label={t("interviews.scheduled") || "Scheduled at"} required hint={t("interviews.form.timeHint")}>
           {(fieldId) => (
             <input
               id={fieldId}
@@ -297,7 +297,7 @@ export default function InterviewDetailsPage() {
             />
           )}
         </FormField>
-        <FormField label={`${t("interviews.duration") || "Duration"} (minutes)`} required>
+        <FormField label={t("interviews.form.durationMinutes")} required>
           {(fieldId) => (
             <input
               id={fieldId}
@@ -312,7 +312,7 @@ export default function InterviewDetailsPage() {
         </FormField>
         <FormField
           label={t("interviews.meetingLink")}
-          hint="Create the meeting in Zoom or Google Meet, then paste the link here."
+          hint={t("interviews.form.meetingHintDetails")}
         >
           {(fieldId) => (
             <input
@@ -321,11 +321,11 @@ export default function InterviewDetailsPage() {
               type="url"
               value={meetingLink}
               onChange={(event) => setMeetingLink(event.target.value)}
-              placeholder="https://meet.example.com/round-1"
+              placeholder="https://meet.google.com/abc-defg-hij"
             />
           )}
         </FormField>
-        <TextArea label="Notes" value={notes} onChange={setNotes} placeholder="Agenda, round, topics" />
+        <TextArea label={t("interviews.notes")} value={notes} onChange={setNotes} placeholder={t("interviews.form.notesPlaceholder")} />
         {editError && (
           <p className="field-error" role="alert">
             {editError}

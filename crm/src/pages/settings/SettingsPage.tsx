@@ -462,7 +462,7 @@ export default function SettingsPage() {
       )}
 
       {activeTab === "language" && (
-        <Card title={t("settings.language") || "Language"} subtitle="Select your preferred language. Updates across the application immediately.">
+        <Card title={t("settings.language") || "Language"} subtitle={t("settings.languageSubtitle")}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "var(--space-lg)" }}>
             {languages.map((item) => {
               const isSelected = language === item.key;
@@ -516,7 +516,7 @@ export default function SettingsPage() {
       )}
 
       {activeTab === "security" && profile.has_password && (
-        <Card title={t("settings.password") || "Security"} subtitle="Update your account password.">
+        <Card title={t("settings.password") || "Security"} subtitle={t("settings.passwordSubtitle")}>
           <form
             onSubmit={(e) => {
               e.preventDefault();

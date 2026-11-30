@@ -258,7 +258,7 @@ export default function CandidateDetailsPage() {
                   <li key={iv.id} className="bar-item">
                     <span className="bar-label">{iv.interviewer}</span>
                     <span className="bar-value">{formatDate(iv.scheduled_at)}</span>
-                    {iv.notes && <p className="table-secondary" style={{ width: "100%", marginTop: "0.25rem" }}>Notes: {iv.notes}</p>}
+                    {iv.notes && <p className="table-secondary" style={{ width: "100%", marginTop: "0.25rem" }}>{t("interviews.notesInline", { notes: iv.notes })}</p>}
                   </li>
                 ))}
               </ul>
