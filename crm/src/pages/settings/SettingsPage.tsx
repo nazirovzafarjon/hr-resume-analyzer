@@ -300,9 +300,9 @@ export default function SettingsPage() {
   ];
 
   const themes: { key: Theme; label: string; icon: typeof Sun; desc: string }[] = [
-    { key: "light", label: t("settings.themeLight") || "Light", icon: Sun, desc: "Clean, high-contrast crisp theme" },
-    { key: "dark", label: t("settings.themeDark") || "Dark", icon: Moon, desc: "Calm, low-light surface hierarchy" },
-    { key: "system", label: t("settings.themeSystem") || "System", icon: Monitor, desc: "Syncs with your operating system" },
+    { key: "light", label: t("settings.themeLight") || "Light", icon: Sun, desc: t("settings.themeLightDesc") },
+    { key: "dark", label: t("settings.themeDark") || "Dark", icon: Moon, desc: t("settings.themeDarkDesc") },
+    { key: "system", label: t("settings.themeSystem") || "System", icon: Monitor, desc: t("settings.themeSystemDesc") },
   ];
 
   const languages: { key: Language; name: string; nativeName: string }[] = [

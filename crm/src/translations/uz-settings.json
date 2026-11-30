@@ -62,6 +62,9 @@
     "profileSubtitle": "Ismingiz, email va profil rasmingizni boshqaring.",
     "uploadPicture": "Rasm yuklash",
     "languageSubtitle": "Interfeys tilini tanlang. O'zgarish butun ilovada darhol qo'llanadi.",
-    "passwordSubtitle": "Hisobingiz parolini yangilang."
+    "passwordSubtitle": "Hisobingiz parolini yangilang.",
+    "themeLightDesc": "Toza, yuqori kontrastli yorug' mavzu",
+    "themeDarkDesc": "Ko'zni charchatmaydigan qorong'u mavzu",
+    "themeSystemDesc": "Qurilmangiz sozlamasiga moslashadi"
   }
 }
