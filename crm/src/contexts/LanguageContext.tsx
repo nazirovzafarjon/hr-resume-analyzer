@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react";
 import { telegramLanguage } from "../telegram/miniApp";
 import { LANGUAGE_STORAGE_KEY, storedLanguage } from "./languageStorage";
+import { TRANSLATION_NAMESPACES } from "../translations/namespaces";
 
 export type Language = "uz" | "en" | "ru" | "kiril";
 
@@ -96,26 +97,9 @@ function deepMerge(
 
 async function loadAllTranslations(): Promise<TranslationModules> {
   try {
-    const files = [
-      "", // base: app name, nav
-      "-ui", // shell, status labels, palette, toasts, settings extras
-      "-auth",
-      "-dashboard",
-      "-jobs",
-      "-applications",
-      "-candidates",
-      "-interviews",
-      "-analytics",
-      "-settings",
-      "-common",
-      "-admin", // admin console
-      "-portal", // Candidate Portal
-      "-support", // Help Center chat
-    ];
-
     const loadLangModule = async (lang: Language) => {
       const modules = await Promise.all(
-        files.map(suffix => import(`../translations/${lang}${suffix}.json`).then(m => m.default))
+        TRANSLATION_NAMESPACES.map(suffix => import(`../translations/${lang}${suffix}.json`).then(m => m.default))
       );
 
       // Deep-merge all modules into one object (see deepMerge doc comment —
