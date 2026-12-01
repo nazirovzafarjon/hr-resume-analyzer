@@ -3,7 +3,17 @@
  * app relies on, and start every test from a clean slate.
  */
 import { afterEach, vi } from "vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
+
+/**
+ * LanguageProvider loads every translation catalog with dynamic imports, so
+ * translated text appears asynchronously. Under a full parallel run that can
+ * take longer than Testing Library's default 1s wait, which failed findBy* and
+ * waitFor at random. 5s absorbs the load and stays well under the test
+ * timeout (vite.config.ts), so a real miss still reports Testing Library's
+ * own error rather than a bare timeout.
+ */
+configure({ asyncUtilTimeout: 5000 });
 
 /**
  * Node >= 22 defines its own global `localStorage`/`sessionStorage`, which are
