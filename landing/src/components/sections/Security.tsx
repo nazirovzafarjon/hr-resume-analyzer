@@ -1,13 +1,14 @@
-import { Hash, KeyRound, Lock, ShieldCheck, UserCheck } from "lucide-react";
+import { KeyRound, Lock, LogIn, ShieldCheck } from "lucide-react";
 import SectionHeader from "../ui/SectionHeader";
 import { useI18n } from "../../i18n";
 
-const ICONS = [Lock, KeyRound, Hash, ShieldCheck, UserCheck];
+// Same order as t.security.items: data ownership, sign-in, passwords, sessions.
+const ICONS = [ShieldCheck, LogIn, Lock, KeyRound];
 
 export default function Security() {
   const { t } = useI18n();
   return (
-    <section id="security" className="section section--alt" aria-labelledby="security-title">
+    <section id="security" className="section" aria-labelledby="security-title">
       <div className="container">
         <SectionHeader id="security-title" eyebrow={t.security.eyebrow} title={t.security.title} subtitle={t.security.subtitle} />
         <ul className="security-grid">

@@ -65,7 +65,7 @@ export default function VideoGuide() {
   }
 
   return (
-    <section id="video-guide" className="section section--alt" aria-labelledby="video-guide-title">
+    <section id="video-guide" className="section" aria-labelledby="video-guide-title">
       <div className="container">
         <SectionHeader id="video-guide-title" eyebrow={copy.eyebrow} title={copy.title} subtitle={copy.subtitle} />
 

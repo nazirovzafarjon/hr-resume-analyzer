@@ -342,7 +342,7 @@
   gap: 6px;
   margin-top: var(--space-lg);
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
 }
 
 .hero-note svg {
@@ -374,8 +374,8 @@
 
 .visual-caption {
   margin-top: var(--space-md);
-  color: var(--color-text-subtle);
-  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
   text-align: center;
 }
 
@@ -666,59 +666,9 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Trust strip
+   Feature cards
    ------------------------------------------------------------------------ */
-.trust {
-  padding-bottom: 56px;
-}
-
-.trust-list {
-  display: grid;
-  gap: var(--space-lg) var(--space-xl);
-  padding-top: var(--space-2xl);
-  border-top: 1px solid var(--color-border);
-}
-
-@media (min-width: 640px) {
-  .trust-list {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (min-width: 1024px) {
-  .trust-list {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-
-.trust-item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-md);
-}
-
-.trust-item > span:last-child {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.trust-item strong {
-  font-size: var(--text-base);
-  font-weight: var(--font-semibold);
-}
-
-.trust-item span span {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  line-height: var(--leading-snug);
-}
-
-/* ---------------------------------------------------------------------------
-   Card grids (features, solutions)
-   ------------------------------------------------------------------------ */
-.feature-grid,
-.solution-grid {
+.feature-grid {
   display: grid;
   gap: var(--space-lg);
 }
@@ -730,15 +680,13 @@
 }
 
 @media (min-width: 1024px) {
-  .feature-grid,
-  .solution-grid {
+  .feature-grid {
     grid-template-columns: repeat(3, 1fr);
     gap: 20px;
   }
 }
 
-.feature-card,
-.solution-card {
+.feature-card {
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
@@ -750,28 +698,21 @@
     opacity 520ms var(--ease-out);
 }
 
-.feature-card:hover,
-.solution-card:hover {
+.feature-card:hover {
   border-color: var(--color-border-strong);
   box-shadow: var(--shadow-lg);
   transform: translateY(-2px);
 }
 
-.feature-card h3,
-.solution-card h3 {
+.feature-card h3 {
   margin-top: var(--space-xs);
   font-size: var(--text-lg);
 }
 
-.feature-card p,
-.solution-card p {
+.feature-card p {
   color: var(--color-text-muted);
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   line-height: var(--leading-relaxed);
-}
-
-.solution-card {
-  padding: var(--space-2xl) var(--space-xl);
 }
 
 /* ---------------------------------------------------------------------------
@@ -827,97 +768,14 @@
 .step p {
   margin-top: var(--space-sm);
   color: var(--color-text-muted);
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   line-height: var(--leading-relaxed);
 }
 
 /* ---------------------------------------------------------------------------
-   Recruitment workflow
+   Section note (how it works, for candidates)
    ------------------------------------------------------------------------ */
-.workflow {
-  position: relative;
-  display: grid;
-  gap: var(--space-md);
-}
-
-/* Mobile: vertical rail connecting the stage icons. */
-.workflow::before {
-  content: "";
-  position: absolute;
-  top: 24px;
-  bottom: 24px;
-  left: 20px;
-  width: 2px;
-  background-color: var(--color-border);
-}
-
-.workflow-stage {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-lg);
-}
-
-.workflow-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 42px;
-  height: 42px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  background-color: var(--color-surface);
-  color: var(--color-text-secondary);
-  box-shadow: 0 0 0 5px var(--color-background);
-}
-
-.workflow-stage.is-decision .workflow-icon {
-  border-color: var(--color-primary);
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
-.workflow-text {
-  display: flex;
-  flex-direction: column;
-}
-
-.workflow-text strong {
-  font-size: var(--text-md);
-  font-weight: var(--font-semibold);
-}
-
-.workflow-text span {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-
-/* Desktop: horizontal track, icons on the rail, labels underneath. */
-@media (min-width: 1024px) {
-  .workflow {
-    grid-template-columns: repeat(6, 1fr);
-    gap: var(--space-lg);
-  }
-
-  .workflow::before {
-    top: 21px;
-    bottom: auto;
-    left: calc(100% / 12);
-    right: calc(100% / 12);
-    width: auto;
-    height: 2px;
-    background: linear-gradient(90deg, var(--color-border), var(--color-primary-border));
-  }
-
-  .workflow-stage {
-    flex-direction: column;
-    gap: var(--space-md);
-    text-align: center;
-  }
-}
-
-.workflow-note {
+.section-note {
   display: flex;
   align-items: flex-start;
   gap: var(--space-md);
@@ -932,10 +790,16 @@
   line-height: var(--leading-relaxed);
 }
 
-.workflow-note svg {
+.section-note svg {
   flex-shrink: 0;
   margin-top: 2px;
   color: var(--color-primary-text);
+}
+
+/* Inside a split column: aligned with the copy, smaller gap above. */
+.section-note--start {
+  max-width: none;
+  margin: var(--space-2xl) 0 0;
 }
 
 /* ---------------------------------------------------------------------------
@@ -990,7 +854,7 @@
 
 .point-list li > span:last-child > span {
   color: var(--color-text-muted);
-  font-size: var(--text-base);
+  font-size: var(--text-md);
 }
 
 .check-list {
@@ -1171,60 +1035,6 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Benefits
-   ------------------------------------------------------------------------ */
-.benefit-grid {
-  display: grid;
-  gap: var(--space-xl) var(--space-2xl);
-}
-
-@media (min-width: 640px) {
-  .benefit-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (min-width: 1024px) {
-  .benefit-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-
-.benefit {
-  display: flex;
-  gap: var(--space-md);
-}
-
-.benefit-check {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  margin-top: 1px;
-  border-radius: var(--radius-full);
-  background-color: var(--color-primary-subtle);
-  color: var(--color-primary-text);
-}
-
-.benefit > span:last-child {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.benefit strong {
-  font-size: var(--text-md);
-  font-weight: var(--font-semibold);
-}
-
-.benefit > span:last-child > span {
-  color: var(--color-text-muted);
-  font-size: var(--text-base);
-}
-
-/* ---------------------------------------------------------------------------
    Analytics card
    ------------------------------------------------------------------------ */
 .analytics-card-title {
@@ -1337,7 +1147,7 @@
 .security-item p {
   margin-top: var(--space-sm);
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   line-height: var(--leading-relaxed);
 }
 
@@ -1734,7 +1544,7 @@
   margin-top: 48px;
   padding-top: var(--space-xl);
   border-top: 1px solid var(--color-border-subtle);
-  color: var(--color-text-subtle);
+  color: var(--color-text-muted);
   font-size: var(--text-sm);
 }
 
@@ -1763,7 +1573,7 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Candidate side: section actions, transparency note, timeline illustration
+   Candidate side: section actions, timeline illustration
    ------------------------------------------------------------------------ */
 .hero-actions--start {
   justify-content: flex-start;
@@ -1774,23 +1584,8 @@
   align-items: center;
   gap: 6px;
   margin-top: var(--space-md);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: var(--font-medium);
-}
-
-.transparency-note {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  max-width: 760px;
-  margin: var(--space-2xl) auto 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-
-.transparency-note svg {
-  flex-shrink: 0;
-  margin-top: 2px;
 }
 
 .timeline-card {
@@ -2111,6 +1906,6 @@
 
 .video-guide-note {
   margin-top: var(--space-lg);
-  color: var(--color-text-subtle);
-  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
