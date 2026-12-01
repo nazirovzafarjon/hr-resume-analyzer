@@ -27,6 +27,8 @@ import { LANDING_URL } from "../../config";
 import { isMiniApp } from "../../telegram/miniApp";
 import { ADMIN_NAV_GROUPS } from "./adminNavigation";
 import { fetchAdminUnreadNotificationsCount } from "../../services/adminService";
+import { formatBadgeCount } from "../../services/notificationsService";
+import { useNotifications } from "../../hooks/useNotifications";
 import { useAdminSupportUnread } from "../support/adminSupportBus";
 
 export type ShellVariant = "hr" | "admin";
@@ -113,6 +115,15 @@ export default function Sidebar({
   const location = useLocation();
   const [unreadCount, setUnreadCount] = useState<number | null>(null);
   const supportUnread = useAdminSupportUnread();
+  // HR shell: new applications and the next 24 hours' interviews, from the
+  // same shared 60-second summary the header bell uses (one request for both).
+  const { summary: notificationSummary } = useNotifications({ enabled: !isAdminShell });
+  const hrBadges: Record<string, string | null> = isAdminShell
+    ? {}
+    : {
+        "/applications": formatBadgeCount(notificationSummary?.new_applications_count),
+        "/interviews": formatBadgeCount(notificationSummary?.upcoming_interviews_count),
+      };
 
   useEffect(() => {
     if (!isAdminShell) return;
@@ -142,7 +153,9 @@ export default function Sidebar({
         ? { ...item, badge: unreadCount && unreadCount > 0 ? unreadCount : null }
         : item.to === "/admin/support"
           ? { ...item, badge: isAdminShell && supportUnread && supportUnread > 0 ? supportUnread : null }
-          : item,
+          : item.to in hrBadges
+            ? { ...item, badge: hrBadges[item.to] }
+            : item,
     ),
   }));
 

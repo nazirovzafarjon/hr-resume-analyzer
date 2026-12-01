@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { useLatestRef } from "../../hooks/useLatestRef";
 
 type DropdownProps = {
   /** The clickable trigger. Receives aria-expanded/aria-haspopup props. */
@@ -25,6 +26,10 @@ type DropdownProps = {
   /** Close the menu after a click inside (menus of actions should). */
   closeOnClick?: boolean;
   className?: string;
+  /** Extra class on the menu panel (e.g. a wider, scrollable panel). */
+  menuClassName?: string;
+  /** Called whenever the menu opens or closes, however that happened. */
+  onOpenChange?: (open: boolean) => void;
 };
 
 type MenuPosition = { top: number; left: number };
@@ -52,12 +57,24 @@ export default function Dropdown({
   align = "right",
   closeOnClick = true,
   className,
+  menuClassName,
+  onOpenChange,
 }: DropdownProps) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<MenuPosition | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const id = useId();
+  const onOpenChangeRef = useLatestRef(onOpenChange);
+  // The state last reported to onOpenChange: each real change is reported
+  // once, whatever closed the menu (toggle, Escape, click outside, scroll).
+  const reportedOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (reportedOpenRef.current === open) return;
+    reportedOpenRef.current = open;
+    onOpenChangeRef.current?.(open);
+  }, [open, onOpenChangeRef]);
 
   const close = useCallback(() => setOpen(false), []);
 
@@ -137,8 +154,10 @@ export default function Dropdown({
     }
 
     // Any ancestor scroll invalidates the trigger's rect - close rather than
-    // chase a moving target with a repositioning loop.
-    function handleScroll() {
+    // chase a moving target with a repositioning loop. Scrolling a long menu
+    // itself moves nothing, so it keeps the menu open.
+    function handleScroll(event: Event) {
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
       close();
     }
 
@@ -171,7 +190,7 @@ export default function Dropdown({
           <div
             id={`${id}-menu`}
             ref={menuRef}
-            className="dropdown-menu dropdown-menu--portal"
+            className={`dropdown-menu dropdown-menu--portal${menuClassName ? ` ${menuClassName}` : ""}`}
             role="menu"
             style={{
               position: "fixed",

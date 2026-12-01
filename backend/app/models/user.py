@@ -48,6 +48,12 @@ class User(Base):
     last_login_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Read marker of the HR panel's notification bell: events that happened
+    # after it are unread. None until the user first opens the bell. Only ever
+    # moves forward (see app.services.notifications.mark_seen).
+    notifications_seen_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     @property
     def has_password(self) -> bool:
