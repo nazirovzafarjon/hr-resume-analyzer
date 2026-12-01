@@ -1,7 +1,8 @@
 # YolLab feature videos
 
-Scripted screen recordings of the HR panel, one per menu, for the landing
-page. Each video opens with a title card, walks through the real CRM with a
+Scripted screen recordings of the HR panel, one per menu, and the
+motion-designed product tour the landing page plays (see "Product tour" below).
+Each recording opens with a title card, walks through the real CRM with a
 visible cursor, Uzbek captions and a spotlight on the part being explained,
 and ends with a call to action. Output: 1280×720 H.264 MP4 + a poster JPG in
 `videos/`.
@@ -94,12 +95,45 @@ and the result to `videos/<scene>.mp4` + `.jpg`.
 To change a caption or a step, edit `record/scenes.mjs` and record that scene
 again. Captions accept `<b>…</b>` for the orange highlight.
 
-## On the landing page
+## Product tour on the landing page
 
-The landing's "Video qo'llanma" section (`landing/src/components/sections/VideoGuide.tsx`)
-plays these files from `landing/public/videos/`. After re-recording, copy the
-new `videos/<scene>.mp4` and `.jpg` there under the same names, and update the
-durations in `VideoGuide.tsx` if a video got longer or shorter.
+The landing's "Video qo'llanma" section plays a motion-designed product tour,
+not these raw recordings: `tour/` builds it as code, in the four landing
+languages (uz, kiril, ru, en), each with the CRM interface and every caption in
+that language.
+
+- `tour/capture.mjs` drives the demo CRM through every flow the tour shows and
+  screenshots each state at 2x (1440×900 CSS px), once per language: it
+  switches the CRM's language in place before each screenshot and records the
+  boxes of the buttons, cards and fields the tour points at (`.work/tour/shots/`).
+- `tour/index.html` + `engine.js` is the composition: a 1920×1080 stage with a
+  camera that zooms and pans over the screenshots, a cursor with click ripples,
+  spotlights, callouts, word-by-word captions, chapter title cards, an AI
+  "working" overlay, typing, a file drag, a phone mockup and a Telegram-style
+  notification. Every property is a pure function of time.
+- `tour/story.js` is the script (what happens when) and `tour/copy.js` holds
+  all the words per language. The timing is the same in every language, so the
+  chapter times fit all four videos.
+- `tour/render.mjs` steps headless Chromium through the timeline frame by frame
+  (30 fps) and `tour/encode.sh` encodes H.264 MP4 with a keyframe at every
+  chapter start, plus a poster.
+
+```sh
+sh tour/tour.sh            # render + encode all languages from the captured shots
+sh tour/tour.sh capture    # re-seed and capture the shots first (after UI changes)
+LANGS="ru" sh tour/tour.sh # one language
+```
+
+It writes `landing/public/videos/tour/yollab-tour-<lang>.mp4|.jpg` and the
+chapter start times to `landing/src/components/sections/product-tour.json`,
+which the landing's chapter buttons and its VideoObject structured data read.
+
+To look at the composition while editing it, serve it and open
+`http://127.0.0.1:8099/?lang=uz&play` (or `&t=42` for one moment):
+
+```sh
+docker run --rm -p 127.0.0.1:8099:8099 -e TOUR_DIR=/rec/tour -v "$PWD/tour:/rec/tour:ro"   -v "$PWD/.work/tour:/out" -v "$PWD/../../docs/brand:/brand:ro" yollab-demo-recorder node /rec/tour/render.mjs serve
+```
 
 ## Clean up
 

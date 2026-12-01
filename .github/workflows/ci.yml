@@ -202,6 +202,14 @@ jobs:
           grep -q 'hreflang="x-default" href="https://landing.example.com/"' ru/index.html
           grep -q '<link rel="canonical" href="https://landing.example.com/ru/"' ru/index.html
           grep -q '"@type":"FAQPage"' en/index.html
+          # Product tour: one video + poster per language, described as a VideoObject.
+          for lang in uz kiril ru en; do
+            if ! test -s "videos/tour/yollab-tour-$lang.mp4" || ! test -s "videos/tour/yollab-tour-$lang.jpg"; then
+              echo "::error::missing the $lang product-tour video or poster"; exit 1
+            fi
+          done
+          grep -q '"@type":"VideoObject"' en/index.html
+          grep -q 'videos/tour/yollab-tour-ru.mp4' ru/index.html
           grep -q 'name="robots" content="noindex"' 404.html
           grep -q 'Sitemap: https://landing.example.com/sitemap.xml' robots.txt
           grep -c '<loc>' sitemap.xml | grep -qx 4
