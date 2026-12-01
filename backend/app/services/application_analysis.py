@@ -303,14 +303,14 @@ async def run_analysis(
         collect_analysis_inputs(application)
     )
 
-    # Free tier: the platform key allows only a few CV checks per day. The
-    # check and "analyzing" are one locked step, counting runs still under
+    # Free tier: the platform key allows a limited number of CV checks per month.
+    # The check and "analyzing" are one locked step, counting runs still under
     # way, so parallel runs cannot pass the limit together. Not an AI attempt,
-    # so nothing is recorded; the row shows why, and HR can retry tomorrow or
+    # so nothing is recorded; the row shows why, and HR can retry next month or
     # after connecting their own provider.
     try:
         ai_provider_service.reserve_cv_check(db, owner_id, cfg, application)
-    except ai_provider_service.AIDailyLimitError as exc:
+    except ai_provider_service.AIMonthlyLimitError as exc:
         _mark_failed(db, application, exc.message)
         raise
     db.refresh(application)

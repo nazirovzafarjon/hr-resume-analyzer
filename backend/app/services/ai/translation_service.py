@@ -20,7 +20,6 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.services.ai import provider as provider_service
 from app.services.ai.job_analyzer import (
     AIInvalidResponseError,
@@ -152,14 +151,7 @@ async def translate_analysis_payload(
         return cached, True
 
     # 3. Resolve AI provider configuration for the requesting user
-    try:
-        cfg = provider_service.resolve_for_user(db, current_user_id)
-    except provider_service.AIConfigurationRequiredError:
-        # Check platform default fallback
-        cfg = settings.ai_provider_config()
-        if not cfg.get("api_key"):
-            raise provider_service.AIConfigurationRequiredError()
-        cfg["source"] = "default"
+    cfg = provider_service.resolve_for_user(db, current_user_id)
 
     if not cfg.get("api_key"):
         raise AIServiceError(

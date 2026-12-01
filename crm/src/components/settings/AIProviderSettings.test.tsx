@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import AIProviderSettings from "./AIProviderSettings";
 import { getAIProvider } from "../../services/settingsService";
 import { renderWithProviders } from "../../test/utils";
@@ -23,8 +23,11 @@ const base: Status = {
   required: false,
   supported_providers: ["openrouter", "groq", "gemini"],
   base_url: null,
-  daily_cv_limit: null,
-  cv_checks_used_today: 0,
+  monthly_cv_limit: null,
+  cv_checks_used_this_month: 0,
+  monthly_job_limit: null,
+  job_analyses_used_this_month: 0,
+  quota_resets_at: null,
 };
 
 function renderWith(status: Partial<Status>) {
@@ -38,19 +41,42 @@ describe("AIProviderSettings status", () => {
     expect(await screen.findByText("Not configured")).toBeTruthy();
     expect(screen.getByText(/run only with your own provider/)).toBeTruthy();
     expect(screen.getByText(/run with your API key and model/)).toBeTruthy();
-    expect(screen.queryByText(/default AI provider is used/)).toBeNull();
+    expect(screen.queryByText(/YolLab Free Plan/)).toBeNull();
   });
 
-  it("shows the platform default when a fallback exists", async () => {
-    renderWith({ required: false });
-    expect(await screen.findByText("Using the default YolLab AI provider")).toBeTruthy();
-    expect(screen.queryByText(/run only with your own provider/)).toBeNull();
-    expect(screen.getByText(/default AI provider is used/)).toBeTruthy();
+  it("shows Free Plan mode and hides the custom key form and badge by default", async () => {
+    renderWith({
+      required: false,
+      source: "default",
+      monthly_cv_limit: 20,
+      cv_checks_used_this_month: 7,
+      monthly_job_limit: 2,
+      job_analyses_used_this_month: 1,
+      quota_resets_at: "2027-01-01T00:00:00Z",
+    });
+    expect(await screen.findByText(/7 of 20 AI CV checks and 1 of 2 AI job creations used/)).toBeTruthy();
+    expect(screen.queryByText("Using your custom provider")).toBeNull();
+    expect(document.querySelector('input[type="password"]')).toBeNull();
+  });
+
+  it("reveals the custom API key form only when switching to Custom API Key mode", async () => {
+    renderWith({
+      required: false,
+      source: "default",
+      monthly_cv_limit: 20,
+      cv_checks_used_this_month: 0,
+      monthly_job_limit: 2,
+      job_analyses_used_this_month: 0,
+    });
+    const customToggle = await screen.findByRole("button", { name: "Custom API Key (Unlimited)" });
+    fireEvent.click(customToggle);
+    expect(document.querySelector('input[type="password"]')).not.toBeNull();
+    expect(screen.getByText(/no monthly limits/)).toBeTruthy();
   });
 
   it("shows the user's own provider without exposing the key", async () => {
     renderWith({
-      required: true,
+      required: false,
       configured: true,
       source: "custom",
       provider: "openrouter",
@@ -58,7 +84,6 @@ describe("AIProviderSettings status", () => {
       masked_api_key: "••••••••4f2a",
     });
     expect(await screen.findByText("Using your custom provider")).toBeTruthy();
-    expect(screen.queryByText(/run only with your own provider/)).toBeNull();
     const keyInput = document.querySelector('input[type="password"]') as HTMLInputElement;
     expect(keyInput.value).toBe(""); // the saved key is never pre-filled
   });

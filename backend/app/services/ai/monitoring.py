@@ -132,6 +132,59 @@ def record_run(
             pass
 
 
+def finalize_run(
+    db: Session,
+    run: AIAnalysisRun,
+    *,
+    cfg: dict[str, Any] | None,
+    duration_ms: int | None,
+    error: BaseException | None = None,
+) -> None:
+    """Complete or fail an already-reserved in-flight ``AIAnalysisRun`` row."""
+    cfg = cfg or {}
+    record_ai_attempt(
+        kind=run.kind,
+        provider=cfg.get("provider"),
+        duration_ms=duration_ms,
+        failed=error is not None,
+    )
+    try:
+        run.status = STATUS_FAILED if error is not None else STATUS_COMPLETED
+        run.provider = cfg.get("provider") or run.provider
+        run.model = str(cfg.get("model") or "")[:200] or run.model
+        run.source = cfg.get("source") or run.source
+        run.duration_ms = duration_ms
+        run.error_category = categorize(error) if error is not None else None
+        run.http_status = getattr(error, "status_code", 500) if error is not None else None
+        run.error_message = (
+            (getattr(error, "message", None) or "Unexpected error")[:500]
+            if error is not None
+            else None
+        )
+        db.commit()
+    except Exception:  # noqa: BLE001 -- monitoring must never break analysis
+        logger.exception("Could not finalize AI analysis run: id=%s", run.id)
+        try:
+            db.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def discard_run(db: Session, run: AIAnalysisRun | None) -> None:
+    """Remove a reserved run that never reached the provider (e.g. 422 validation)."""
+    if run is None:
+        return
+    try:
+        db.delete(run)
+        db.commit()
+    except Exception:  # noqa: BLE001
+        logger.exception("Could not discard reserved AI analysis run: id=%s", run.id)
+        try:
+            db.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 # ---------------------------------------------------------------------------
 # Admin read views
 # ---------------------------------------------------------------------------

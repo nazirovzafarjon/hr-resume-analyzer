@@ -268,35 +268,58 @@ async def analyze_job(
     for the user to review and optionally use when creating a job.
     """
     cfg: dict = {}
+    reserved_run = None
     started = time.monotonic()
 
     def record(error: AIServiceError | None = None) -> None:
-        ai_monitoring.record_run(
-            db,
-            kind=ai_monitoring.KIND_VACANCY,
-            cfg=cfg,
-            duration_ms=round((time.monotonic() - started) * 1000),
-            owner_id=scope.user.id,
-            error=error,
-        )
+        duration_ms = round((time.monotonic() - started) * 1000)
+        if reserved_run is not None:
+            ai_monitoring.finalize_run(db, reserved_run, cfg=cfg, duration_ms=duration_ms, error=error)
+        else:
+            ai_monitoring.record_run(
+                db,
+                kind=ai_monitoring.KIND_VACANCY,
+                cfg=cfg,
+                duration_ms=duration_ms,
+                owner_id=scope.user.id,
+                error=error,
+            )
 
     try:
         # The user's own provider when configured, else the platform's.
         cfg = ai_provider_service.resolve_for_user(db, scope.user.id)
+        reserved_run = ai_provider_service.reserve_job_analysis(db, scope.user.id, cfg)
         result = await analyze_vacancy(
             payload.content, cfg=cfg, form_language=payload.form_language
         )
     except AIServiceError as exc:
-        # Neither a rejected vacancy text (422) nor missing AI configuration
-        # reached a provider, so neither is an AI attempt worth monitoring.
-        if exc.status_code != status.HTTP_422_UNPROCESSABLE_ENTITY and not isinstance(
-            exc, ai_provider_service.AIConfigurationRequiredError
+        # Neither a rejected vacancy text (422), missing AI configuration, nor
+        # hitting the monthly quota reached a provider, so release any slot and
+        # do not log it as a provider attempt.
+        if exc.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY or isinstance(
+            exc,
+            (
+                ai_provider_service.AIConfigurationRequiredError,
+                ai_provider_service.AIMonthlyLimitError,
+            ),
         ):
+            ai_monitoring.discard_run(db, reserved_run)
+        else:
             record(exc)
         exc = ai_provider_service.safe_error_for(cfg, exc)
         headers = None
         if isinstance(exc, AIRateLimitError) and exc.retry_after:
             headers = {"Retry-After": str(math.ceil(exc.retry_after))}
         raise HTTPException(status_code=exc.status_code, detail=exc.message, headers=headers)
+    except Exception as exc:
+        if reserved_run is not None:
+            ai_monitoring.finalize_run(
+                db,
+                reserved_run,
+                cfg=cfg,
+                duration_ms=round((time.monotonic() - started) * 1000),
+                error=exc,
+            )
+        raise
     record()
     return result

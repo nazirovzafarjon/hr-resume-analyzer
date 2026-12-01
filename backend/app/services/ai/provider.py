@@ -188,48 +188,125 @@ def resolve_for_user(db: Session, user_id: int) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Daily limit on the platform provider (free tier)
+# Monthly limits on the platform provider (free tier)
 # ---------------------------------------------------------------------------
 
+#: In-flight vacancy analysis reservation timeout (seconds) so a crashed
+#: process never holds a monthly AI job slot permanently.
+STALE_VACANCY_ANALYSIS_SECONDS = 180
 
-class AIDailyLimitError(AIServiceError):
-    """The user used up today's free CV analyses on the platform provider."""
 
-    def __init__(self, limit: int) -> None:
+class AIMonthlyLimitError(AIServiceError):
+    """The user used up this month's free AI quota on the platform provider."""
+
+    def __init__(self, limit: int, *, message: str | None = None) -> None:
         super().__init__(
-            f"You've used all {limit} free AI CV checks for today. They reset at "
-            "midnight, or connect your own AI provider in Settings → AI provider "
-            "for unlimited checks.",
+            message
+            or (
+                f"You've used all {limit} free AI CV checks for this month. They reset "
+                "next month, or connect your own AI provider in Settings → AI provider "
+                "for unlimited checks."
+            ),
             status_code=429,
         )
 
 
+class AIMonthlyJobLimitError(AIMonthlyLimitError):
+    """The user used up this month's free AI job creations on the platform provider."""
+
+    def __init__(self, limit: int) -> None:
+        super().__init__(
+            limit,
+            message=(
+                f"You've used all {limit} free AI job creations for this month. They "
+                "reset next month, or connect your own AI provider in Settings → AI "
+                "provider for unlimited AI job creation."
+            ),
+        )
+
+
+# Backwards-compatible alias for callers catching the old name.
+AIDailyLimitError = AIMonthlyLimitError
+
+
 def platform_cv_limit() -> int | None:
-    """Daily CV-analysis limit on the platform key, ``None`` when unlimited."""
-    return settings.PLATFORM_AI_DAILY_CV_LIMIT or None
+    """Monthly CV-analysis limit on the platform key, ``None`` when unlimited."""
+    return settings.PLATFORM_AI_MONTHLY_CV_LIMIT or None
 
 
-def _today_start_utc() -> datetime:
+def platform_job_limit() -> int | None:
+    """Monthly AI job-creation limit on the platform key, ``None`` when unlimited."""
+    return settings.PLATFORM_AI_MONTHLY_JOB_LIMIT or None
+
+
+def _ensure_utc(dt: datetime) -> datetime:
+    """Normalize a naive or offset-aware datetime to UTC."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _server_now_utc(db: Session) -> datetime:
+    """Authoritative server UTC time (from PostgreSQL when available).
+
+    Client device clocks, browser headers, and local timezones are never used.
+    """
+    if db.get_bind().dialect.name == "postgresql":
+        db_now = db.scalar(select(func.now()))
+        if isinstance(db_now, datetime):
+            return _ensure_utc(db_now)
+    return datetime.now(timezone.utc)
+
+
+def _effective_now_utc(db: Session, user_id: int) -> datetime:
+    """Server UTC time with a per-user monotonic high-watermark against clock rollback.
+
+    If a server/host clock was ever rolled backward past an already-recorded
+    platform run for ``user_id``, keep the latest recorded timestamp so rolling
+    a clock back can never reopen an earlier month's quota.
+    """
+    now_utc = _server_now_utc(db)
+    latest_run = db.scalar(
+        select(func.max(AIAnalysisRun.created_at)).where(
+            AIAnalysisRun.owner_id == user_id,
+            AIAnalysisRun.source == "default",
+        )
+    )
+    if isinstance(latest_run, datetime):
+        latest_utc = _ensure_utc(latest_run)
+        if latest_utc > now_utc:
+            return latest_utc
+    return now_utc
+
+
+def _month_bounds_utc(db: Session, user_id: int) -> tuple[datetime, datetime]:
+    """Start and end (exclusive, UTC) of the current calendar month in server TZ."""
     try:
         tz = ZoneInfo(settings.PLATFORM_AI_LIMIT_TIMEZONE)
     except (ZoneInfoNotFoundError, ValueError):
         tz = timezone.utc
-    local_midnight = datetime.now(tz).replace(hour=0, minute=0, second=0, microsecond=0)
-    return local_midnight.astimezone(timezone.utc)
+    local_now = _effective_now_utc(db, user_id).astimezone(tz)
+    month_start_local = local_now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    if month_start_local.month == 12:
+        next_month_local = month_start_local.replace(year=month_start_local.year + 1, month=1)
+    else:
+        next_month_local = month_start_local.replace(month=month_start_local.month + 1)
+    return month_start_local.astimezone(timezone.utc), next_month_local.astimezone(timezone.utc)
 
 
-def cv_checks_used_today(db: Session, user_id: int) -> int:
-    """Successful application analyses run today with the platform key.
+def cv_checks_used_this_month(db: Session, user_id: int) -> int:
+    """Successful application analyses run this month with the platform key.
 
     Failed attempts are not counted: a provider outage must not eat the quota.
     """
+    month_start, _ = _month_bounds_utc(db, user_id)
     return db.scalar(
         select(func.count(AIAnalysisRun.id)).where(
             AIAnalysisRun.owner_id == user_id,
             AIAnalysisRun.kind == "application",
             AIAnalysisRun.source == "default",
             AIAnalysisRun.status == "completed",
-            AIAnalysisRun.created_at >= _today_start_utc(),
+            AIAnalysisRun.created_at >= month_start,
         )
     ) or 0
 
@@ -240,14 +317,16 @@ def cv_checks_in_flight(db: Session, user_id: int, *, exclude_application_id: in
     They have not finished, so they are not in ``ai_analysis_runs`` yet, but
     each will use a check if it succeeds. A run "analyzing" for longer than a
     stuck run may last (``STALE_ANALYSIS_SECONDS``) is ignored, so a crashed
-    worker does not hold a slot for the rest of the day.
+    worker does not hold a slot for the rest of the month.
     """
     # Imported here: application_analysis imports this module.
     from app.models.application import AnalysisStatus, Application
     from app.models.job import Job
     from app.services.application_analysis import STALE_ANALYSIS_SECONDS
 
-    since = max(_today_start_utc(), datetime.now(timezone.utc) - timedelta(seconds=STALE_ANALYSIS_SECONDS))
+    month_start, _ = _month_bounds_utc(db, user_id)
+    now_utc = _server_now_utc(db)
+    since = max(month_start, now_utc - timedelta(seconds=STALE_ANALYSIS_SECONDS))
     query = (
         select(func.count(Application.id))
         .join(Job, Application.job_id == Job.id)
@@ -265,7 +344,7 @@ def cv_checks_in_flight(db: Session, user_id: int, *, exclude_application_id: in
 def remaining_cv_checks(
     db: Session, user_id: int, cfg: dict[str, Any], *, exclude_application_id: int | None = None
 ) -> int | None:
-    """CV analyses ``user_id`` may still start today; ``None`` = unlimited.
+    """CV analyses ``user_id`` may still start this month; ``None`` = unlimited.
 
     Finished checks and the ones still running both count, so parallel runs
     cannot together go past the limit.
@@ -273,7 +352,7 @@ def remaining_cv_checks(
     limit = platform_cv_limit()
     if cfg.get("source") != "default" or limit is None:
         return None
-    taken = cv_checks_used_today(db, user_id) + cv_checks_in_flight(
+    taken = cv_checks_used_this_month(db, user_id) + cv_checks_in_flight(
         db, user_id, exclude_application_id=exclude_application_id
     )
     return max(limit - taken, 0)
@@ -282,18 +361,20 @@ def remaining_cv_checks(
 def ensure_cv_quota(
     db: Session, user_id: int, cfg: dict[str, Any], *, exclude_application_id: int | None = None
 ) -> None:
-    """Raise :class:`AIDailyLimitError` when today's free CV checks are used up."""
+    """Raise :class:`AIMonthlyLimitError` when this month's free CV checks are used up."""
     if remaining_cv_checks(db, user_id, cfg, exclude_application_id=exclude_application_id) == 0:
-        logger.info("Daily platform AI CV limit reached: user_id=%s", user_id)
-        raise AIDailyLimitError(platform_cv_limit() or 0)
+        logger.info("Monthly platform AI CV limit reached: user_id=%s", user_id)
+        raise AIMonthlyLimitError(platform_cv_limit() or 0)
 
 
 #: Namespace of the per-user advisory lock taken while reserving a CV check.
 _CV_QUOTA_LOCK = 4207
+#: Namespace of the per-user advisory lock taken while reserving an AI job analysis.
+_JOB_QUOTA_LOCK = 4208
 
 
 def reserve_cv_check(db: Session, user_id: int, cfg: dict[str, Any], application: Any) -> None:
-    """Check the daily quota and mark ``application`` as analysing, atomically.
+    """Check the monthly CV quota and mark ``application`` as analysing, atomically.
 
     Batch items run on several workers, and a click can land while
     auto-analysis runs: checking the quota and starting are one step under a
@@ -302,8 +383,8 @@ def reserve_cv_check(db: Session, user_id: int, cfg: dict[str, Any], application
     Without a limit (own provider, or limit 0) nothing is locked.
 
     Raises:
-        AIDailyLimitError: Today's checks are taken (the caller records why
-            and commits, which also releases the lock).
+        AIMonthlyLimitError: This month's checks are taken (the caller records
+            why and commits, which also releases the lock).
     """
     if cfg.get("source") == "default" and platform_cv_limit() is not None:
         if db.get_bind().dialect.name == "postgresql":
@@ -313,9 +394,89 @@ def reserve_cv_check(db: Session, user_id: int, cfg: dict[str, Any], application
     from app.models.application import AnalysisStatus
 
     application.analysis_status = AnalysisStatus.ANALYZING
-    application.analysis_started_at = datetime.now(timezone.utc)
+    application.analysis_started_at = _server_now_utc(db)
     application.analysis_error = None
     db.commit()
+
+
+def job_analyses_used_this_month(db: Session, user_id: int) -> int:
+    """Successful AI vacancy analyses run this month with the platform key."""
+    month_start, _ = _month_bounds_utc(db, user_id)
+    return db.scalar(
+        select(func.count(AIAnalysisRun.id)).where(
+            AIAnalysisRun.owner_id == user_id,
+            AIAnalysisRun.kind == "vacancy",
+            AIAnalysisRun.source == "default",
+            AIAnalysisRun.status == "completed",
+            AIAnalysisRun.created_at >= month_start,
+        )
+    ) or 0
+
+
+def job_analyses_in_flight(db: Session, user_id: int, *, exclude_run_id: int | None = None) -> int:
+    """In-flight AI vacancy analyses currently holding a monthly slot."""
+    month_start, _ = _month_bounds_utc(db, user_id)
+    now_utc = _server_now_utc(db)
+    since = max(month_start, now_utc - timedelta(seconds=STALE_VACANCY_ANALYSIS_SECONDS))
+    query = select(func.count(AIAnalysisRun.id)).where(
+        AIAnalysisRun.owner_id == user_id,
+        AIAnalysisRun.kind == "vacancy",
+        AIAnalysisRun.source == "default",
+        AIAnalysisRun.status == "analyzing",
+        AIAnalysisRun.created_at >= since,
+    )
+    if exclude_run_id is not None:
+        query = query.where(AIAnalysisRun.id != exclude_run_id)
+    return db.scalar(query) or 0
+
+
+def remaining_job_analyses(
+    db: Session, user_id: int, cfg: dict[str, Any], *, exclude_run_id: int | None = None
+) -> int | None:
+    """AI job analyses ``user_id`` may still start this month; ``None`` = unlimited."""
+    limit = platform_job_limit()
+    if cfg.get("source") != "default" or limit is None:
+        return None
+    taken = job_analyses_used_this_month(db, user_id) + job_analyses_in_flight(
+        db, user_id, exclude_run_id=exclude_run_id
+    )
+    return max(limit - taken, 0)
+
+
+def ensure_job_quota(
+    db: Session, user_id: int, cfg: dict[str, Any], *, exclude_run_id: int | None = None
+) -> None:
+    """Raise :class:`AIMonthlyJobLimitError` when this month's free AI jobs are used up."""
+    if remaining_job_analyses(db, user_id, cfg, exclude_run_id=exclude_run_id) == 0:
+        logger.info("Monthly platform AI job limit reached: user_id=%s", user_id)
+        raise AIMonthlyJobLimitError(platform_job_limit() or 0)
+
+
+def reserve_job_analysis(db: Session, user_id: int, cfg: dict[str, Any]) -> AIAnalysisRun | None:
+    """Check the monthly AI job quota and reserve an in-flight run atomically.
+
+    When on a limited platform tier, inserts an ``AIAnalysisRun(status="analyzing")``
+    under a per-user advisory lock and commits right away so parallel requests
+    cannot race past the limit and the DB lock is never held across the HTTP call.
+    """
+    if cfg.get("source") != "default" or platform_job_limit() is None:
+        return None
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(:ns, :uid)"), {"ns": _JOB_QUOTA_LOCK, "uid": user_id})
+    ensure_job_quota(db, user_id, cfg)
+    run = AIAnalysisRun(
+        kind="vacancy",
+        status="analyzing",
+        owner_id=user_id,
+        provider=(cfg.get("provider") or None),
+        model=(str(cfg.get("model") or "")[:200] or None),
+        source="default",
+        created_at=_server_now_utc(db),
+    )
+    db.add(run)
+    db.commit()
+    db.refresh(run)
+    return run
 
 
 def safe_error_for(cfg: dict[str, Any], exc: AIServiceError) -> AIServiceError:
@@ -347,10 +508,16 @@ def get_status(db: Session, user_id: int) -> AIProviderConfigResponse:
     config = config_crud.get_config(db, user_id)
     active = config is not None and config.is_active
     # The free tier only applies while the platform provider is in use.
-    limit = None if active or settings.REQUIRE_USER_AI_CONFIG else platform_cv_limit()
+    on_platform = not active and not settings.REQUIRE_USER_AI_CONFIG
+    cv_limit = platform_cv_limit() if on_platform else None
+    job_limit = platform_job_limit() if on_platform else None
+    resets_at = _month_bounds_utc(db, user_id)[1] if (cv_limit or job_limit) else None
     return AIProviderConfigResponse(
-        daily_cv_limit=limit,
-        cv_checks_used_today=cv_checks_used_today(db, user_id) if limit else 0,
+        monthly_cv_limit=cv_limit,
+        cv_checks_used_this_month=cv_checks_used_this_month(db, user_id) if cv_limit else 0,
+        monthly_job_limit=job_limit,
+        job_analyses_used_this_month=job_analyses_used_this_month(db, user_id) if job_limit else 0,
+        quota_resets_at=resets_at,
         configured=config is not None,
         source="custom" if active else "default",
         provider=config.provider if config else None,
