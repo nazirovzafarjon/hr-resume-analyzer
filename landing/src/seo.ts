@@ -15,9 +15,19 @@ import {
   type Language,
   type Page,
 } from "./lib/routes";
+import tour from "./components/sections/product-tour.json";
 
 /** 1200×630 share image in public/. */
 const OG_IMAGE = { path: "/og-image.png", width: 1200, height: 630 };
+
+/** When the current product-tour videos were published (VideoObject.uploadDate). */
+const TOUR_PUBLISHED = "2026-12-01T00:00:00+05:00";
+
+/** Seconds → ISO 8601 duration, e.g. 165 → "PT2M45S". */
+function isoDuration(seconds: number): string {
+  const s = Math.round(seconds);
+  return `PT${Math.floor(s / 60)}M${s % 60}S`;
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -95,7 +105,31 @@ function structuredData(language: Language, t: Dictionary): string[] {
       acceptedAnswer: { "@type": "Answer", text: item.a },
     })),
   };
-  return [jsonLd(organization), jsonLd(application), jsonLd(faq)];
+  // The product tour in this language, with its chapters as key moments.
+  const starts = tour.chapters;
+  const video = {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    name: `${t.common.appName} — ${t.videoGuide.title}`,
+    description: t.videoGuide.subtitle,
+    inLanguage: HTML_LANG[language],
+    thumbnailUrl: absolute(`/videos/tour/yollab-tour-${language}.jpg`),
+    contentUrl: absolute(`/videos/tour/yollab-tour-${language}.mp4`),
+    uploadDate: TOUR_PUBLISHED,
+    duration: isoDuration(tour.duration),
+    publisher: { "@id": organization["@id"] },
+    hasPart: t.videoGuide.chapters.map((chapter, i) => {
+      const start = Math.floor(starts[i]);
+      return {
+        "@type": "Clip",
+        name: chapter.title,
+        startOffset: start,
+        endOffset: Math.floor(i + 1 < starts.length ? starts[i + 1] : tour.duration),
+        url: `${home}?t=${start}#video-guide`,
+      };
+    }),
+  };
+  return [jsonLd(organization), jsonLd(application), jsonLd(faq), jsonLd(video)];
 }
 
 /** Everything that goes between the `<!--app-head-->` markers of index.html. */
