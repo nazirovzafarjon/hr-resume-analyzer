@@ -222,16 +222,54 @@ export const uz: Dictionary = {
       stages: ["Yangi", "Ko'rilmoqda", "Tanlangan", "Suhbat"],
     },
   },
-  security: {
-    eyebrow: "Xavfsizlik",
-    title: "Ma'lumotlaringiz faqat sizniki",
-    subtitle: "Himoya mahsulotning o'ziga o'rnatilgan — bugun amalda ishlayotgan choralar.",
-    items: [
-      { title: "Faqat siz ko'rasiz", text: "Vakansiyalar, nomzodlar va rezyumelar hisobingizga bog'langan — HR panelidagi har bir amal shuni tekshirib bajariladi." },
-      { title: "Tanish usulda kirish", text: "Email va parol yoki Google hisobi bilan kiring; parolni unutsangiz, email orqali tiklaysiz." },
-      { title: "Parolingizni hech kim o'qiy olmaydi", text: "Parollar ochiq matnda saqlanmaydi — ularni hatto biz ham ko'ra olmaymiz." },
-      { title: "Himoyalangan sessiyalar", text: "Kirish kalitlari qisqa muddat amal qiladi va har safar yangilanadi — eskisi qayta ishlamaydi." },
+  trust: {
+    eyebrow: "Nega YolLab",
+    title: "Va'dalar emas — bugun ishlayotgan imkoniyatlar",
+    subtitle: "YolLab erta kirish bosqichida. Shuning uchun raqam va va'dalar o'rniga bugun o'zingiz sinab ko'ra oladigan imkoniyatlarni ko'rsatamiz.",
+    pillars: [
+      {
+        title: "AI yordamida saralash",
+        text: "Har bir rezyume vakansiya talablari bilan solishtiriladi va tartibli xulosaga aylanadi.",
+        points: [
+          "Talablarga moslik bali",
+          "Kuchli va zaif tomonlar, xavflar",
+          "Yetishmayotgan talab va ko'nikmalar",
+          "Yakuniy qaror har doim HR'da",
+        ],
+      },
+      {
+        title: "To'liq ishga qabul jarayoni",
+        text: "Vakansiyadan qarorgacha har bir qadam bitta ish maydonida.",
+        points: [
+          "Vakansiyalar va ariza shakllari",
+          "Arizalarni bosqichma-bosqich kuzatish",
+          "Nomzodlarni solishtirish va reyting",
+          "Suhbatlarni rejalashtirish",
+        ],
+      },
+      {
+        title: "Xavfsizlik va ma'lumotlar himoyasi",
+        text: "Himoya tizimning o'ziga o'rnatilgan — keyinroq qo'shiladigan qo'shimcha emas.",
+        points: [
+          "Rolga asoslangan kirish: HR va admin maydonlari alohida",
+          "Har bir hisob faqat o'z ma'lumotlarini ko'radi",
+          "Xavfsiz kirish: xeshlangan parollar, qisqa muddatli sessiyalar",
+          "AI provayder kalitlari shifrlangan holda saqlanadi",
+        ],
+      },
     ],
+    earlyAccess: {
+      badge: "MVP · Erta kirish",
+      title: "YolLab'ni birinchilardan bo'lib sinab ko'ring",
+      text: "Platforma hozir birinchi ommaviy ishga tushirishga tayyorlanmoqda. HR mutaxassislari va kompaniyalarni uni real vakansiyalarda sinab ko'rishga taklif qilamiz — fikringiz keyingi imkoniyatlarni shakllantiradi.",
+      steps: [
+        { title: "Sinab ko'ring", text: "Hisob yarating va birinchi vakansiyangizni joylang." },
+        { title: "Fikr bildiring", text: "Nima qulay, nima yetishmayotganini aloqa formasi orqali yozing." },
+        { title: "Birga yaxshilaymiz", text: "Takliflaringiz keyin nima paydo bo'lishini belgilashga yordam beradi." },
+      ],
+      primary: "Erta kirishni boshlash",
+      secondary: "Fikr bildirish",
+    },
   },
   faq: {
     eyebrow: "Savollar",

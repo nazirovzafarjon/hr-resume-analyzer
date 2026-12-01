@@ -101,7 +101,7 @@ src/
   components/
     layout/      Navbar, Footer
     sections/    Hero, Features, HowItWorks, VideoGuide, ResumeAnalysis, AnalyticsPreview,
-                 ForCandidates, Security, Faq, Contact, FinalCta (page order)
+                 ForCandidates, Trust, Faq, Contact, FinalCta (page order)
     visuals/     DashboardMockup, AnalysisCard, AnalyticsCard, CandidateTimelineCard, BarSparkline
     ui/          Logo, Menu, LanguageMenu, ThemeMenu, SectionHeader
   pages/         LandingPage, SimplePage (legal placeholders, 404)

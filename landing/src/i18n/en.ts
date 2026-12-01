@@ -227,16 +227,54 @@ export const en = {
       stages: ["New", "Reviewing", "Shortlisted", "Interview"],
     },
   },
-  security: {
-    eyebrow: "Security",
-    title: "Your hiring data stays yours",
-    subtitle: "Protection is built into the product itself — here is what is in place today.",
-    items: [
-      { title: "Only you see your data", text: "Vacancies, candidates and resumes belong to your account — every action in the HR workspace checks that before it runs." },
-      { title: "Familiar sign-in", text: "Sign in with email and password or your Google account; forgot the password? Reset it by email." },
-      { title: "Passwords no one can read", text: "Passwords are never stored as plain text — not even we can see yours." },
-      { title: "Protected sessions", text: "Sign-in keys are short-lived and replaced on every renewal — an old one stops working." },
+  trust: {
+    eyebrow: "Why YolLab",
+    title: "Not promises — capabilities that work today",
+    subtitle: "YolLab is in early access. So instead of numbers and promises, here is what you can try for yourself today.",
+    pillars: [
+      {
+        title: "AI-powered screening",
+        text: "Every resume is compared with the job's requirements and turned into a structured summary.",
+        points: [
+          "Match score against the requirements",
+          "Strengths, weaknesses and risks",
+          "Missing requirements and skills",
+          "The final decision always stays with HR",
+        ],
+      },
+      {
+        title: "The complete hiring workflow",
+        text: "Every step from vacancy to decision in one workspace.",
+        points: [
+          "Vacancies and application forms",
+          "Application tracking, stage by stage",
+          "Candidate comparison and ranking",
+          "Interview scheduling",
+        ],
+      },
+      {
+        title: "Security and data protection",
+        text: "Protection is built into the system, not bolted on later.",
+        points: [
+          "Role-based access: separate HR and admin workspaces",
+          "Each account sees only its own data",
+          "Secure sign-in: hashed passwords, short-lived sessions",
+          "AI provider keys stored encrypted",
+        ],
+      },
     ],
+    earlyAccess: {
+      badge: "MVP · Early access",
+      title: "Be among the first to try YolLab",
+      text: "The platform is getting ready for its first public launch. We invite HR professionals and companies to test it on real vacancies — your feedback shapes what we build next.",
+      steps: [
+        { title: "Try it", text: "Create an account and post your first vacancy." },
+        { title: "Share feedback", text: "Tell us through the contact form what works and what is missing." },
+        { title: "Improve it together", text: "Your suggestions help decide what comes next." },
+      ],
+      primary: "Join early access",
+      secondary: "Share feedback",
+    },
   },
   faq: {
     eyebrow: "FAQ",
