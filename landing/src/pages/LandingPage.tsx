@@ -1,15 +1,11 @@
 import Hero from "../components/sections/Hero";
-import TrustBar from "../components/sections/TrustBar";
 import Features from "../components/sections/Features";
-import ForCandidates from "../components/sections/ForCandidates";
-import Transparency from "../components/sections/Transparency";
 import HowItWorks from "../components/sections/HowItWorks";
-import Workflow from "../components/sections/Workflow";
+import VideoGuide from "../components/sections/VideoGuide";
 import ResumeAnalysis from "../components/sections/ResumeAnalysis";
-import Solutions from "../components/sections/Solutions";
-import Benefits from "../components/sections/Benefits";
 import AnalyticsPreview from "../components/sections/AnalyticsPreview";
-import Security from "../components/sections/Security";
+import ForCandidates from "../components/sections/ForCandidates";
+import Trust from "../components/sections/Trust";
 import Faq from "../components/sections/Faq";
 import Contact from "../components/sections/Contact";
 import FinalCta from "../components/sections/FinalCta";
@@ -17,6 +13,13 @@ import { useDocumentMeta } from "../hooks/useDocumentMeta";
 import { useSectionReveal } from "../hooks/useSectionReveal";
 import { useI18n } from "../i18n";
 
+/**
+ * One story per section, in reading order: what companies get, how it works,
+ * the product on video, two close-ups, the candidate side, why to trust it
+ * (with the early-access invite), questions and contact. Sections alternate
+ * `section` / `section--alt` backgrounds in this order, so moving one means
+ * swapping the modifier on its neighbours too.
+ */
 export default function LandingPage() {
   const { t } = useI18n();
   useDocumentMeta(t.meta.title, t.meta.description);
@@ -25,17 +28,13 @@ export default function LandingPage() {
   return (
     <>
       <Hero />
-      <TrustBar />
       <Features />
-      <ForCandidates />
-      <Transparency />
       <HowItWorks />
-      <Workflow />
+      <VideoGuide />
       <ResumeAnalysis />
-      <Solutions />
-      <Benefits />
       <AnalyticsPreview />
-      <Security />
+      <ForCandidates />
+      <Trust />
       <Faq />
       <Contact />
       <FinalCta />

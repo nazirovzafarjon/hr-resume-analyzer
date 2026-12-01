@@ -300,9 +300,9 @@ export default function SettingsPage() {
   ];
 
   const themes: { key: Theme; label: string; icon: typeof Sun; desc: string }[] = [
-    { key: "light", label: t("settings.themeLight") || "Light", icon: Sun, desc: "Clean, high-contrast crisp theme" },
-    { key: "dark", label: t("settings.themeDark") || "Dark", icon: Moon, desc: "Calm, low-light surface hierarchy" },
-    { key: "system", label: t("settings.themeSystem") || "System", icon: Monitor, desc: "Syncs with your operating system" },
+    { key: "light", label: t("settings.themeLight") || "Light", icon: Sun, desc: t("settings.themeLightDesc") },
+    { key: "dark", label: t("settings.themeDark") || "Dark", icon: Moon, desc: t("settings.themeDarkDesc") },
+    { key: "system", label: t("settings.themeSystem") || "System", icon: Monitor, desc: t("settings.themeSystemDesc") },
   ];
 
   const languages: { key: Language; name: string; nativeName: string }[] = [
@@ -331,7 +331,7 @@ export default function SettingsPage() {
 
       {activeTab === "profile" && (
         <div className="stack">
-          <Card title={t("settings.profile") || "Profile"} subtitle="Manage your name, email and avatar.">
+          <Card title={t("settings.profile") || "Profile"} subtitle={t("settings.profileSubtitle")}>
             <div className="settings-profile-row">
               <span className="settings-avatar" aria-hidden="true">
                 {avatarSrc ? (
@@ -344,7 +344,7 @@ export default function SettingsPage() {
               <div className="settings-avatar-actions">
                 <label className="btn btn--secondary btn--sm">
                   <Upload size={14} style={{ marginRight: "4px" }} />
-                  {imageBusy ? (t("common.loading") || "Uploading…") : "Upload picture"}
+                  {imageBusy ? (t("common.loading") || "Uploading…") : t("settings.uploadPicture")}
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -462,7 +462,7 @@ export default function SettingsPage() {
       )}
 
       {activeTab === "language" && (
-        <Card title={t("settings.language") || "Language"} subtitle="Select your preferred language. Updates across the application immediately.">
+        <Card title={t("settings.language") || "Language"} subtitle={t("settings.languageSubtitle")}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "var(--space-lg)" }}>
             {languages.map((item) => {
               const isSelected = language === item.key;
@@ -516,7 +516,7 @@ export default function SettingsPage() {
       )}
 
       {activeTab === "security" && profile.has_password && (
-        <Card title={t("settings.password") || "Security"} subtitle="Update your account password.">
+        <Card title={t("settings.password") || "Security"} subtitle={t("settings.passwordSubtitle")}>
           <form
             onSubmit={(e) => {
               e.preventDefault();

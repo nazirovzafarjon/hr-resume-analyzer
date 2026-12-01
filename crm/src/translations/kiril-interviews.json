@@ -38,7 +38,23 @@
     "noCandidatesOption": "Ҳали номзодлар йўқ",
     "selectCandidate": "Номзодни танланг",
     "noNotes": "Ҳали изоҳлар йўқ",
-    "searchPlaceholder": "Номзод, иш ёки суҳбатдош бўйича қидириш…"
+    "searchPlaceholder": "Номзод, иш ёки суҳбатдош бўйича қидириш…",
+    "join": "Қўшилиш",
+    "notes": "Изоҳлар",
+    "notesInline": "Изоҳ: {notes}",
+    "form": {
+      "interviewerPlaceholder": "масалан, Дилноза (HR)",
+      "timeHint": "Маҳаллий вақтингиз бўйича.",
+      "durationMinutes": "Давомийлиги (дақиқа)",
+      "meetingHint": "Zoom, Google Meet ёки Microsoft Teams ҳаволаси.",
+      "meetingHintDetails": "Учрашувни Zoom ёки Google Meet'да яратинг ва ҳаволани шу ерга қўйинг.",
+      "notesPlaceholder": "Кун тартиби, босқич, муҳокама мавзулари…"
+    },
+    "details": {
+      "scheduleSubtitle": "Суҳбат қачон ва қаерда бўлиши.",
+      "statusNotesTitle": "Ҳолат ва изоҳлар",
+      "statusNotesSubtitle": "Суҳбат натижасини кузатиб боринг."
+    }
   },
   "stats": {
     "total": "Суҳбатлар",

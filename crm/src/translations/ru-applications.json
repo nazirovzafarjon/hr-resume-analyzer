@@ -136,7 +136,8 @@
       "downloadFor": "Скачать резюме: {name}",
       "unavailableTitle": "Резюме недоступно",
       "loadFailed": "Не удалось открыть резюме. Попробуйте ещё раз."
-    }
+    },
+    "aiRecommendation": "Рекомендация AI: {label}"
   },
   "appStats": {
     "total": "Всего откликов",

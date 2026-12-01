@@ -1,3 +1,4 @@
+import { Hand } from "lucide-react";
 import SectionHeader from "../ui/SectionHeader";
 import { useI18n } from "../../i18n";
 
@@ -18,6 +19,11 @@ export default function HowItWorks() {
             </li>
           ))}
         </ol>
+        {/* AI assists, people decide: said once, right after the steps. */}
+        <p className="section-note" data-reveal>
+          <Hand size={18} aria-hidden="true" />
+          {t.how.note}
+        </p>
       </div>
     </section>
   );

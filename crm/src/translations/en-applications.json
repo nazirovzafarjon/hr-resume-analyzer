@@ -136,7 +136,8 @@
       "downloadFor": "Download CV of {name}",
       "unavailableTitle": "CV unavailable",
       "loadFailed": "We couldn't open this CV. Please try again."
-    }
+    },
+    "aiRecommendation": "AI recommendation: {label}"
   },
   "appStats": {
     "total": "Total applications",

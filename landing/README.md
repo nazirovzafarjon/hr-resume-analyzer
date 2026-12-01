@@ -100,9 +100,9 @@ src/
   entry-server.tsx  build-time render entry used by scripts/prerender.mjs
   components/
     layout/      Navbar, Footer
-    sections/    Hero, TrustBar, Features, HowItWorks, Workflow, ResumeAnalysis,
-                 Solutions, Benefits, AnalyticsPreview, Security, Faq, Contact, FinalCta
-    visuals/     DashboardMockup, AnalysisCard, AnalyticsCard, BarSparkline
+    sections/    Hero, Features, HowItWorks, VideoGuide, ResumeAnalysis, AnalyticsPreview,
+                 ForCandidates, Trust, Faq, Contact, FinalCta (page order)
+    visuals/     DashboardMockup, AnalysisCard, AnalyticsCard, CandidateTimelineCard, BarSparkline
     ui/          Logo, Menu, LanguageMenu, ThemeMenu, SectionHeader
   pages/         LandingPage, SimplePage (legal placeholders, 404)
   styles/        tokens.css (copied from the CRM), base.css, landing.css

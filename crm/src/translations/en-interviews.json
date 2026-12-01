@@ -38,7 +38,23 @@
     "noCandidatesOption": "No candidates yet",
     "selectCandidate": "Select a candidate",
     "noNotes": "No notes yet",
-    "searchPlaceholder": "Search by candidate, job or interviewer…"
+    "searchPlaceholder": "Search by candidate, job or interviewer…",
+    "join": "Join",
+    "notes": "Notes",
+    "notesInline": "Notes: {notes}",
+    "form": {
+      "interviewerPlaceholder": "e.g. Anna HR",
+      "timeHint": "Your local time.",
+      "durationMinutes": "Duration (minutes)",
+      "meetingHint": "Zoom, Google Meet, or Microsoft Teams link.",
+      "meetingHintDetails": "Create the meeting in Zoom or Google Meet, then paste the link here.",
+      "notesPlaceholder": "Agenda, round, topics to cover…"
+    },
+    "details": {
+      "scheduleSubtitle": "When and where this interview takes place.",
+      "statusNotesTitle": "Status & Notes",
+      "statusNotesSubtitle": "Track the outcome of this interview."
+    }
   },
   "stats": {
     "total": "Interviews",

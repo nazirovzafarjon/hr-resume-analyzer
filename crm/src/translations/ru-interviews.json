@@ -38,7 +38,23 @@
     "noCandidatesOption": "Кандидатов пока нет",
     "selectCandidate": "Выберите кандидата",
     "noNotes": "Заметок пока нет",
-    "searchPlaceholder": "Поиск по кандидату, вакансии или интервьюеру…"
+    "searchPlaceholder": "Поиск по кандидату, вакансии или интервьюеру…",
+    "join": "Подключиться",
+    "notes": "Заметки",
+    "notesInline": "Заметка: {notes}",
+    "form": {
+      "interviewerPlaceholder": "например, Анна (HR)",
+      "timeHint": "По вашему местному времени.",
+      "durationMinutes": "Длительность (минуты)",
+      "meetingHint": "Ссылка на Zoom, Google Meet или Microsoft Teams.",
+      "meetingHintDetails": "Создайте встречу в Zoom или Google Meet и вставьте ссылку сюда.",
+      "notesPlaceholder": "Повестка, этап, темы для обсуждения…"
+    },
+    "details": {
+      "scheduleSubtitle": "Когда и где пройдёт собеседование.",
+      "statusNotesTitle": "Статус и заметки",
+      "statusNotesSubtitle": "Отслеживайте итог собеседования."
+    }
   },
   "stats": {
     "total": "Интервью",

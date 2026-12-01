@@ -38,7 +38,23 @@
     "noCandidatesOption": "Hali nomzodlar yo'q",
     "selectCandidate": "Nomzodni tanlang",
     "noNotes": "Hali izohlar yo'q",
-    "searchPlaceholder": "Nomzod, ish yoki suhbatdosh bo'yicha qidirish…"
+    "searchPlaceholder": "Nomzod, ish yoki suhbatdosh bo'yicha qidirish…",
+    "join": "Qo'shilish",
+    "notes": "Izohlar",
+    "notesInline": "Izoh: {notes}",
+    "form": {
+      "interviewerPlaceholder": "masalan, Dilnoza (HR)",
+      "timeHint": "Mahalliy vaqtingiz bo'yicha.",
+      "durationMinutes": "Davomiyligi (daqiqa)",
+      "meetingHint": "Zoom, Google Meet yoki Microsoft Teams havolasi.",
+      "meetingHintDetails": "Uchrashuvni Zoom yoki Google Meet'da yarating va havolani shu yerga qo'ying.",
+      "notesPlaceholder": "Kun tartibi, bosqich, muhokama mavzulari…"
+    },
+    "details": {
+      "scheduleSubtitle": "Suhbat qachon va qayerda bo'lishi.",
+      "statusNotesTitle": "Holat va izohlar",
+      "statusNotesSubtitle": "Suhbat natijasini kuzatib boring."
+    }
   },
   "stats": {
     "total": "Suhbatlar",

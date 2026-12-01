@@ -136,7 +136,8 @@
       "downloadFor": "Резюмени юклаб олиш: {name}",
       "unavailableTitle": "Резюме мавжуд эмас",
       "loadFailed": "Резюмени очиб бўлмади. Қайта уриниб кўринг."
-    }
+    },
+    "aiRecommendation": "AI тавсияси: {label}"
   },
   "appStats": {
     "total": "Жами аризалар",

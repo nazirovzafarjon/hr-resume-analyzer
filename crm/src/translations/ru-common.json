@@ -42,6 +42,14 @@
       "range": "Показано {from}–{to} из {total}",
       "previous": "Назад",
       "next": "Далее"
+    },
+    "exportTable": "Экспорт таблицы",
+    "skills": {
+      "add": "Добавить",
+      "added": "Добавлено навыков: {count}.",
+      "hint": "Введите навык и нажмите Enter или «Добавить».",
+      "placeholder": "Добавьте навык",
+      "remove": "Удалить {skill}"
     }
   },
   "notifications": {

@@ -25,7 +25,7 @@ export default function Contact() {
   const signedIn = useSignedIn();
 
   return (
-    <section id="contact" className="section section--alt" aria-labelledby="contact-title">
+    <section id="contact" className="section" aria-labelledby="contact-title">
       <div className="container split split--top">
         <div className="split-copy" data-reveal>
           <p className="eyebrow">{c.eyebrow}</p>
