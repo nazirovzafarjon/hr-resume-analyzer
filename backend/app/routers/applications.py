@@ -358,8 +358,8 @@ def analyze_application(
                 "so this application cannot be analysed."
             )
         raise HTTPException(status_code=exc.status_code, detail=detail) from exc
-    except ai_provider_service.AIDailyLimitError as exc:
-        # Free tier used up for today; nothing was changed.
+    except ai_provider_service.AIMonthlyLimitError as exc:
+        # Free tier used up for this month; nothing was changed.
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
     except AIServiceError:
         # A saved key exists but cannot be used: the application is now marked
