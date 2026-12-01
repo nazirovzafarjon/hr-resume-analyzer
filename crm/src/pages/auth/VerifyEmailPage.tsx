@@ -16,6 +16,8 @@ import { isValidEmail } from "../../utils/validate";
 /** Seconds the resend button stays disabled after a successful send. */
 const RESEND_COOLDOWN_SECONDS = 60;
 const CODE_LENGTH = 6;
+/** Stands in for the translated "couldn't send the email" notice until render. */
+const DELIVERY_FAILED = Symbol("emailDeliveryFailed");
 
 /**
  * /verify-email — the HR email-verification screen.
@@ -41,12 +43,14 @@ export default function VerifyEmailPage() {
   const initialEmail = navState?.email ?? "";
   const [email, setEmail] = useState(initialEmail);
   const [code, setCode] = useState("");
-  const [error, setError] = useState<string | null>(
+  const [error, setError] = useState<string | typeof DELIVERY_FAILED | null>(
     navState?.emailDeliveryFailed
-      ? navState.emailDeliveryError ||
-          "Could not deliver verification email. Please check your email configuration or click 'Resend Code' to try again."
+      ? navState.emailDeliveryError || DELIVERY_FAILED
       : null,
   );
+  // Translated at render, not in useState: on a reload the catalogs are
+  // still loading during the first render.
+  const errorText = error === DELIVERY_FAILED ? t("auth.emailDeliveryFailed") : error;
   const [notice, setNotice] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
@@ -70,7 +74,7 @@ export default function VerifyEmailPage() {
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 400
-          ? err.message || "This verification link is invalid or has expired."
+          ? err.message || t("auth.verificationLinkInvalid")
           : getErrorMessage(err),
       );
     } finally {
@@ -83,11 +87,11 @@ export default function VerifyEmailPage() {
     setError(null);
     setNotice(null);
     if (!isValidEmail(email)) {
-      setError(t("auth.invalidEmail") || "Enter a valid email address.");
+      setError(t("auth.invalidEmail"));
       return;
     }
     if (code.length !== CODE_LENGTH) {
-      setError(t("auth.invalidCode") || "Please enter the 6-digit code.");
+      setError(t("auth.invalidCode"));
       return;
     }
     setVerifying(true);
@@ -97,7 +101,7 @@ export default function VerifyEmailPage() {
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 400
-          ? err.message || t("auth.invalidCode") || "Invalid or expired verification code."
+          ? err.message || t("auth.invalidCode")
           : getErrorMessage(err),
       );
     } finally {
@@ -109,13 +113,13 @@ export default function VerifyEmailPage() {
     setError(null);
     setNotice(null);
     if (!isValidEmail(email)) {
-      setError(t("auth.invalidEmail") || "Enter a valid email address.");
+      setError(t("auth.invalidEmail"));
       return;
     }
     setResending(true);
     try {
       await resendVerification(email.trim());
-      setNotice(t("auth.codeSent") || "A fresh verification code and link has been sent.");
+      setNotice(t("auth.codeSent"));
       setCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (err) {
       setError(
@@ -132,19 +136,16 @@ export default function VerifyEmailPage() {
   if (token) {
     return (
       <AuthLayout>
-        <PageMeta title={t("auth.confirmEmailTitle") || "Confirm Your Email"} />
+        <PageMeta title={t("auth.confirmEmailTitle")} />
         <AuthCard
-          title={t("auth.confirmEmailTitle") || "Confirm Your Email"}
-          subtitle={
-            t("auth.confirmEmailSubtitle") ||
-            "Click the button below to confirm that it's you and complete registration."
-          }
+          title={t("auth.confirmEmailTitle")}
+          subtitle={t("auth.confirmEmailSubtitle")}
         >
-          {error && <AuthMessage type="error">{error}</AuthMessage>}
+          {errorText && <AuthMessage type="error">{errorText}</AuthMessage>}
 
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-md)", marginTop: "var(--space-md)" }}>
             <p style={{ color: "var(--color-text-secondary)", lineHeight: 1.6, margin: 0 }}>
-              To protect your security against automated link scanners, click the confirmation button below to complete creating your account.
+              {t("auth.confirmLinkScannerNotice")}
             </p>
 
             <AuthButton
@@ -153,13 +154,13 @@ export default function VerifyEmailPage() {
               onClick={handleConfirmLink}
             >
               {verifying
-                ? (t("common.loading") || "Verifying…")
-                : (t("auth.confirmItsMeButton") || "It's me — Complete Registration")}
+                ? t("common.loading")
+                : t("auth.confirmItsMeButton")}
             </AuthButton>
 
             <p className="auth-forgot" style={{ textAlign: "center", marginTop: "var(--space-sm)" }}>
               <Link className="auth-link" to="/login">
-                {t("auth.backToSignIn") || "Back to sign in"}
+                {t("auth.backToSignIn")}
               </Link>
             </p>
           </div>
@@ -173,7 +174,7 @@ export default function VerifyEmailPage() {
     <AuthLayout>
       <PageMeta title={t("auth.otpTitle")} />
       <AuthCard title={t("auth.otpTitle")} subtitle={t("auth.otpSubtitle")}>
-        {error && <AuthMessage type="error">{error}</AuthMessage>}
+        {errorText && <AuthMessage type="error">{errorText}</AuthMessage>}
         {notice && <AuthMessage type="success">{notice}</AuthMessage>}
 
         <form className="auth-form" onSubmit={handleSubmitOtp} noValidate>

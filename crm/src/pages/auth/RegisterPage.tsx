@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AuthLayout from "../../components/auth/AuthLayout";
 import PageMeta from "../../components/seo/PageMeta";
@@ -23,6 +23,24 @@ type FormErrors = {
 };
 
 const RESEND_COOLDOWN_SECONDS = 60;
+
+const EMAIL_PLACEHOLDER = /\{{1,2}email\}{1,2}/;
+
+/**
+ * Renders a translated sentence with its `{email}` placeholder shown in bold.
+ * Each language puts the address in its own place in the sentence, so the
+ * whole sentence stays one translation key.
+ */
+function withBoldEmail(sentence: string, email: string): ReactNode {
+  const [before, after = ""] = sentence.split(EMAIL_PLACEHOLDER);
+  return (
+    <>
+      {before}
+      <strong>{email}</strong>
+      {after}
+    </>
+  );
+}
 
 /** /register — initiate two-phase HR registration. */
 export default function RegisterPage() {
@@ -55,21 +73,21 @@ export default function RegisterPage() {
   function validate(): FormErrors {
     const nextErrors: FormErrors = {};
     if (!fullName.trim()) {
-      nextErrors.fullName = t("auth.nameRequired") || "Full name is required.";
+      nextErrors.fullName = t("auth.nameRequired");
     }
     if (!email.trim()) {
-      nextErrors.email = t("auth.emailRequired") || "Email is required.";
+      nextErrors.email = t("auth.emailRequired");
     } else if (!isValidEmail(email)) {
-      nextErrors.email = t("auth.invalidEmail") || "Enter a valid email address.";
+      nextErrors.email = t("auth.invalidEmail");
     }
     const passwordError = getPasswordError(password);
     if (passwordError) {
       nextErrors.password = passwordError;
     }
     if (!confirmPassword) {
-      nextErrors.confirmPassword = t("auth.confirmPasswordRequired") || "Please confirm your password.";
+      nextErrors.confirmPassword = t("auth.confirmPasswordRequired");
     } else if (confirmPassword !== password) {
-      nextErrors.confirmPassword = t("auth.passwordMismatch") || "Passwords do not match.";
+      nextErrors.confirmPassword = t("auth.passwordMismatch");
     }
     return nextErrors;
   }
@@ -96,9 +114,7 @@ export default function RegisterPage() {
       setRegisteredEmail(response.email || email.trim());
       setResendError(
         response.verification_email_sent === false
-          ? response.email_delivery_error ||
-              t("auth.emailDeliveryFailed") ||
-              "We couldn't send the verification email. Use Resend Email to try again."
+          ? response.email_delivery_error || t("auth.emailDeliveryFailed")
           : null,
       );
       setShowVerifyModal(true);
@@ -121,7 +137,7 @@ export default function RegisterPage() {
     setResendError(null);
     try {
       await resendVerification(registeredEmail);
-      setResendNotice(t("auth.codeSent") || "A fresh verification email has been sent.");
+      setResendNotice(t("auth.codeSent"));
       setResendCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (err) {
       setResendError(
@@ -136,13 +152,13 @@ export default function RegisterPage() {
     <AuthLayout>
       <PageMeta title={t("auth.register")} />
       <AuthCard
-        title={t("auth.register") || "Create your account"}
-        subtitle={t("auth.registerSubtitle") || "Start managing your hiring workflow with YolLab."}
+        title={t("auth.register")}
+        subtitle={t("auth.registerSubtitle")}
         footer={
           <>
-            {t("auth.haveAccount") || "Already have an account?"}{" "}
+            {t("auth.haveAccount")}{" "}
             <Link className="auth-link" to="/login">
-              {t("auth.login") || "Sign in"}
+              {t("auth.login")}
             </Link>
           </>
         }
@@ -153,7 +169,7 @@ export default function RegisterPage() {
 
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
           <AuthInput
-            label={t("auth.name") || "Full name"}
+            label={t("auth.name")}
             value={fullName}
             onChange={(value) => {
               setFullName(value);
@@ -167,7 +183,7 @@ export default function RegisterPage() {
             disabled={loading}
           />
           <AuthInput
-            label={t("auth.email") || "Email"}
+            label={t("auth.email")}
             type="email"
             value={email}
             onChange={(value) => {
@@ -183,7 +199,7 @@ export default function RegisterPage() {
           />
           <div>
             <PasswordInput
-              label={t("auth.password") || "Password"}
+              label={t("auth.password")}
               value={password}
               onChange={(value) => {
                 setPassword(value);
@@ -200,7 +216,7 @@ export default function RegisterPage() {
             </div>
           </div>
           <PasswordInput
-            label={t("auth.confirmPassword") || "Confirm password"}
+            label={t("auth.confirmPassword")}
             value={confirmPassword}
             onChange={(value) => {
               setConfirmPassword(value);
@@ -213,7 +229,7 @@ export default function RegisterPage() {
             disabled={loading}
           />
           <AuthButton loading={loading} fullWidth>
-            {loading ? (t("common.loading") || "Creating account…") : (t("auth.register") || "Create account")}
+            {loading ? t("common.loading") : t("auth.register")}
           </AuthButton>
         </form>
       </AuthCard>
@@ -221,7 +237,7 @@ export default function RegisterPage() {
       {/* Two-Phase Registration Verification Modal */}
       <Modal
         open={showVerifyModal}
-        title={t("auth.verifyEmailTitle") || "Verify Your Email"}
+        title={t("auth.verifyEmailTitle")}
         onClose={() => setShowVerifyModal(false)}
         size="md"
       >
@@ -230,19 +246,10 @@ export default function RegisterPage() {
           {resendError && <AuthMessage type="error">{resendError}</AuthMessage>}
 
           <p style={{ color: "var(--color-text-secondary)", lineHeight: 1.6, margin: 0 }}>
-            {resendError ? (
-              <>
-                We couldn't send a verification link to{" "}
-                <strong>{registeredEmail}</strong> yet. Use Resend Email below to
-                request it again.
-              </>
-            ) : (
-              <>
-                We've sent a verification link to{" "}
-                <strong>{registeredEmail}</strong>. Please check your inbox and
-                click the verification link to confirm that it's you and activate
-                your account.
-              </>
+            {/* No params: keep {email} in the sentence so it can be bolded. */}
+            {withBoldEmail(
+              t(resendError ? "auth.verificationLinkNotSent" : "auth.verificationLinkSent"),
+              registeredEmail,
             )}
           </p>
 
@@ -256,8 +263,8 @@ export default function RegisterPage() {
               onClick={handleResendFromModal}
             >
               {resendCooldown > 0
-                ? `${t("auth.resendCode") || "Resend Email"} (${resendCooldown}s)`
-                : t("auth.resendCode") || "Resend Email"}
+                ? `${t("auth.resendCode")} (${resendCooldown})`
+                : t("auth.resendCode")}
             </AuthButton>
 
             <AuthButton
@@ -269,12 +276,12 @@ export default function RegisterPage() {
                 navigate("/verify-email", { state: { email: registeredEmail } });
               }}
             >
-              {t("auth.manualVerifyOption") || "Enter 6-Digit Code Manually"}
+              {t("auth.manualVerifyOption")}
             </AuthButton>
 
             <p style={{ textAlign: "center", margin: "var(--space-xs) 0 0", fontSize: "14px" }}>
               <Link className="auth-link" to="/login">
-                {t("auth.backToSignIn") || "Back to sign in"}
+                {t("auth.backToSignIn")}
               </Link>
             </p>
           </div>
