@@ -76,8 +76,16 @@ class AIProviderConfigResponse(BaseModel):
     required: bool = False
     supported_providers: list[str]
     base_url: str | None = None
-    #: Free CV analyses per day on the platform provider; ``None`` when the
-    #: user is not limited (own provider, or no limit configured).
-    daily_cv_limit: int | None = None
-    #: Free CV analyses already used today (0 when not limited).
-    cv_checks_used_today: int = 0
+    #: Free CV analyses per calendar month on the platform provider; ``None``
+    #: when the user is not limited (own provider, or no limit configured).
+    monthly_cv_limit: int | None = None
+    #: Free CV analyses already used this month (0 when not limited).
+    cv_checks_used_this_month: int = 0
+    #: Free AI job analyses/creations per calendar month on the platform
+    #: provider; ``None`` when the user is not limited.
+    monthly_job_limit: int | None = None
+    #: Free AI job analyses/creations already used this month (0 when not limited).
+    job_analyses_used_this_month: int = 0
+    #: UTC timestamp when the current monthly platform quota resets; ``None``
+    #: when the user is not on a limited platform tier.
+    quota_resets_at: datetime | None = None

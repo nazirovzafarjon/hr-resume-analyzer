@@ -68,10 +68,16 @@ export type AIProviderSettings = {
   supported_providers: AIProviderName[];
   /** Base URL used for the provider's API (user-supplied for generic). */
   base_url: string | null;
-  /** Free AI CV checks per day on the platform provider; null = not limited. */
-  daily_cv_limit: number | null;
-  /** Free AI CV checks already used today. */
-  cv_checks_used_today: number;
+  /** Free AI CV checks per calendar month on the platform provider; null = unlimited. */
+  monthly_cv_limit: number | null;
+  /** Free AI CV checks already used this month. */
+  cv_checks_used_this_month: number;
+  /** Free AI job creations per calendar month on the platform provider; null = unlimited. */
+  monthly_job_limit: number | null;
+  /** Free AI job creations already used this month. */
+  job_analyses_used_this_month: number;
+  /** Server UTC timestamp when the current monthly platform quota resets. */
+  quota_resets_at: string | null;
 };
 
 export type AIProviderInput = {

@@ -3403,6 +3403,17 @@
 /* ---------------------------------------------------------------------------
    Settings: AI provider
    ------------------------------------------------------------------------ */
+.ai-provider-mode {
+  margin-bottom: var(--space-lg);
+}
+
+.ai-provider-plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  max-width: 540px;
+}
+
 .ai-provider-form {
   display: flex;
   flex-direction: column;
