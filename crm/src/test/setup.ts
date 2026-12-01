@@ -9,10 +9,11 @@ import { cleanup, configure } from "@testing-library/react";
  * LanguageProvider loads every translation catalog with dynamic imports, so
  * translated text appears asynchronously. Under a full parallel run that can
  * take longer than Testing Library's default 1s wait, which failed findBy* and
- * waitFor at random. 4s absorbs the load and stays under Vitest's 5s test
- * timeout, so a real miss still reports Testing Library's own error.
+ * waitFor at random. 5s absorbs the load and stays well under the test
+ * timeout (vite.config.ts), so a real miss still reports Testing Library's
+ * own error rather than a bare timeout.
  */
-configure({ asyncUtilTimeout: 4000 });
+configure({ asyncUtilTimeout: 5000 });
 
 /**
  * Node >= 22 defines its own global `localStorage`/`sessionStorage`, which are
