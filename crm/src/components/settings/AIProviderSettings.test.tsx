@@ -23,8 +23,11 @@ const base: Status = {
   required: false,
   supported_providers: ["openrouter", "groq", "gemini"],
   base_url: null,
-  daily_cv_limit: null,
-  cv_checks_used_today: 0,
+  monthly_cv_limit: null,
+  cv_checks_used_this_month: 0,
+  monthly_job_limit: null,
+  job_analyses_used_this_month: 0,
+  quota_resets_at: null,
 };
 
 function renderWith(status: Partial<Status>) {
@@ -61,5 +64,18 @@ describe("AIProviderSettings status", () => {
     expect(screen.queryByText(/run only with your own provider/)).toBeNull();
     const keyInput = document.querySelector('input[type="password"]') as HTMLInputElement;
     expect(keyInput.value).toBe(""); // the saved key is never pre-filled
+  });
+
+  it("shows monthly CV and AI job usage on the platform provider", async () => {
+    renderWith({
+      required: false,
+      source: "default",
+      monthly_cv_limit: 20,
+      cv_checks_used_this_month: 7,
+      monthly_job_limit: 2,
+      job_analyses_used_this_month: 1,
+      quota_resets_at: "2027-01-01T00:00:00Z",
+    });
+    expect(await screen.findByText(/7 of 20 AI CV checks and 1 of 2 AI job creations used/)).toBeTruthy();
   });
 });

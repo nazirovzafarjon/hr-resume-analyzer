@@ -933,7 +933,7 @@ def hr_start_analysis(
             notice = t(lang, "ai_running")
         except ai_provider.AIConfigurationRequiredError:
             notice = t(lang, "ai_no_provider")
-        except ai_provider.AIDailyLimitError:
+        except ai_provider.AIMonthlyLimitError:
             notice = t(lang, "ai_daily_limit", limit=str(ai_provider.platform_cv_limit() or 0))
         except AIServiceError:
             notice = t(lang, "ai_key_failed")
@@ -971,7 +971,7 @@ def hr_analyze_all(profile: TelegramProfile, job_id: int = 0, *, confirmed: bool
             ai_provider.ensure_cv_quota(db, user.id, cfg)
         except ai_provider.AIConfigurationRequiredError:
             return Reply(t(lang, "ai_no_provider"), [back])
-        except ai_provider.AIDailyLimitError:
+        except ai_provider.AIMonthlyLimitError:
             limit = str(ai_provider.platform_cv_limit() or 0)
             return Reply(t(lang, "ai_daily_limit", limit=limit), [back])
         except AIServiceError:
