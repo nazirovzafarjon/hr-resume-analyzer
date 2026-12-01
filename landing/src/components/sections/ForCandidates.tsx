@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, FileCheck2, Route, Sparkles } from "lucide-react";
+import { ArrowRight, CalendarDays, FileCheck2, Info, Route, Sparkles } from "lucide-react";
 import CandidateTimelineCard from "../visuals/CandidateTimelineCard";
 import { useI18n } from "../../i18n";
 import { appLinks } from "../../lib/config";
@@ -9,8 +9,8 @@ const ICONS = [FileCheck2, Route, Sparkles, CalendarDays];
 export default function ForCandidates() {
   const { t } = useI18n();
   return (
-    <section id="for-candidates" className="section" aria-labelledby="candidates-title">
-      <div className="container split split--reverse">
+    <section id="for-candidates" className="section section--alt" aria-labelledby="candidates-title">
+      <div className="container split">
         <div className="split-copy" data-reveal>
           <p className="eyebrow">{t.candidates.eyebrow}</p>
           <h2 id="candidates-title" className="section-title">{t.candidates.title}</h2>
@@ -31,6 +31,12 @@ export default function ForCandidates() {
               );
             })}
           </ul>
+          {/* Deliberately modest: the portal shows progress and resume fit, not a
+              promise of detailed rejection reasons. */}
+          <p className="section-note section-note--start">
+            <Info size={16} aria-hidden="true" />
+            {t.candidates.note}
+          </p>
           <div className="hero-actions hero-actions--start">
             <a className="btn btn--lg" href={appLinks.candidateRegister}>
               {t.candidates.primary}

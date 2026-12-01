@@ -28,12 +28,12 @@ export default function Navbar() {
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // Both audiences are visible from the first glance.
+  // Both audiences are visible from the first glance; the order follows the page.
   const links = [
     { href: `${homeHref}#features`, label: t.nav.forCompanies },
+    { href: `${homeHref}#how-it-works`, label: t.nav.howItWorks },
     { href: `${homeHref}#video-guide`, label: t.nav.videoGuide },
     { href: `${homeHref}#for-candidates`, label: t.nav.forCandidates },
-    { href: `${homeHref}#how-it-works`, label: t.nav.howItWorks },
     { href: `${homeHref}#faq`, label: t.nav.faq },
     { href: `${homeHref}#contact`, label: t.nav.contact },
   ];

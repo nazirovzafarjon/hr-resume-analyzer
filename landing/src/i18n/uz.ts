@@ -60,15 +60,6 @@ export const uz: Dictionary = {
       { name: "Laylo S.", role: "HR mutaxassisi", status: "Yangi" },
     ],
   },
-  trust: {
-    label: "YolLab jamoangizga nima beradi",
-    items: [
-      { title: "Sun'iy intellekt yordamida tahlil", text: "Rezyumelar har bir vakansiya talablari bo'yicha baholanadi" },
-      { title: "Nomzodlar bir joyda", text: "Barcha arizalar tartibli yagona maydonda" },
-      { title: "Aniq ishga qabul jarayoni", text: "Har bir nomzod bo'yicha holat va suhbatlar" },
-      { title: "Ma'lumotlarga asoslangan qarorlar", text: "O'z faoliyatingiz asosidagi boshqaruv panellari" },
-    ],
-  },
   features: {
     eyebrow: "Kompaniyalarga",
     title: "Ishga qabul uchun kerakli hamma narsa — bir joyda",
@@ -123,6 +114,7 @@ export const uz: Dictionary = {
         text: "Suhbat belgilanishi bilan sana, vaqt, davomiylik va havola.",
       },
     ],
+    note: "AI ishga olish jamoasiga yordam beradi, lekin qaror qabul qilmaydi. Nomzodlar o'z jarayoni va rezyume mosligini ko'radi — rekruterlarning ichki qaydlarini va har bir qarorning kafolatlangan izohini emas.",
     primary: "Nomzod hisobini yaratish",
     secondary: "Nomzod portaliga kirish",
     sample: {
@@ -156,30 +148,6 @@ export const uz: Dictionary = {
       match: "78%",
     },
   },
-  transparency: {
-    eyebrow: "Shaffof ishga olish",
-    title: "Arizangizga nima bo'lganini endi taxmin qilishingiz shart emas",
-    subtitle: "HR o'z maydonida olib boradigan jarayon nomzod portalida oddiy tilda aks etadi.",
-    items: [
-      {
-        title: "Arizangizni kuzating",
-        text: "Hisobdan yuborilgan barcha arizalar bitta ro'yxatda.",
-      },
-      {
-        title: "Qaysi bosqichda ekaningizni biling",
-        text: "Sukunat o'rniga tushunarli holatlar va ariza jarayoni.",
-      },
-      {
-        title: "Foydali fikr oling",
-        text: "Rezyumengizni vakansiya talablari bilan betaraf solishtirish.",
-      },
-      {
-        title: "Suhbat belgilanganini biling",
-        text: "HR suhbat belgilashi bilan tafsilotlar paydo bo'ladi.",
-      },
-    ],
-    note: "AI ishga olish jamoasiga yordam beradi, lekin qaror qabul qilmaydi. Nomzodlar o'z jarayoni va rezyume mosligini ko'radi — rekruterlarning ichki qaydlarini va har bir qarorning kafolatlangan izohini emas.",
-  },
   how: {
     eyebrow: "Qanday ishlaydi",
     title: "Vakansiyadan qarorgacha — to'rt qadam",
@@ -189,19 +157,6 @@ export const uz: Dictionary = {
       { title: "Arizalarni yig'ing", text: "Ariza havolasini ulashing. Nomzodlar ma'lumotlari va rezyumesini yuboradi." },
       { title: "Nomzodlarni tahlil qiling", text: "Rezyumelar vakansiya talablari bo'yicha aniq moslik tahlili bilan baholanadi." },
       { title: "Jarayonni davom ettiring", text: "Nomzodlarni ko'rib chiqing, suhbat belgilang va holatni yangilang." },
-    ],
-  },
-  workflow: {
-    eyebrow: "Ishga qabul yo'li",
-    title: "Vakansiyadan ishga qabulgacha yagona yo'l",
-    subtitle: "Har bir bosqich keyingisiga ulanadi — vakansiya va qaror orasida hech narsa yo'qolmaydi.",
-    stages: [
-      { title: "Vakansiya", text: "Lavozim va talablar" },
-      { title: "Ariza", text: "Shakl va rezyume yuborildi" },
-      { title: "Rezyume tahlili", text: "Talablar bilan solishtirish" },
-      { title: "Nomzodni ko'rib chiqish", text: "Saralash va solishtirish" },
-      { title: "Suhbat", text: "Rejalashtirish va natija" },
-      { title: "Qaror", text: "Jamoangiz qabul qiladi" },
     ],
     note: "YolLab qaror qabul qilishga yordam beradi, lekin hech qachon siz uchun qaror qilmaydi. Har bir qadam jamoangiz nazoratida.",
   },
@@ -249,37 +204,6 @@ export const uz: Dictionary = {
       recommendation: "Ishga olish",
     },
   },
-  solutions: {
-    eyebrow: "Kimlar uchun",
-    title: "Ishga qabulni boshqaradiganlar uchun yaratilgan",
-    subtitle: "Vaqti-vaqti bilan yoki har hafta xodim olasizmi — YolLab jarayonga murakkablik emas, tartib qo'shadi.",
-    items: [
-      {
-        title: "Rekruterlar",
-        text: "Bir nechta vakansiya va nomzodlar oqimini bir vaqtda boshqaring, rezyumelarni dastlabki saralashga kamroq vaqt sarflang.",
-      },
-      {
-        title: "HR jamoalari",
-        text: "Ishga qabul faolligi va nomzodlar ma'lumotini bir joyga jamlang — butun jamoa bir xil manzarani ko'radi.",
-      },
-      {
-        title: "O'sayotgan kompaniyalar",
-        text: "Og'ir korporativ tizimlar va uzoq joriy etishsiz tartibli ishga qabul jarayonini boshidanoq yo'lga qo'ying.",
-      },
-    ],
-  },
-  benefits: {
-    eyebrow: "Afzalliklar",
-    title: "Kamroq rutina. Ko'proq aniqlik.",
-    items: [
-      { title: "Kamroq takroriy ish", text: "Avtomatik tahlil rezyumeni birinchi o'qishni o'z zimmasiga oladi." },
-      { title: "Tartibli nomzodlar", text: "Arizalar, rezyumelar va izohlar bir joyda saqlanadi." },
-      { title: "Aniq jarayonlar", text: "Har bir nomzodning holati va keyingi qadami ko'rinib turadi." },
-      { title: "Tezroq rezyume ko'rib chiqish", text: "Bo'sh sahifadan emas, mos va yetishmayotgan ko'nikmalardan boshlang." },
-      { title: "Markazlashgan ma'lumot", text: "Endi xatlar va fayllar orasidan qidirish shart emas." },
-      { title: "Yaxshiroq kuzatuv", text: "Boshqaruv panellari ishga qabulda nima bo'layotganini ko'rsatadi." },
-    ],
-  },
   analytics: {
     eyebrow: "Tahlil",
     title: "Ishga qabul jarayonini bir qarashda tushuning",
@@ -301,13 +225,12 @@ export const uz: Dictionary = {
   security: {
     eyebrow: "Xavfsizlik",
     title: "Ma'lumotlaringiz faqat sizniki",
-    subtitle: "Himoya hisoblar va ma'lumotlar ishlashiga o'rnatilgan — bugun amalda bo'lgan choralar:",
+    subtitle: "Himoya mahsulotning o'ziga o'rnatilgan — bugun amalda ishlayotgan choralar.",
     items: [
-      { title: "Xavfsiz autentifikatsiya", text: "Email va parol yoki Google hisobi orqali kirish." },
-      { title: "Tokenlarga asoslangan sessiyalar", text: "Qisqa muddatli JWT kirish tokenlari va bir martalik yangilash tokenlari." },
-      { title: "Xeshlangan parollar", text: "Parollar ochiq matn sifatida emas, bcrypt xeshi ko'rinishida saqlanadi." },
-      { title: "Himoyalangan resurslar", text: "Har bir HR endpointi tasdiqlangan sessiyani talab qiladi." },
-      { title: "Faqat o'z ma'lumotlaringiz", text: "Egalik tekshiruvi faqat o'z ishlaringiz va nomzodlaringizni ko'rishingizni ta'minlaydi." },
+      { title: "Faqat siz ko'rasiz", text: "Vakansiyalar, nomzodlar va rezyumelar hisobingizga bog'langan — HR panelidagi har bir amal shuni tekshirib bajariladi." },
+      { title: "Tanish usulda kirish", text: "Email va parol yoki Google hisobi bilan kiring; parolni unutsangiz, email orqali tiklaysiz." },
+      { title: "Parolingizni hech kim o'qiy olmaydi", text: "Parollar ochiq matnda saqlanmaydi — ularni hatto biz ham ko'ra olmaymiz." },
+      { title: "Himoyalangan sessiyalar", text: "Kirish kalitlari qisqa muddat amal qiladi va har safar yangilanadi — eskisi qayta ishlamaydi." },
     ],
   },
   faq: {
@@ -324,10 +247,6 @@ export const uz: Dictionary = {
         a: "Rekruterlar, HR mutaxassislari va ishga qabul jamoalari uchun — vaqti-vaqti bilan xodim oladigan kompaniyalardan tortib bir nechta ochiq lavozimni boshqaradigan jamoalargacha.",
       },
       {
-        q: "YolLab'da nimalarni boshqarish mumkin?",
-        a: "Vakansiyalar va ularning talablari, ariza shakllari va ochiq havolalari, nomzodlar va rezyumelari, rezyume tahlili natijalari, suhbatlar va har bir nomzodning holati. Boshqaruv paneli va tahlil sahifasi faollikni umumlashtiradi.",
-      },
-      {
         q: "Rezyume tahlili qanday ishlaydi?",
         a: "Rezyume matni vakansiya talab qiladigan ko'nikmalar va tajriba bilan solishtiriladi. Siz moslik foizi, mos va yetishmayotgan ko'nikmalar ro'yxati, qisqa xulosa va ishga olish tavsiyasini olasiz. Bu baholash uchun boshlang'ich nuqta — qaror har doim sizniki.",
       },
@@ -336,28 +255,12 @@ export const uz: Dictionary = {
         a: "Yo'q. YolLab kundalik HR vazifalari atrofida qurilgan: vakansiya yaratish, nomzodlarni ko'rib chiqish va suhbat belgilash. Email va jadvallardan foydalana olsangiz, YolLab'dan ham foydalana olasiz.",
       },
       {
-        q: "Bir nechta vakansiyani boshqarsa bo'ladimi?",
-        a: "Ha. O'zingizga kerakli miqdordagi vakansiyalarni yaratib boshqarishingiz mumkin — har birining o'z talablari, ariza shakli va nomzodlari bor.",
-      },
-      {
-        q: "Nomzodning holatini o'zgartirsa bo'ladimi?",
-        a: "Ha. Har bir nomzodning ishga qabul holati bor va u jarayonda oldinga siljigani sari yangilanadi, suhbatlar esa yonida rejalashtiriladi va kuzatiladi.",
-      },
-      {
         q: "Hisobim himoyalanganmi?",
-        a: "Ha. Parollar bcrypt xeshi sifatida saqlanadi, sessiyalar JWT kirish tokenlari va bir martalik yangilash tokenlaridan foydalanadi, har bir HR resursi esa tizimga kirgan foydalanuvchiga tegishli ekani tekshiriladi. Google orqali kirish va unutilgan parolni email orqali tiklash ham mumkin.",
-      },
-      {
-        q: "Qorong'i mavzu bormi?",
-        a: "Ha. Bu sayt ham, HR ish maydoni ham yorug' va qorong'i mavzularni qo'llab-quvvatlaydi va tizim sozlamasiga avtomatik moslasha oladi.",
+        a: "Ha. Parollar ochiq matnda saqlanmaydi, kirish sessiyalari qisqa muddatli va xavfsiz yangilanadi, vakansiya va nomzodlaringizni esa faqat sizning hisobingiz ko'radi. Google orqali kirish va unutilgan parolni email orqali tiklash ham mumkin.",
       },
       {
         q: "Tilni o'zgartirsa bo'ladimi?",
         a: "Ha. Navigatsiya panelidagi til tanlagich orqali o'zbek (lotin va kirill), rus va ingliz tillari o'rtasida almashing.",
-      },
-      {
-        q: "Jamoa bilan qanday bog'lanish mumkin?",
-        a: "Ushbu sahifa pastidagi aloqa bo'limidan foydalaning.",
       },
       {
         q: "Men nomzodman. Arizamni qanday kuzataman?",
@@ -415,7 +318,6 @@ export const uz: Dictionary = {
     features: "Imkoniyatlar",
     howItWorks: "Qanday ishlaydi",
     analytics: "Tahlil",
-    about: "Kimlar uchun",
     contact: "Aloqa",
     faq: "Savollar",
     privacy: "Maxfiylik siyosati",

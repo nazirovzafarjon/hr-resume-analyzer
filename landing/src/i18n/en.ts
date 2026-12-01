@@ -65,15 +65,6 @@ export const en = {
       { name: "Laylo S.", role: "HR Specialist", status: "New" },
     ],
   },
-  trust: {
-    label: "What YolLab gives your team",
-    items: [
-      { title: "AI-assisted resume analysis", text: "Resumes scored against each job's requirements" },
-      { title: "Centralized candidates", text: "Every application in one organized workspace" },
-      { title: "Clear hiring workflow", text: "Statuses and interviews tracked per candidate" },
-      { title: "Data-driven decisions", text: "Dashboards built from your own hiring activity" },
-    ],
-  },
   features: {
     eyebrow: "For companies",
     title: "Everything your hiring workflow needs, in one place",
@@ -128,6 +119,7 @@ export const en = {
         text: "Date, time, duration and the meeting link, as soon as an interview is scheduled.",
       },
     ],
+    note: "AI assists the hiring team; it does not make hiring decisions. Candidates see their progress and resume fit — not internal recruiter notes, and not a guaranteed explanation of every decision.",
     primary: "Create candidate account",
     secondary: "Sign in to candidate portal",
     sample: {
@@ -161,30 +153,6 @@ export const en = {
       match: "78%",
     },
   },
-  transparency: {
-    eyebrow: "Transparent hiring",
-    title: "No more wondering what happened to your application",
-    subtitle: "The same process HR runs in its workspace is reflected, in plain language, in the candidate's portal.",
-    items: [
-      {
-        title: "Track your application",
-        text: "Every application you submit while signed in appears in one list.",
-      },
-      {
-        title: "Know where you are",
-        text: "Friendly statuses and a timeline instead of silence.",
-      },
-      {
-        title: "See relevant feedback",
-        text: "A neutral comparison of your resume with the job's requirements.",
-      },
-      {
-        title: "Know when an interview is scheduled",
-        text: "Interview details appear the moment HR schedules one.",
-      },
-    ],
-    note: "AI assists the hiring team; it does not make hiring decisions. Candidates see their progress and resume fit — not internal recruiter notes, and not a guaranteed explanation of every decision.",
-  },
   how: {
     eyebrow: "How it works",
     title: "From vacancy to decision in four steps",
@@ -194,19 +162,6 @@ export const en = {
       { title: "Collect applications", text: "Share the job's application link. Candidates submit their details and resume." },
       { title: "Analyze candidates", text: "Resumes are evaluated against the job's requirements with a clear match breakdown." },
       { title: "Move through hiring", text: "Review candidates, schedule interviews and update hiring status." },
-    ],
-  },
-  workflow: {
-    eyebrow: "Recruitment journey",
-    title: "One connected path from job to hire",
-    subtitle: "Each stage feeds the next, so nothing gets lost between a vacancy and a decision.",
-    stages: [
-      { title: "Job", text: "Vacancy and requirements" },
-      { title: "Application", text: "Form and resume submitted" },
-      { title: "Resume analysis", text: "Match against requirements" },
-      { title: "Candidate review", text: "Shortlist and compare" },
-      { title: "Interview", text: "Schedule and record outcome" },
-      { title: "Hiring decision", text: "Made by your team" },
     ],
     note: "YolLab supports your decisions — it never makes them for you. Your team stays in control at every step.",
   },
@@ -254,37 +209,6 @@ export const en = {
       recommendation: "Hire",
     },
   },
-  solutions: {
-    eyebrow: "Who it's for",
-    title: "Built for the people who run hiring",
-    subtitle: "Whether you hire occasionally or every week, YolLab gives your process structure without adding complexity.",
-    items: [
-      {
-        title: "Recruiters",
-        text: "Manage several vacancies and candidate pipelines at once, and spend less time on first-pass resume screening.",
-      },
-      {
-        title: "HR teams",
-        text: "Centralize recruitment activity and candidate information so the whole team works from the same picture.",
-      },
-      {
-        title: "Growing companies",
-        text: "Introduce an organized hiring workflow early, without heavy enterprise tooling or long onboarding.",
-      },
-    ],
-  },
-  benefits: {
-    eyebrow: "Benefits",
-    title: "Less busywork. More clarity.",
-    items: [
-      { title: "Less repetitive work", text: "Automated resume analysis takes over the first read." },
-      { title: "Organized candidates", text: "Applications, resumes and notes live in one place." },
-      { title: "Clearer workflows", text: "Every candidate has a visible status and next step." },
-      { title: "Faster resume review", text: "Start from matched and missing skills, not a blank page." },
-      { title: "Centralized information", text: "No more searching across email threads and files." },
-      { title: "Better visibility", text: "Dashboards show what is happening across your hiring." },
-    ],
-  },
   analytics: {
     eyebrow: "Analytics",
     title: "Understand your recruitment at a glance",
@@ -306,13 +230,12 @@ export const en = {
   security: {
     eyebrow: "Security",
     title: "Your hiring data stays yours",
-    subtitle: "Protection is built into how accounts and data work — here is exactly what is in place today.",
+    subtitle: "Protection is built into the product itself — here is what is in place today.",
     items: [
-      { title: "Secure authentication", text: "Sign in with email and password or with your Google account." },
-      { title: "Token-based sessions", text: "JWT access tokens with short lifetimes and single-use refresh tokens." },
-      { title: "Hashed passwords", text: "Passwords are stored as bcrypt hashes, never as plain text." },
-      { title: "Protected resources", text: "Every HR endpoint requires an authenticated session." },
-      { title: "Per-user data access", text: "Ownership checks ensure you only see your own jobs and candidates." },
+      { title: "Only you see your data", text: "Vacancies, candidates and resumes belong to your account — every action in the HR workspace checks that before it runs." },
+      { title: "Familiar sign-in", text: "Sign in with email and password or your Google account; forgot the password? Reset it by email." },
+      { title: "Passwords no one can read", text: "Passwords are never stored as plain text — not even we can see yours." },
+      { title: "Protected sessions", text: "Sign-in keys are short-lived and replaced on every renewal — an old one stops working." },
     ],
   },
   faq: {
@@ -329,10 +252,6 @@ export const en = {
         a: "It is designed for recruiters, HR specialists and hiring teams — from companies that hire occasionally to teams managing several open positions at once.",
       },
       {
-        q: "What can I manage with YolLab?",
-        a: "Job vacancies and their requirements, application forms and their public links, candidates and their resumes, resume analysis results, interviews and each candidate's hiring status. A dashboard and analytics page summarize the activity.",
-      },
-      {
         q: "How does resume analysis work?",
         a: "The resume text is compared with the skills and experience the job requires. You get a match percentage, the lists of matched and missing skills, a short summary and a hiring recommendation. The result is a starting point for your review — the decision is always yours.",
       },
@@ -341,28 +260,12 @@ export const en = {
         a: "No. YolLab is built around everyday HR tasks: creating jobs, reviewing candidates and scheduling interviews. If you can use email and spreadsheets, you can use YolLab.",
       },
       {
-        q: "Can I manage multiple vacancies?",
-        a: "Yes. You can create and manage as many of your own jobs as you need, each with its own requirements, application form and candidates.",
-      },
-      {
-        q: "Can I change a candidate's hiring status?",
-        a: "Yes. Each candidate has a hiring status that you can update as they move through your process, and interviews can be scheduled and tracked alongside it.",
-      },
-      {
         q: "Is my account protected?",
-        a: "Yes. Passwords are stored as bcrypt hashes, sessions use JWT access tokens with single-use refresh tokens, and every HR resource checks that it belongs to the signed-in user. You can also sign in with Google and reset a forgotten password by email.",
-      },
-      {
-        q: "Can I use dark mode?",
-        a: "Yes. Both this site and the HR workspace support light and dark themes, and can follow your system setting automatically.",
+        a: "Yes. Passwords are never stored as plain text, sign-in sessions are short-lived and renewed securely, and only your account can see your vacancies and candidates. You can also sign in with Google and reset a forgotten password by email.",
       },
       {
         q: "Can I change the language?",
         a: "Yes. Use the language selector in the navigation bar to switch between Uzbek (Latin and Cyrillic), Russian and English.",
-      },
-      {
-        q: "How can I contact the team?",
-        a: "Use the contact section at the bottom of this page.",
       },
       {
         q: "I'm a candidate. How do I track my application?",
@@ -420,7 +323,6 @@ export const en = {
     features: "Features",
     howItWorks: "How it works",
     analytics: "Analytics",
-    about: "Who it's for",
     contact: "Contact",
     faq: "FAQ",
     privacy: "Privacy Policy",

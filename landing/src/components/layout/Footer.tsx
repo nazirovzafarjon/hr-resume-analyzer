@@ -19,7 +19,6 @@ export default function Footer() {
     {
       title: t.footer.company,
       links: [
-        { href: `${homeHref}#solutions`, label: t.footer.about },
         { href: `${homeHref}#contact`, label: t.footer.contact },
         { href: `${homeHref}#faq`, label: t.footer.faq },
       ],
