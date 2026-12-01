@@ -5,7 +5,7 @@ import VideoGuide from "../components/sections/VideoGuide";
 import ResumeAnalysis from "../components/sections/ResumeAnalysis";
 import AnalyticsPreview from "../components/sections/AnalyticsPreview";
 import ForCandidates from "../components/sections/ForCandidates";
-import Security from "../components/sections/Security";
+import Trust from "../components/sections/Trust";
 import Faq from "../components/sections/Faq";
 import Contact from "../components/sections/Contact";
 import FinalCta from "../components/sections/FinalCta";
@@ -15,9 +15,10 @@ import { useI18n } from "../i18n";
 
 /**
  * One story per section, in reading order: what companies get, how it works,
- * the product on video, two close-ups, the candidate side, then trust and
- * contact. Sections alternate `section` / `section--alt` backgrounds in this
- * order, so moving one means swapping the modifier on its neighbours too.
+ * the product on video, two close-ups, the candidate side, why to trust it
+ * (with the early-access invite), questions and contact. Sections alternate
+ * `section` / `section--alt` backgrounds in this order, so moving one means
+ * swapping the modifier on its neighbours too.
  */
 export default function LandingPage() {
   const { t } = useI18n();
@@ -33,7 +34,7 @@ export default function LandingPage() {
       <ResumeAnalysis />
       <AnalyticsPreview />
       <ForCandidates />
-      <Security />
+      <Trust />
       <Faq />
       <Contact />
       <FinalCta />
