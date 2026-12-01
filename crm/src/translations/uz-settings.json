@@ -11,10 +11,10 @@
     "themeDark": "Qorong'u",
     "themeSystem": "Tizim",
     "languages": {
-      "uz": "O'zbekcha",
-      "en": "English",
-      "ru": "Русский",
-      "kiril": "Ўзбекча"
+      "uz": "O'zbek tili (lotin)",
+      "en": "Ingliz tili",
+      "ru": "Rus tili",
+      "kiril": "O'zbek tili (kirill)"
     },
     "saveChanges": "O'zgarishlarni saqlash",
     "saving": "Saqlanmoqda...",
