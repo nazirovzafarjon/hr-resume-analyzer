@@ -21,6 +21,8 @@ import * as authService from "../../services/authService";
 import VerifyEmailPage from "./VerifyEmailPage";
 import RegisterPage from "./RegisterPage";
 import { LocationProbe, fakeJwt, renderWithProviders } from "../../test/utils";
+import { LANGUAGE_STORAGE_KEY } from "../../contexts/languageStorage";
+import uzAuth from "../../translations/uz-auth.json";
 
 const mocked = vi.mocked(authService);
 
@@ -116,6 +118,23 @@ describe("VerifyEmailPage (OTP)", () => {
     ).toBeTruthy();
   });
 
+  it("falls back to the translated delivery notice when the server gave no reason", async () => {
+    renderWithProviders(<VerifyEmailPage />, {
+      path: {
+        pathname: "/verify-email",
+        state: { email: "jane@example.com", emailDeliveryFailed: true, emailDeliveryError: null },
+      },
+    });
+
+    // The catalogs load after the first render; the notice must still resolve.
+    expect(
+      await screen.findByText(
+        "We couldn't send the verification email. Use Resend Code to try again.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("auth.emailDeliveryFailed")).toBeNull();
+  });
+
   it("displays actionable error and does not start cooldown when resend fails with 502", async () => {
     const { ApiError } = await import("../../utils/apiError");
     mocked.resendVerification.mockRejectedValue(
@@ -150,6 +169,7 @@ describe("VerifyEmailPage (OTP)", () => {
       name: /It's me — Complete Registration/i,
     });
     expect(confirmBtn).toBeTruthy();
+    expect(screen.getByText(/automated link scanners/i)).toBeTruthy();
 
     fireEvent.click(confirmBtn);
 
@@ -198,7 +218,9 @@ describe("RegisterPage email verification (Two-Phase Flow)", () => {
     expect(
       await screen.findByText(/Please verify your email to continue/i),
     ).toBeTruthy();
-    expect(screen.getByText(/jane@example\.com/)).toBeTruthy();
+    expect(screen.getByText(/We've sent a verification link to/i)).toBeTruthy();
+    // The address stays bold inside the translated sentence.
+    expect(screen.getByText("jane@example.com").tagName).toBe("STRONG");
 
     // User can choose to navigate to manual 6-digit code entry
     const manualBtn = screen.getByRole("button", {
@@ -273,6 +295,42 @@ describe("RegisterPage email verification (Two-Phase Flow)", () => {
     ).toBeTruthy();
     // ...but the UI never claims a link was delivered.
     expect(screen.queryByText(/We've sent a verification link/i)).toBeNull();
+    expect(screen.getByText(/We couldn't send a verification link to/i)).toBeTruthy();
+    expect(screen.getByText("jane@example.com").tagName).toBe("STRONG");
+  });
+
+  it("shows the verification sentence in the chosen language", async () => {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, "uz");
+    mocked.register.mockResolvedValue({
+      message: "Registration initiated. Verification email sent.",
+      email: "jane@example.com",
+      requires_verification: true,
+      verification_email_sent: true,
+      email_delivery_error: null,
+    });
+    renderWithProviders(<RegisterPage />, { path: "/register" });
+
+    const { auth } = uzAuth;
+    fireEvent.change(await screen.findByLabelText(auth.name), {
+      target: { value: "Jane Doe" },
+    });
+    fireEvent.change(screen.getByLabelText(auth.email), {
+      target: { value: "jane@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText(auth.password), {
+      target: { value: "StrongPass123" },
+    });
+    fireEvent.change(screen.getByLabelText(auth.confirmPassword), {
+      target: { value: "StrongPass123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: auth.register }));
+
+    // Uzbek puts the address first; it is still bold, in its own place.
+    const email = await screen.findByText("jane@example.com");
+    expect(email.tagName).toBe("STRONG");
+    const [before, after] = auth.verificationLinkSent.split("{email}");
+    expect(email.parentElement?.textContent).toBe(`${before}jane@example.com${after}`);
+    expect(screen.queryByText(/verification link/i)).toBeNull();
   });
 });
 

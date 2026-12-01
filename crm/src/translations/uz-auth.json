@@ -83,6 +83,9 @@
     "confirmEmailTitle": "Emailingizni tasdiqlang",
     "confirmEmailSubtitle": "Bu siz ekanligingizni tasdiqlash va ro'yxatdan o'tishni yakunlash uchun quyidagi tugmani bosing.",
     "confirmItsMeButton": "Bu menman — ro'yxatdan o'tishni yakunlash",
+    "verificationLinkSent": "Tasdiqlash havolasini {email} manziliga yubordik. Pochta qutingizni tekshiring va bu siz ekanligingizni tasdiqlab, hisobingizni faollashtirish uchun havolani bosing.",
+    "verificationLinkNotSent": "Tasdiqlash havolasini {email} manziliga hali yubora olmadik. Uni qayta so'rash uchun quyidagi «Kodni qayta yuborish» tugmasini bosing.",
+    "confirmLinkScannerNotice": "Hisobingizni yaratishni yakunlash uchun quyidagi tasdiqlash tugmasini bosing. Bu qadam sizni havolalarni avtomatik ochadigan skanerlardan himoya qiladi.",
     "footerNote": "Barcha huquqlar himoyalangan."
   },
   "workspace": {
