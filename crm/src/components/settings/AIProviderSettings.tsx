@@ -19,6 +19,7 @@ import {
   testAIProvider,
 } from "../../services/settingsService";
 import { getErrorMessage } from "../../utils/apiError";
+import { formatDate } from "../../utils/date";
 import type { AIProviderInput, AIProviderName, AIProviderSettings } from "../../types/user";
 
 const PROVIDER_LABELS: Record<AIProviderName, string> = {
@@ -101,8 +102,8 @@ export default function AIProviderSettings() {
     else if (/\s/.test(model)) next.modelId = s("noSpaces");
     if (provider === "generic") {
       const url = baseUrl.trim();
-      if (!url) next.baseUrl = "Base URL is required.";
-      else if (!/^https:\/\//.test(url)) next.baseUrl = "Use https://";
+      if (!url) next.baseUrl = s("baseUrlRequired");
+      else if (!/^https:\/\//.test(url)) next.baseUrl = s("baseUrlHttps");
     }
     setErrors(next);
     if (Object.keys(next).length > 0 || !provider) return null;
@@ -184,11 +185,20 @@ export default function AIProviderSettings() {
             {s("requiredHint")}
           </p>
         )}
-        {!custom && status.daily_cv_limit != null && (
+        {!custom && (status.monthly_cv_limit != null || status.monthly_job_limit != null) && (
           <p className="alert alert--info" role="status">
             {s("freeTier", {
-              used: Math.min(status.cv_checks_used_today, status.daily_cv_limit),
-              limit: status.daily_cv_limit,
+              cvUsed:
+                status.monthly_cv_limit != null
+                  ? Math.min(status.cv_checks_used_this_month, status.monthly_cv_limit)
+                  : status.cv_checks_used_this_month,
+              cvLimit: status.monthly_cv_limit ?? "∞",
+              jobUsed:
+                status.monthly_job_limit != null
+                  ? Math.min(status.job_analyses_used_this_month, status.monthly_job_limit)
+                  : status.job_analyses_used_this_month,
+              jobLimit: status.monthly_job_limit ?? "∞",
+              resetsAt: status.quota_resets_at ? formatDate(status.quota_resets_at) : "—",
             })}
           </p>
         )}
@@ -233,11 +243,11 @@ export default function AIProviderSettings() {
 
         {provider === "generic" && (
           <TextInput
-            label={s("baseUrl") || "Base URL (required)"}
+            label={s("baseUrl")}
             value={baseUrl || ""}
             onChange={(v) => setBaseUrl(v)}
             placeholder="https://api.example.com/v1"
-            hint="HTTPS endpoint for the OpenAI-compatible API."
+            hint={s("baseUrlHint")}
             error={errors.baseUrl}
             autoComplete="off"
             required
