@@ -1,22 +1,19 @@
-import { Globe } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import Dropdown, { DropdownItem, DropdownLabel } from "./Dropdown";
-import { useLanguage, LANGUAGE_LABELS, type Language } from "../../contexts/LanguageContext";
-
-const LANGUAGES: Language[] = ["uz", "en", "ru", "kiril"];
-
-const LANGUAGE_CODES: Record<Language, string> = {
-  uz: "UZB",
-  en: "ENG",
-  ru: "RUS",
-  kiril: "KIRIL",
-};
+import LanguageFlag from "./LanguageFlag";
+import { useLanguage } from "../../contexts/LanguageContext";
+import { LANGUAGE_META, LANGUAGE_ORDER } from "../../contexts/languages";
 
 /**
- * Interface language selector. Switching re-renders the whole UI immediately —
- * no reload — and the choice is persisted by the language provider.
+ * Interface language selector: `[flag] UZ ⌄` in the bar, flag and native name
+ * for each option in the menu. Switching re-renders the whole UI immediately
+ * (no reload) and the language provider remembers the choice.
  */
-export default function LanguageSelector({ compact = false }: { compact?: boolean }) {
+export default function LanguageSelector() {
   const { language, setLanguage, t } = useLanguage();
+  const current = LANGUAGE_META[language];
+  // Contains the visible code too, so "click UZ" works for voice control.
+  const label = `${t("shell.selectLanguage")}: ${current.nativeName} (${current.shortCode})`;
 
   return (
     <Dropdown
@@ -25,27 +22,31 @@ export default function LanguageSelector({ compact = false }: { compact?: boolea
           type="button"
           className="language-selector-trigger"
           onClick={toggle}
-          aria-label={t("shell.selectLanguage")}
-          title={`${t("palette.groupLanguage")}: ${LANGUAGE_LABELS[language]}`}
+          aria-label={label}
+          title={label}
         >
-          <Globe size={17} aria-hidden="true" />
-          {!compact && <span>{LANGUAGE_LABELS[language]}</span>}
-          <span className="language-selector-code">{LANGUAGE_CODES[language]}</span>
+          <LanguageFlag flag={current.flag} />
+          <span className="language-selector-code">{current.shortCode}</span>
+          <ChevronDown size={14} className="language-selector-caret" aria-hidden="true" />
         </button>
       )}
     >
       <DropdownLabel>{t("palette.groupLanguage")}</DropdownLabel>
-      {LANGUAGES.map((code) => (
-        <DropdownItem
-          key={code}
-          role="menuitemradio"
-          checked={language === code}
-          onClick={() => setLanguage(code)}
-          meta={LANGUAGE_CODES[code]}
-        >
-          {LANGUAGE_LABELS[code]}
-        </DropdownItem>
-      ))}
+      {LANGUAGE_ORDER.map((code) => {
+        const meta = LANGUAGE_META[code];
+        return (
+          <DropdownItem
+            key={code}
+            role="menuitemradio"
+            checked={language === code}
+            icon={<LanguageFlag flag={meta.flag} />}
+            onClick={() => setLanguage(code)}
+          >
+            {/* Each name is in its own language: tell screen readers so. */}
+            <span lang={meta.htmlLang}>{meta.nativeName}</span>
+          </DropdownItem>
+        );
+      })}
     </Dropdown>
   );
 }
