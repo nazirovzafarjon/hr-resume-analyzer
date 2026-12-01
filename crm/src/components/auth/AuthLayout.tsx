@@ -44,7 +44,7 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
 
         <div className="auth-toolbar">
           <ThemeToggle />
-          <LanguageSelector compact />
+          <LanguageSelector />
         </div>
       </div>
 

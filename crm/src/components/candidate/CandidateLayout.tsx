@@ -78,7 +78,7 @@ export default function CandidateLayout({ children }: { children: ReactNode }) {
 
           <div className="portal-toolbar">
             <ThemeToggle />
-            <LanguageSelector compact />
+            <LanguageSelector />
             <span className="portal-avatar" aria-hidden="true">
               {image ? <img src={image} alt="" /> : initials(profile?.full_name ?? "")}
             </span>

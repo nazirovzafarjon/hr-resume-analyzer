@@ -1,56 +1,37 @@
-import { Monitor, Moon, Sun } from "lucide-react";
-import Dropdown, { DropdownItem, DropdownLabel } from "./Dropdown";
-import { useTheme, type Theme as ThemePreference } from "../../contexts/ThemeContext";
+import { Moon, Sun } from "lucide-react";
+import { useTheme } from "../../contexts/ThemeContext";
 import { useLanguage } from "../../contexts/LanguageContext";
-import { translateOr } from "../../utils/statusLabels";
-
-const OPTIONS: { value: ThemePreference; icon: typeof Sun }[] = [
-  { value: "light", icon: Sun },
-  { value: "dark", icon: Moon },
-  { value: "system", icon: Monitor },
-];
 
 /**
- * Theme selector (Light / Dark / System). The active preference is marked with
- * `menuitemradio` semantics so screen readers announce the current choice.
+ * One-click Light ⇄ Dark switch.
+ *
+ * The icon shows the theme on screen now (`resolvedTheme`), not the stored
+ * preference: with "System" on a dark OS it is the moon. A click always
+ * stores an explicit light or dark choice; "System" stays available in
+ * Settings → Appearance and in the command palette.
+ *
+ * The accessible name says what a press will do ("Switch to light theme"),
+ * which also tells the current state. There is deliberately no aria-pressed:
+ * a label that changes with the state and a pressed state would contradict
+ * each other.
  */
 export default function ThemeToggle() {
-  const { theme, resolvedTheme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const { t } = useLanguage();
 
-  const ActiveIcon = theme === "dark" ? Moon : theme === "light" ? Sun : Monitor;
+  const isDark = resolvedTheme === "dark";
+  const label = t(isDark ? "appearance.switchToLight" : "appearance.switchToDark");
+  const Icon = isDark ? Moon : Sun;
 
   return (
-    <Dropdown
-      trigger={({ toggle }) => (
-        <button
-          type="button"
-          className="header-icon-button"
-          onClick={toggle}
-          aria-label={t("appearance.title")}
-          title={t("appearance.title")}
-        >
-          <ActiveIcon size={18} aria-hidden="true" />
-        </button>
-      )}
+    <button
+      type="button"
+      className="header-icon-button theme-toggle"
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+      aria-label={label}
+      title={label}
     >
-      <DropdownLabel>{t("appearance.title")}</DropdownLabel>
-      {OPTIONS.map(({ value, icon: Icon }) => (
-        <DropdownItem
-          key={value}
-          role="menuitemradio"
-          checked={theme === value}
-          icon={<Icon size={16} />}
-          onClick={() => setTheme(value)}
-          meta={
-            theme === "system" && value === "system"
-              ? translateOr(t, `theme.${resolvedTheme}`, resolvedTheme)
-              : undefined
-          }
-        >
-          {translateOr(t, `theme.${value}`, value)}
-        </DropdownItem>
-      ))}
-    </Dropdown>
+      <Icon size={18} aria-hidden="true" />
+    </button>
   );
 }

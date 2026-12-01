@@ -1,8 +1,11 @@
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react";
 import { telegramLanguage } from "../telegram/miniApp";
 import { LANGUAGE_STORAGE_KEY, storedLanguage } from "./languageStorage";
+import { TRANSLATION_NAMESPACES } from "../translations/namespaces";
+import { LANGUAGE_LABELS, LANGUAGE_META, type Language } from "./languages";
+import { writePreference } from "./preferenceStorage";
 
-export type Language = "uz" | "en" | "ru" | "kiril";
+export type { Language };
 
 type SetLanguageOptions = {
   /**
@@ -20,13 +23,6 @@ type LanguageContextValue = {
 };
 
 const LanguageContext = createContext<LanguageContextValue | undefined>(undefined);
-
-const LANGUAGE_LABELS: Record<Language, string> = {
-  uz: "O'zbekcha",
-  en: "English",
-  ru: "Русский",
-  kiril: "Ўзбекча",
-};
 
 function getPreferredLanguage(): Language {
   if (typeof window !== "undefined") {
@@ -96,26 +92,9 @@ function deepMerge(
 
 async function loadAllTranslations(): Promise<TranslationModules> {
   try {
-    const files = [
-      "", // base: app name, nav
-      "-ui", // shell, status labels, palette, toasts, settings extras
-      "-auth",
-      "-dashboard",
-      "-jobs",
-      "-applications",
-      "-candidates",
-      "-interviews",
-      "-analytics",
-      "-settings",
-      "-common",
-      "-admin", // admin console
-      "-portal", // Candidate Portal
-      "-support", // Help Center chat
-    ];
-
     const loadLangModule = async (lang: Language) => {
       const modules = await Promise.all(
-        files.map(suffix => import(`../translations/${lang}${suffix}.json`).then(m => m.default))
+        TRANSLATION_NAMESPACES.map(suffix => import(`../translations/${lang}${suffix}.json`).then(m => m.default))
       );
 
       // Deep-merge all modules into one object (see deepMerge doc comment —
@@ -168,14 +147,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   // Keep the document language in sync (screen readers, spellcheck, hyphenation).
   useEffect(() => {
     if (typeof document === "undefined") return;
-    document.documentElement.lang =
-      language === "kiril" ? "uz-Cyrl" : language === "uz" ? "uz" : language;
+    document.documentElement.lang = LANGUAGE_META[language].htmlLang;
   }, [language]);
 
   const setLanguage = useCallback((lang: Language, options?: SetLanguageOptions) => {
     setLanguageState(lang);
-    if (options?.persist !== false && typeof localStorage !== "undefined") {
-      localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
+    if (options?.persist !== false) {
+      writePreference(LANGUAGE_STORAGE_KEY, lang);
     }
   }, []);
 

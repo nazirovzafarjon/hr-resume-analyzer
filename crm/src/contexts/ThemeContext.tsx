@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { getMiniApp, matchTelegramChrome } from "../telegram/miniApp";
+import { readPreference, writePreference } from "./preferenceStorage";
 
 export type Theme = "light" | "dark" | "system";
 
@@ -13,14 +14,10 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 const THEME_STORAGE_KEY = "resume-analyzer-theme";
 
+/** The stored preference, or "system" when there is none or it is not a known value. */
 function getPreferredTheme(): Theme {
-  if (typeof window !== "undefined") {
-    const stored = localStorage.getItem(THEME_STORAGE_KEY);
-    if (stored === "light" || stored === "dark" || stored === "system") {
-      return stored;
-    }
-  }
-  return "system";
+  const stored = readPreference(THEME_STORAGE_KEY);
+  return stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
 }
 
 function resolveTheme(theme: Theme): "light" | "dark" {
@@ -84,9 +81,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const setTheme = (newTheme: Theme) => {
     setThemeState(newTheme);
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(THEME_STORAGE_KEY, newTheme);
-    }
+    writePreference(THEME_STORAGE_KEY, newTheme);
   };
 
   return (

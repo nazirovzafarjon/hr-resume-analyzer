@@ -186,7 +186,9 @@
       "currentPassword": "Joriy parol",
       "newPassword": "Yangi parol",
       "changePassword": "Parolni almashtirish",
-      "passwordChanged": "Parol almashtirildi"
+      "passwordChanged": "Parol almashtirildi",
+      "googleOnlyTitle": "Kirish Google hisobiga bog'langan",
+      "googleOnlyNotice": "Siz Google orqali ro'yxatdan o'tgansiz, shuning uchun almashtiriladigan parol yo'q. Qo'shimcha kirish usuli kerak bo'lsa, kirish sahifasidagi «Parolni unutdingizmi?» havolasi orqali parol qo'shing. Google tugmasi baribir ishlayveradi."
     },
     "auth": {
       "loginTitle": "Nomzodlar uchun kirish",

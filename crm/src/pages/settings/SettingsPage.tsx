@@ -306,10 +306,10 @@ export default function SettingsPage() {
   ];
 
   const languages: { key: Language; name: string; nativeName: string }[] = [
-    { key: "uz", name: "Uzbek (Latin)", nativeName: "O'zbekcha" },
-    { key: "en", name: "English", nativeName: "English" },
-    { key: "ru", name: "Russian", nativeName: "Русский" },
-    { key: "kiril", name: "Uzbek (Cyrillic)", nativeName: "Ўзбекча" },
+    { key: "uz", name: t("settings.languages.uz"), nativeName: "O'zbekcha" },
+    { key: "en", name: t("settings.languages.en"), nativeName: "English" },
+    { key: "ru", name: t("settings.languages.ru"), nativeName: "Русский" },
+    { key: "kiril", name: t("settings.languages.kiril"), nativeName: "Ўзбекча" },
   ];
 
   return (
