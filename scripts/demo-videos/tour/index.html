@@ -1,0 +1,108 @@
+<!doctype html>
+<!--
+  The product-tour composition: a 1920x1080 stage that render.mjs steps through
+  frame by frame (window.__tour.seek(t) → screenshot). Nothing here animates on
+  its own; every property is a pure function of time, so renders are exact and
+  repeatable. Open index.html?lang=ru&t=42 through render.mjs --serve to look
+  at a single moment.
+-->
+<html lang="uz">
+  <head>
+    <meta charset="utf-8" />
+    <title>YolLab product tour</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="tour.css" />
+  </head>
+  <body>
+    <div id="stage">
+      <div id="bg">
+        <div class="glow g1"></div>
+        <div class="glow g2"></div>
+        <div class="glow g3"></div>
+        <div class="grid"></div>
+      </div>
+
+      <div id="tiles"></div>
+
+      <div id="scene3d">
+        <div id="tilt">
+          <div id="world">
+            <div id="window">
+              <div class="titlebar">
+                <span class="dots"><i></i><i></i><i></i></span>
+                <span class="url"><svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 0 1 6 0v3H9Z"/></svg><span id="url-text">app.yollab.uz</span></span>
+              </div>
+              <div id="screen">
+                <div id="shots"></div>
+                <div id="typing"></div>
+                <div id="ai"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="spot"></div>
+      <div id="callout"><span class="dot"></span><span class="line"></span><div class="box"></div></div>
+      <div id="phone">
+        <div class="phone-body">
+          <div class="phone-screen"><img id="phone-img" alt="" /><div class="island"></div><div class="status"><b>9:41</b><span></span></div></div>
+        </div>
+      </div>
+      <div id="notify">
+        <div class="app-icon"></div>
+        <div class="n-body">
+          <div class="n-head"><b class="n-title"></b><span class="n-now"></span></div>
+          <div class="n-heading"></div>
+          <div class="n-line"></div>
+        </div>
+      </div>
+      <div id="dragfile"><span class="doc"></span><span class="name"></span></div>
+      <div id="ripples"></div>
+      <div id="cursor">
+        <svg viewBox="0 0 32 32" width="34" height="34"><path d="M6 3.5 25.5 17.6l-8.4 1.4 4.9 9.3-3.9 2-4.9-9.4L6 27.1Z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div id="chapter-tag"><span class="num"></span><span class="label"></span></div>
+      <div id="progress"></div>
+      <div id="caption"><span class="num"></span><span class="txt"></span></div>
+
+      <div id="card">
+        <div class="panel p1"></div>
+        <div class="panel p2"></div>
+        <div class="content">
+          <div class="big-num"></div>
+          <div class="kicker"></div>
+          <h1 class="title"></h1>
+          <div class="bar"></div>
+        </div>
+      </div>
+
+      <div id="intro">
+        <div class="logo">
+          <svg class="mark" viewBox="0 0 64 64" width="168" height="168">
+            <g class="page"><path fill="#f97316" fill-rule="evenodd" d="M18 10H41L50 19V50C50 52.21 48.21 54 46 54H18C15.79 54 14 52.21 14 50V14C14 11.79 15.79 10 18 10ZM19 21H28L32 29L36 21H45L36.5 38V49H27.5V38Z"/></g>
+            <path class="fold" fill="#c2410c" d="M41 10V19H50Z"/>
+          </svg>
+          <svg class="word" viewBox="140 20 320 84" width="560" height="147"><g class="yol"></g><g class="lab"></g></svg>
+        </div>
+        <div class="tagline"></div>
+        <div class="chip"></div>
+      </div>
+
+      <div id="outro">
+        <svg class="mark" viewBox="0 0 64 64" width="120" height="120">
+          <path fill="#f97316" fill-rule="evenodd" d="M18 10H41L50 19V50C50 52.21 48.21 54 46 54H18C15.79 54 14 52.21 14 50V14C14 11.79 15.79 10 18 10ZM19 21H28L32 29L36 21H45L36.5 38V49H27.5V38Z"/>
+          <path fill="#c2410c" d="M41 10V19H50Z"/>
+        </svg>
+        <h1 class="title"></h1>
+        <div class="cta"><span class="label"></span><span class="url">yollab.uz</span></div>
+        <div class="chips"></div>
+      </div>
+    </div>
+
+    <script src="copy.js"></script>
+    <script src="engine.js"></script>
+    <script src="story.js"></script>
+  </body>
+</html>

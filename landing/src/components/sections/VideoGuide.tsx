@@ -1,148 +1,273 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowRight, Play } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import SectionHeader from "../ui/SectionHeader";
 import { useI18n } from "../../i18n";
+import tour from "./product-tour.json";
 
 /**
- * One recorded walkthrough per HR-panel menu (scripts/demo-videos). Files live
- * in public/videos/<id>.mp4 with a <id>.jpg poster; the order here matches
- * `t.videoGuide.videos`.
+ * The product tour (scripts/demo-videos/tour): one motion-designed video per
+ * landing language in public/videos/tour/, all on the same timeline, so the
+ * chapter times in product-tour.json fit every language and switching the
+ * language picks up at the same moment.
  */
-const VIDEOS = [
-  { id: "01-boshqaruv-paneli", group: 0, duration: "0:43" },
-  { id: "02-vakansiya-yaratish", group: 1, duration: "1:17" },
-  { id: "03-ishlar", group: 1, duration: "0:42" },
-  { id: "04-arizalar", group: 1, duration: "0:52" },
-  { id: "05-ai-tahlil", group: 1, duration: "0:48" },
-  { id: "06-nomzodlar", group: 1, duration: "0:35" },
-  { id: "07-suhbatlar", group: 1, duration: "0:42" },
-  { id: "08-tahlil", group: 2, duration: "0:35" },
-  { id: "09-sozlamalar", group: 3, duration: "0:43" },
-] as const;
+const CHAPTERS = tour.chapters;
+const DURATION = tour.duration;
+
+const RESUME_KEY = "yollab-tour-position";
+
+const chapterEnd = (i: number) => (i + 1 < CHAPTERS.length ? CHAPTERS[i + 1] : DURATION);
+
+function clock(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Visitors who asked for less motion or less data get no autoplay. */
+function autoplayAllowed(): boolean {
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return false;
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  return !connection?.saveData;
+}
 
 /**
- * "See it in the product": a tab per CRM menu and one player. Only the chosen
- * video has a source and it uses preload="none", so nothing heavier than a
- * poster image loads until the visitor presses play.
+ * "See it in the product": the tour video with a chapter list. Not even the
+ * poster loads until the player comes near the viewport; it then plays muted
+ * while in view (the video has no sound) and pauses when scrolled away. A
+ * chapter button jumps to that part; a pause by the visitor stops autoplay.
  */
 export default function VideoGuide() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const copy = t.videoGuide;
-  const [active, setActive] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  // Keep playing across tabs only once the visitor has started a video.
-  const engaged = useRef(false);
+  const screenRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [time, setTime] = useState(0);
 
-  const current = VIDEOS[active];
-  const item = copy.videos[active];
+  const userPaused = useRef(false);
+  const autoPausing = useRef(false);
+  const inView = useRef(false);
+  // Position to apply once the video has loaded (a chapter chosen early, a
+  // deep link or a language switch).
+  const pending = useRef<{ at: number; play: boolean } | null>(null);
 
-  // A new video element mounts per tab (keyed by id); keep playing if the
-  // visitor was already watching.
+  const src = `/videos/tour/yollab-tour-${language}.mp4`;
+  const poster = `/videos/tour/yollab-tour-${language}.jpg`;
+
+  let active = 0;
+  CHAPTERS.forEach((start, i) => {
+    if (time >= start - 0.05) active = i;
+  });
+
+  const play = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = true;
+    video.play().catch(() => {});
+  }, []);
+
+  // Load near the viewport, play in view, pause out of view.
   useEffect(() => {
-    if (engaged.current) videoRef.current?.play().catch(() => {});
-  }, [active]);
-
-  function select(index: number, focus = false) {
-    const next = (index + VIDEOS.length) % VIDEOS.length;
-    setActive(next);
-    if (focus) tabRefs.current[next]?.focus();
-  }
-
-  function onTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const keys: Record<string, number> = {
-      ArrowDown: index + 1,
-      ArrowRight: index + 1,
-      ArrowUp: index - 1,
-      ArrowLeft: index - 1,
-      Home: 0,
-      End: VIDEOS.length - 1,
+    const screen = screenRef.current;
+    if (!screen || typeof IntersectionObserver === "undefined") {
+      setLoaded(true);
+      return;
+    }
+    const near = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setLoaded(true);
+          near.disconnect();
+        }
+      },
+      { rootMargin: "400px 0px" },
+    );
+    const visible = new IntersectionObserver(
+      ([entry]) => {
+        const video = videoRef.current;
+        inView.current = entry.intersectionRatio >= 0.55;
+        if (!video) return;
+        if (inView.current && video.paused && !userPaused.current && autoplayAllowed()) play();
+        else if (entry.intersectionRatio < 0.2 && !video.paused) {
+          autoPausing.current = true;
+          video.pause();
+        }
+      },
+      { threshold: [0, 0.2, 0.55, 0.8] },
+    );
+    near.observe(screen);
+    visible.observe(screen);
+    return () => {
+      near.disconnect();
+      visible.disconnect();
     };
-    if (event.key in keys) {
-      event.preventDefault();
-      select(keys[event.key], true);
+  }, [play]);
+
+  // Start where the visitor left off: a deep link such as /ru/?t=42#video-guide,
+  // or the position before switching the page language (each language is
+  // its own page, so the switch is a navigation).
+  useEffect(() => {
+    let at = Number(new URLSearchParams(window.location.search).get("t"));
+    if (!(at > 0)) {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(RESUME_KEY) || "null") as { t: number; ts: number } | null;
+        if (saved && Date.now() - saved.ts < 120_000) at = saved.t;
+      } catch {
+        /* no saved position */
+      }
+    }
+    if (at > 0 && at < DURATION - 1) {
+      pending.current = { at, play: false };
+      setTime(at);
+      setLoaded(true);
+    }
+  }, []);
+
+  const saved = useRef(0);
+  function onTimeUpdate(now: number) {
+    setTime(now);
+    if (Math.abs(now - saved.current) < 1) return;
+    saved.current = now;
+    try {
+      sessionStorage.setItem(RESUME_KEY, JSON.stringify({ t: now, ts: Date.now() }));
+    } catch {
+      /* private mode */
     }
   }
+
+  function onLoadedMetadata() {
+    const video = videoRef.current;
+    const next = pending.current;
+    if (!video) return;
+    pending.current = null;
+    if (next) {
+      video.currentTime = next.at;
+      setTime(next.at);
+    }
+    if (next?.play || (inView.current && !userPaused.current && autoplayAllowed())) play();
+  }
+
+  function jump(index: number) {
+    const at = CHAPTERS[index] + 0.01;
+    userPaused.current = false;
+    const video = videoRef.current;
+    setTime(at);
+    if (!video || !loaded || video.readyState < 1) {
+      pending.current = { at, play: true };
+      setLoaded(true);
+      return;
+    }
+    video.currentTime = at;
+    play();
+  }
+
+  // Keep the active chapter visible in the phone layout's horizontal strip,
+  // without scrolling the page itself.
+  useEffect(() => {
+    const list = listRef.current;
+    const item = list?.children[active] as HTMLElement | undefined;
+    if (!list || !item || list.scrollWidth <= list.clientWidth) return;
+    const left = item.offsetLeft - (list.clientWidth - item.offsetWidth) / 2;
+    list.scrollTo({ left, behavior: "smooth" });
+  }, [active]);
+
+  const chapters = copy.chapters;
 
   return (
     <section id="video-guide" className="section" aria-labelledby="video-guide-title">
       <div className="container">
         <SectionHeader id="video-guide-title" eyebrow={copy.eyebrow} title={copy.title} subtitle={copy.subtitle} />
 
-        <div className="video-guide" data-reveal>
-          <div className="video-guide-tabs" role="tablist" aria-label={copy.listLabel} aria-orientation="vertical">
-            {VIDEOS.map((video, index) => {
-              const showGroup = index === 0 || VIDEOS[index - 1].group !== video.group;
-              const selected = index === active;
-              return (
-                <div key={video.id} className="video-guide-tab-wrap">
-                  {showGroup && <p className="video-guide-group">{copy.groups[video.group]}</p>}
-                  <button
-                    ref={(el) => {
-                      tabRefs.current[index] = el;
-                    }}
-                    type="button"
-                    role="tab"
-                    id={`video-tab-${video.id}`}
-                    aria-selected={selected}
-                    aria-controls="video-guide-panel"
-                    tabIndex={selected ? 0 : -1}
-                    className={`video-guide-tab${selected ? " is-active" : ""}`}
-                    onClick={() => select(index)}
-                    onKeyDown={(event) => onTabKey(event, index)}
-                  >
-                    <span className="video-guide-tab-title">{copy.videos[index].title}</span>
-                    <span className="video-guide-tab-time">{video.duration}</span>
-                    <span className="video-guide-tab-text">{copy.videos[index].short}</span>
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          <div
-            id="video-guide-panel"
-            className="video-guide-panel"
-            role="tabpanel"
-            aria-labelledby={`video-tab-${current.id}`}
-          >
-            <div className="video-guide-screen">
+        <div className="tour" data-reveal>
+          <div className="tour-player">
+            <div className="tour-screen" ref={screenRef}>
               <video
-                key={current.id}
                 ref={videoRef}
-                src={`/videos/${current.id}.mp4`}
-                poster={`/videos/${current.id}.jpg`}
-                controls
+                src={loaded ? src : undefined}
+                poster={loaded ? poster : undefined}
+                controls={started}
+                muted
                 playsInline
-                preload="none"
-                width={1280}
-                height={720}
-                aria-label={`${item.title} — ${copy.eyebrow}`}
+                preload={loaded ? "metadata" : "none"}
+                width={1920}
+                height={1080}
+                aria-label={`${copy.title} — ${chapters[active].title}`}
+                onLoadedMetadata={onLoadedMetadata}
+                onTimeUpdate={(event) => onTimeUpdate(event.currentTarget.currentTime)}
                 onPlay={() => {
-                  engaged.current = true;
+                  setStarted(true);
+                  userPaused.current = false;
+                }}
+                onPause={() => {
+                  if (autoPausing.current) autoPausing.current = false;
+                  else if (!videoRef.current?.ended) userPaused.current = true;
                 }}
                 onEnded={() => {
-                  if (active < VIDEOS.length - 1) select(active + 1);
+                  // Watched to the end: don't start over on the next scroll past.
+                  userPaused.current = true;
+                  try {
+                    sessionStorage.removeItem(RESUME_KEY);
+                  } catch {
+                    /* private mode */
+                  }
                 }}
               />
-            </div>
-            <div className="video-guide-meta">
-              <div className="video-guide-copy">
-                <h3>
-                  <Play size={16} aria-hidden="true" />
-                  {item.title}
-                </h3>
-                <p>{item.text}</p>
-              </div>
-              {active < VIDEOS.length - 1 && (
-                <button type="button" className="btn btn--secondary video-guide-next" onClick={() => select(active + 1)}>
-                  {copy.next}
-                  <ArrowRight size={16} aria-hidden="true" />
+              {!started && (
+                <button
+                  type="button"
+                  className="tour-start"
+                  onClick={() => {
+                    userPaused.current = false;
+                    if (!loaded) {
+                      pending.current = { at: 0, play: true };
+                      setLoaded(true);
+                    } else play();
+                  }}
+                >
+                  <span>
+                    {copy.play} · {clock(DURATION)}
+                  </span>
                 </button>
               )}
             </div>
-            <p className="video-guide-note">{copy.note}</p>
+            <div className="tour-timeline" aria-hidden="true">
+              {CHAPTERS.map((start, i) => {
+                const end = chapterEnd(i);
+                const fill = Math.min(1, Math.max(0, (time - start) / (end - start)));
+                return (
+                  <span key={start} style={{ flexGrow: end - start }}>
+                    <i style={{ transform: `scaleX(${fill})` }} />
+                  </span>
+                );
+              })}
+            </div>
+            <p className="tour-note">{copy.note}</p>
           </div>
+
+          <nav className="tour-chapters" aria-label={copy.chaptersLabel}>
+            <ol ref={listRef}>
+              {chapters.map((chapter, i) => {
+                const current = i === active && (started || time > 0);
+                return (
+                  <li key={chapter.title}>
+                    <button
+                      type="button"
+                      className={`tour-chapter${current ? " is-active" : ""}`}
+                      aria-current={current ? "true" : undefined}
+                      onClick={() => jump(i)}
+                    >
+                      <span className="tour-chapter-num">{String(i + 1).padStart(2, "0")}</span>
+                      <span className="tour-chapter-body">
+                        <span className="tour-chapter-title">{chapter.title}</span>
+                        <span className="tour-chapter-text">{chapter.text}</span>
+                      </span>
+                      <span className="tour-chapter-time">{clock(CHAPTERS[i])}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
         </div>
       </div>
     </section>
