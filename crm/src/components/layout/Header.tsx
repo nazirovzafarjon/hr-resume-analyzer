@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeftRight,
+  ChevronDown,
   LogOut,
   Menu,
   Search,
@@ -60,9 +61,9 @@ export default function Header({
   const notify = useNotify();
   const navigate = useNavigate();
 
+  // Only what the bar shows: the email stays in Settings, off the header.
   const [profile, setProfile] = useState<{
     name: string;
-    email: string;
     image: string | null;
     availableRoles: SessionRole[];
   } | null>(null);
@@ -76,7 +77,6 @@ export default function Header({
         if (cancelled) return;
         setProfile({
           name: user.full_name || "",
-          email: user.email || "",
           image: profileImageUrl(user.profile_image),
           availableRoles: user.available_roles ?? [SESSION_ROLES.USER],
         });
@@ -90,7 +90,6 @@ export default function Header({
   }, []);
 
   const displayName = profile?.name || t("shell.fallbackName");
-  const email = profile?.email || "";
 
   // Offered only to accounts that really have another workspace (from
   // /auth/me); the server re-checks when the switch is requested.
@@ -164,7 +163,9 @@ export default function Header({
               type="button"
               className="header-profile-trigger"
               onClick={toggle}
-              aria-label={t("shell.accountMenu")}
+              // Includes the visible name (it is hidden on narrow screens,
+              // where this label and the tooltip still carry it).
+              aria-label={`${t("shell.accountMenu")}: ${displayName}`}
               title={displayName}
             >
               <span className="header-avatar" aria-hidden="true">
@@ -174,10 +175,8 @@ export default function Header({
                   initialsOf(displayName)
                 )}
               </span>
-              <span className="header-profile-text">
-                <span className="header-profile-name">{displayName}</span>
-                {email && <span className="header-profile-mail">{email}</span>}
-              </span>
+              <span className="header-profile-name">{displayName}</span>
+              <ChevronDown size={14} className="header-caret" aria-hidden="true" />
             </button>
           )}
         >

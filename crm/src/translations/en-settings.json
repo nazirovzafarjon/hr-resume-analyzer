@@ -11,10 +11,10 @@
     "themeDark": "Dark",
     "themeSystem": "System",
     "languages": {
-      "uz": "O'zbekcha",
+      "uz": "Uzbek (Latin)",
       "en": "English",
-      "ru": "Русский",
-      "kiril": "Ўзбекча"
+      "ru": "Russian",
+      "kiril": "Uzbek (Cyrillic)"
     },
     "saveChanges": "Save Changes",
     "saving": "Saving...",

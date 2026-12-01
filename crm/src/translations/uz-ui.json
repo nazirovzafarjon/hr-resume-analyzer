@@ -22,7 +22,9 @@
     "title": "Mavzu",
     "light": "Yorug'",
     "dark": "Qorong'u",
-    "system": "Tizim bo'yicha"
+    "system": "Tizim bo'yicha",
+    "switchToLight": "Yorug' mavzuga o'tish",
+    "switchToDark": "Qorong'u mavzuga o'tish"
   },
   "palette": {
     "title": "Qidiruv va buyruqlar",
