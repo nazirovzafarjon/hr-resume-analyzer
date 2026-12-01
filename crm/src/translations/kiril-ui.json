@@ -134,5 +134,40 @@
     "applicationDetails": "Ариза тафсилотлари",
     "candidateDetails": "Номзод тафсилотлари",
     "interviewDetails": "Суҳбат тафсилотлари"
+  },
+  "notificationCenter": {
+    "bell": "Билдиришномалар",
+    "bellUnread": "Билдиришномалар: {count} та ўқилмаган",
+    "title": "Билдиришномалар",
+    "empty": "Ҳозирча билдиришнома йўқ",
+    "emptyHint": "Янги аризалар, тугаган AI таҳлиллари ва яқинлашаётган суҳбатлар шу ерда чиқади.",
+    "loading": "Билдиришномалар юкланмоқда…",
+    "loadError": "Билдиришномаларни юклаб бўлмади. Бироздан кейин яна уриниб кўрамиз.",
+    "unread": "Ўқилмаган",
+    "types": {
+      "new_application": {
+        "title": "Янги ариза",
+        "body": "{name} — {position} лавозимига ариза топширди"
+      },
+      "ai_analysis_completed": {
+        "title": "AI таҳлили тайёр",
+        "body": "{name} · {position}",
+        "score": "Балл: {score}/100"
+      },
+      "interview_upcoming": {
+        "title": "Суҳбат яқинлашмоқда",
+        "body": "{name} · {when}"
+      }
+    },
+    "time": {
+      "justNow": "ҳозиргина",
+      "minutes": "{count} дақиқа олдин",
+      "hours": "{count} соат олдин",
+      "days": "{count} кун олдин"
+    },
+    "when": {
+      "today": "Бугун, {time}",
+      "tomorrow": "Эртага, {time}"
+    }
   }
 }

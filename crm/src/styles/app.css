@@ -422,6 +422,136 @@
   color: var(--color-text);
 }
 
+/* Notification bell: unread count over the icon (hidden at zero). */
+.header-bell { position: relative; }
+
+.header-bell-badge {
+  position: absolute;
+  top: 3px;
+  right: 1px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-danger);
+  color: #fff;
+  /* A ring in the bar's colour keeps the count off the bell's outline. */
+  box-shadow: 0 0 0 2px var(--color-surface);
+  font-size: 10px;
+  font-weight: var(--font-semibold);
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* Dark theme's danger is a light red: dark text keeps the count readable. */
+[data-theme="dark"] .header-bell-badge { color: #2a0a0a; }
+
+/* Notification panel (a Dropdown menu): scrolls inside, fits a phone. */
+.notification-menu {
+  width: min(380px, calc(100vw - 16px));
+  max-height: min(480px, calc(100vh - 96px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.notification-menu-state {
+  padding: var(--space-sm) var(--space-md) var(--space-md);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.notification-menu-state p { margin: 0; }
+
+.notification-menu-state .notification-menu-empty {
+  margin-bottom: var(--space-2xs);
+  color: var(--color-text);
+  font-weight: var(--font-semibold);
+}
+
+.notification-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: var(--space-sm) var(--space-md);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  transition: background-color var(--transition-fast);
+}
+
+.notification-item--unread { background-color: var(--color-primary-subtle); }
+
+.notification-item:hover,
+.notification-item:focus-visible {
+  background-color: var(--color-surface-sunken);
+  outline: none;
+}
+
+.notification-item-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+}
+
+.notification-item-icon--new_application {
+  background-color: var(--color-info-bg);
+  color: var(--color-info-text);
+}
+
+.notification-item-icon--ai_analysis_completed {
+  background-color: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.notification-item-icon--interview_upcoming {
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.notification-item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.notification-item-title {
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+}
+
+.notification-item-body {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.notification-item-time {
+  font-size: var(--text-xs);
+  color: var(--color-text-subtle);
+}
+
+.notification-item-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary);
+}
+
 .language-selector-trigger {
   display: inline-flex;
   align-items: center;

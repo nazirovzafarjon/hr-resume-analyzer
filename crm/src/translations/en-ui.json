@@ -134,5 +134,40 @@
     "applicationDetails": "Application details",
     "candidateDetails": "Candidate details",
     "interviewDetails": "Interview details"
+  },
+  "notificationCenter": {
+    "bell": "Notifications",
+    "bellUnread": "Notifications: {count} unread",
+    "title": "Notifications",
+    "empty": "No notifications yet",
+    "emptyHint": "New applications, finished AI analyses and upcoming interviews will appear here.",
+    "loading": "Loading notifications…",
+    "loadError": "Couldn't load notifications. We'll try again shortly.",
+    "unread": "Unread",
+    "types": {
+      "new_application": {
+        "title": "New application",
+        "body": "{name} applied for {position}"
+      },
+      "ai_analysis_completed": {
+        "title": "AI analysis ready",
+        "body": "{name} · {position}",
+        "score": "Score {score}/100"
+      },
+      "interview_upcoming": {
+        "title": "Interview soon",
+        "body": "{name} · {when}"
+      }
+    },
+    "time": {
+      "justNow": "just now",
+      "minutes": "{count} min ago",
+      "hours": "{count} h ago",
+      "days": "{count} d ago"
+    },
+    "when": {
+      "today": "Today, {time}",
+      "tomorrow": "Tomorrow, {time}"
+    }
   }
 }

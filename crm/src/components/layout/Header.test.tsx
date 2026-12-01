@@ -16,9 +16,28 @@ vi.mock("../../services/authService", () => ({
   logout: vi.fn(),
   switchRole: vi.fn(),
 }));
+vi.mock("../../services/notificationsService", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../services/notificationsService")>()),
+  fetchNotificationSummary: vi.fn(),
+  markNotificationsSeen: vi.fn(),
+}));
 
 import { getCurrentUser } from "../../services/settingsService";
 import { logout } from "../../services/authService";
+import { fetchNotificationSummary } from "../../services/notificationsService";
+import { resetNotifications } from "../../hooks/useNotifications";
+
+beforeEach(() => {
+  resetNotifications();
+  vi.mocked(fetchNotificationSummary).mockReset();
+  vi.mocked(fetchNotificationSummary).mockResolvedValue({
+    new_applications_count: 0,
+    upcoming_interviews_count: 0,
+    unread_count: 3,
+    as_of: "2026-12-01T10:00:00Z",
+    notifications: [],
+  });
+});
 
 const EMAIL = "dilnoza.karimova@example.com";
 
@@ -171,7 +190,7 @@ describe("Header controls together", () => {
     signIn();
   });
 
-  it("puts theme, language and profile in that order", async () => {
+  it("puts theme, language, notifications and profile in that order", async () => {
     localStorage.setItem("resume-analyzer-language", "en");
     const { container } = renderHeader();
     await findProfileButton("Dilnoza Karimova");
@@ -182,11 +201,21 @@ describe("Header controls together", () => {
         ? "theme"
         : button.classList.contains("language-selector-trigger")
           ? "language"
-          : button.classList.contains("header-profile-trigger")
-            ? "profile"
-            : "other",
+          : button.classList.contains("header-bell")
+            ? "notifications"
+            : button.classList.contains("header-profile-trigger")
+              ? "profile"
+              : "other",
     );
-    expect(order).toEqual(["theme", "language", "profile"]);
+    expect(order).toEqual(["theme", "language", "notifications", "profile"]);
+  });
+
+  it("has no notification bell in the admin console", async () => {
+    signIn("admin");
+    const { container } = renderHeader("admin");
+    await findProfileButton("Dilnoza Karimova");
+    expect(container.querySelector(".header-bell")).toBeNull();
+    expect(fetchNotificationSummary).not.toHaveBeenCalled();
   });
 
   it("keeps one menu open at a time", async () => {
@@ -232,7 +261,7 @@ describe("Header controls together", () => {
     const text = `${container.textContent} ${screen.getByRole("menu").textContent}`;
     const labels = Array.from(container.querySelectorAll("[aria-label]"), (el) => el.getAttribute("aria-label"));
     for (const value of [text, ...labels]) {
-      expect(value).not.toMatch(/\b(shell|appearance|palette|workspace|auth|nav)\.[a-zA-Z]/);
+      expect(value).not.toMatch(/\b(shell|appearance|palette|workspace|auth|nav|notificationCenter)\.[a-zA-Z]/);
     }
   });
 });
