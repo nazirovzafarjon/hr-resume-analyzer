@@ -29,6 +29,14 @@
     "googleSignInFailed": "Google sign-in failed. Please try again.",
     "googlePopupBlocked": "Google sign-in could not open. Please allow pop-ups and try again.",
     "googleCancelled": "Google sign-in was cancelled.",
+    "googleCallback": {
+      "title": "Completing sign-in",
+      "subtitle": "Please wait a moment…",
+      "verifying": "Verifying your Google account…",
+      "failedTitle": "Google sign-in failed",
+      "failedSubtitle": "Your Google account could not be linked.",
+      "missingCode": "Google did not return a sign-in code. Please try again."
+    },
     "confirmNewPassword": "Confirm new password",
     "addPasswordTitle": "Add a password to your account",
     "createNewPasswordTitle": "Create a new password",
