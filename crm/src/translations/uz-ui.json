@@ -134,5 +134,40 @@
     "applicationDetails": "Ariza tafsilotlari",
     "candidateDetails": "Nomzod tafsilotlari",
     "interviewDetails": "Suhbat tafsilotlari"
+  },
+  "notificationCenter": {
+    "bell": "Bildirishnomalar",
+    "bellUnread": "Bildirishnomalar: {count} ta o'qilmagan",
+    "title": "Bildirishnomalar",
+    "empty": "Hozircha bildirishnoma yo'q",
+    "emptyHint": "Yangi arizalar, tugagan AI tahlillari va yaqinlashayotgan suhbatlar shu yerda chiqadi.",
+    "loading": "Bildirishnomalar yuklanmoqda…",
+    "loadError": "Bildirishnomalarni yuklab bo'lmadi. Birozdan keyin yana urinib ko'ramiz.",
+    "unread": "O'qilmagan",
+    "types": {
+      "new_application": {
+        "title": "Yangi ariza",
+        "body": "{name} — {position} lavozimiga ariza topshirdi"
+      },
+      "ai_analysis_completed": {
+        "title": "AI tahlili tayyor",
+        "body": "{name} · {position}",
+        "score": "Ball: {score}/100"
+      },
+      "interview_upcoming": {
+        "title": "Suhbat yaqinlashmoqda",
+        "body": "{name} · {when}"
+      }
+    },
+    "time": {
+      "justNow": "hozirgina",
+      "minutes": "{count} daqiqa oldin",
+      "hours": "{count} soat oldin",
+      "days": "{count} kun oldin"
+    },
+    "when": {
+      "today": "Bugun, {time}",
+      "tomorrow": "Ertaga, {time}"
+    }
   }
 }

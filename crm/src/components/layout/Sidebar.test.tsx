@@ -9,9 +9,37 @@ import type { UserProfile } from "../../types/user";
 
 vi.mock("../../services/settingsService", () => ({ getCurrentUser: vi.fn() }));
 vi.mock("../../services/authService", () => ({ switchRole: vi.fn() }));
+vi.mock("../../services/notificationsService", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../services/notificationsService")>()),
+  fetchNotificationSummary: vi.fn(),
+}));
+vi.mock("../../services/adminService", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../services/adminService")>()),
+  fetchAdminUnreadNotificationsCount: vi.fn().mockResolvedValue({ unread_count: 0 }),
+}));
 
 import { getCurrentUser } from "../../services/settingsService";
 import { switchRole } from "../../services/authService";
+import { fetchNotificationSummary } from "../../services/notificationsService";
+import { resetNotifications } from "../../hooks/useNotifications";
+import type { NotificationSummary } from "../../types/notification";
+
+function summary(overrides: Partial<NotificationSummary> = {}): NotificationSummary {
+  return {
+    new_applications_count: 0,
+    upcoming_interviews_count: 0,
+    unread_count: 0,
+    as_of: "2026-12-01T10:00:00Z",
+    notifications: [],
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  resetNotifications();
+  vi.mocked(fetchNotificationSummary).mockReset();
+  vi.mocked(fetchNotificationSummary).mockResolvedValue(summary());
+});
 
 function signedInAs(sessionRole: SessionRole, accountRoles: SessionRole[]) {
   saveTokens(fakeJwt({ role: sessionRole }), "refresh");
@@ -66,5 +94,57 @@ describe("Sidebar admin group", () => {
     fireEvent.click(await screen.findByRole("button", { name: "HR Users" }));
     await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/admin/users"));
     expect(switchRole).toHaveBeenCalledWith("admin");
+  });
+});
+
+describe("Sidebar notification badges", () => {
+  beforeEach(() => {
+    invalidateCurrentUser();
+    vi.mocked(getCurrentUser).mockReset();
+    signedInAs("user", ["user"]);
+  });
+
+  function badgeOf(name: string): string | null {
+    const link = screen.getByRole("link", { name: new RegExp(`^${name}`) });
+    return link.querySelector(".sidebar-link-badge")?.textContent ?? null;
+  }
+
+  it("shows new applications and the next 24 hours' interviews", async () => {
+    vi.mocked(fetchNotificationSummary).mockResolvedValue(
+      summary({ new_applications_count: 5, upcoming_interviews_count: 2, unread_count: 7 }),
+    );
+    renderSidebar();
+    await waitFor(() => expect(badgeOf("Applications")).toBe("5"));
+    expect(badgeOf("Interviews")).toBe("2");
+    expect(badgeOf("Candidates")).toBeNull();
+    expect(badgeOf("Jobs")).toBeNull();
+  });
+
+  it("hides a badge at zero and caps a large one", async () => {
+    vi.mocked(fetchNotificationSummary).mockResolvedValue(
+      summary({ new_applications_count: 0, upcoming_interviews_count: 150 }),
+    );
+    renderSidebar();
+    await waitFor(() => expect(badgeOf("Interviews")).toBe("99+"));
+    expect(badgeOf("Applications")).toBeNull();
+  });
+
+  it("shows no badges when the summary cannot be loaded", async () => {
+    vi.mocked(fetchNotificationSummary).mockRejectedValue(new Error("offline"));
+    renderSidebar();
+    await screen.findByRole("link", { name: /^Applications/ });
+    await waitFor(() => expect(fetchNotificationSummary).toHaveBeenCalled());
+    expect(badgeOf("Applications")).toBeNull();
+    expect(badgeOf("Interviews")).toBeNull();
+  });
+
+  it("does not poll the HR summary in the admin console", async () => {
+    signedInAs("admin", ["user", "admin"]);
+    renderWithProviders(
+      <Sidebar open={false} collapsed={false} onClose={vi.fn()} onToggleCollapse={vi.fn()} variant="admin" />,
+      { path: "/admin/dashboard" },
+    );
+    await screen.findByRole("link", { name: /HR Users/ });
+    expect(fetchNotificationSummary).not.toHaveBeenCalled();
   });
 });

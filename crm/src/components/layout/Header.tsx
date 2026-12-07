@@ -14,6 +14,7 @@ import Dropdown, { DropdownItem, DropdownLabel, DropdownSeparator } from "../ui/
 import ThemeToggle from "../ui/ThemeToggle";
 import LanguageSelector from "../ui/LanguageSelector";
 import BrandMark from "../brand/BrandMark";
+import NotificationBell from "./NotificationBell";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { logout } from "../../services/authService";
@@ -157,6 +158,8 @@ export default function Header({
       <div className="header-actions">
         <ThemeToggle />
         <LanguageSelector />
+        {/* HR workspace only: the admin console has its own inbox badges. */}
+        {variant !== "admin" && <NotificationBell />}
         <Dropdown
           trigger={({ toggle }) => (
             <button
