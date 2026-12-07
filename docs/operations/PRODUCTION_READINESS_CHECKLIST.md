@@ -26,6 +26,7 @@ not only written down.
 | Security scanning | ✅ | `security.yml`: pip-audit, npm audit, Gitleaks, Trivy (fails on fixable CRITICAL) |
 | Dependency updates | ✅ | Dependabot: Actions, pip, npm, Dockerfiles, compose images; data-store and monitoring majors are held for manual upgrades |
 | Protected main | ✅ | Ruleset: required checks, branch up to date before merge |
+| PRs kept up to date | 🟡 | `auto-update-prs.yml` merges main into auto-merge PRs that fall behind (Dependabot PRs get `@dependabot rebase`); needs the `PR_UPDATER_TOKEN` secret in the `pr-updater` environment (main only) |
 | Deployment | 🟡 | `scripts/deploy.sh` (rehearsed) and `deploy.yml` (SSH, production only from `main`, reviewers); needs a server and the `DEPLOY_*` secrets |
 
 ---
