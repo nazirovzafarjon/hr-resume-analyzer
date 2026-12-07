@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react";
 import { telegramLanguage } from "../telegram/miniApp";
 import { LANGUAGE_STORAGE_KEY, storedLanguage } from "./languageStorage";
-import { TRANSLATION_NAMESPACES } from "../translations/namespaces";
+import { loadedTranslations, NO_TRANSLATIONS, preloadTranslations, type TranslationModules } from "./translationCatalog";
 import { LANGUAGE_LABELS, LANGUAGE_META, type Language } from "./languages";
 import { writePreference } from "./preferenceStorage";
 
@@ -59,90 +59,26 @@ function interpolate(template: string, params?: Record<string, string | number>)
   });
 }
 
-type TranslationModules = Record<Language, Record<string, unknown>>;
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/**
- * Deep-merges `source` into `target` (mutates and returns `target`).
- *
- * Several namespace files legitimately share root-level keys (e.g. both
- * `-dashboard.json` and `-interviews.json` export a `stats` object). A
- * shallow `merged[key] = value` would let the later file silently replace
- * the earlier one's whole object instead of combining them, which used to
- * make DashboardPage's `t("stats.*")` calls resolve against interviews'
- * stats and leak raw keys. Deep-merging keeps both.
- */
-function deepMerge(
-  target: Record<string, unknown>,
-  source: Record<string, unknown>,
-): Record<string, unknown> {
-  for (const key of Object.keys(source)) {
-    const existing = target[key];
-    const incoming = source[key];
-    target[key] =
-      isPlainObject(existing) && isPlainObject(incoming)
-        ? deepMerge({ ...existing }, incoming)
-        : incoming;
-  }
-  return target;
-}
-
-async function loadAllTranslations(): Promise<TranslationModules> {
-  try {
-    const loadLangModule = async (lang: Language) => {
-      const modules = await Promise.all(
-        TRANSLATION_NAMESPACES.map(suffix => import(`../translations/${lang}${suffix}.json`).then(m => m.default))
-      );
-
-      // Deep-merge all modules into one object (see deepMerge doc comment —
-      // shared root keys like `stats` must combine, not overwrite).
-      const merged: Record<string, unknown> = {};
-      for (const mod of modules) {
-        if (mod) {
-          deepMerge(merged, mod);
-        }
-      }
-      return merged;
-    };
-
-    const [en, uz, ru, kiril] = await Promise.all([
-      loadLangModule("en"),
-      loadLangModule("uz"),
-      loadLangModule("ru"),
-      loadLangModule("kiril"),
-    ]);
-
-    return { en, uz, ru, kiril };
-  } catch (e) {
-    console.error("Failed to load translations:", e);
-    return { en: {}, uz: {}, ru: {}, kiril: {} };
-  }
-}
-
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<Language>(getPreferredLanguage);
-  const [translations, setTranslations] = useState<TranslationModules>({ en: {}, uz: {}, ru: {}, kiril: {} });
-  const [isLoading, setIsLoading] = useState(true);
+  const [translations, setTranslations] = useState<TranslationModules>(() => loadedTranslations() ?? NO_TRANSLATIONS);
+  const [isLoading, setIsLoading] = useState(() => loadedTranslations() === null);
 
   // All four language packs are fetched once, up front: switching language is
   // then a pure state update, so the whole UI re-renders instantly with no
   // network round-trip.
   useEffect(() => {
+    if (!isLoading) return;
     let cancelled = false;
-    const load = async () => {
-      const all = await loadAllTranslations();
+    void preloadTranslations().then((all) => {
       if (cancelled) return;
       setTranslations(all);
       setIsLoading(false);
-    };
-    load();
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isLoading]);
 
   // Keep the document language in sync (screen readers, spellcheck, hyphenation).
   useEffect(() => {

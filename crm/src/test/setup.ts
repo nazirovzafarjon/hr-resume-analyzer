@@ -4,14 +4,22 @@
  */
 import { afterEach, vi } from "vitest";
 import { cleanup, configure } from "@testing-library/react";
+import { preloadTranslations } from "../contexts/translationCatalog";
 
 /**
- * LanguageProvider loads every translation catalog with dynamic imports, so
- * translated text appears asynchronously. Under a full parallel run that can
- * take longer than Testing Library's default 1s wait, which failed findBy* and
- * waitFor at random. 5s absorbs the load and stays well under the test
- * timeout (vite.config.ts), so a real miss still reports Testing Library's
- * own error rather than a bare timeout.
+ * LanguageProvider loads every translation catalog with dynamic imports. Load
+ * them once here, before any test renders, so the provider starts translated.
+ * Otherwise a test whose data (mocked, so instant) arrived before the
+ * catalogs found raw keys such as `jobs.createJobShare` in place of labels,
+ * and failed at random under a full parallel run.
+ */
+await preloadTranslations();
+
+/**
+ * Some pages still settle over several async steps (mocked requests, effects).
+ * Under a full parallel run that can exceed Testing Library's default 1s
+ * wait. 5s stays well under the test timeout (vite.config.ts), so a real miss
+ * still reports Testing Library's own error rather than a bare timeout.
  */
 configure({ asyncUtilTimeout: 5000 });
 
@@ -60,6 +68,25 @@ for (const name of ["localStorage", "sessionStorage"] as const) {
     Object.defineProperty(window, name, { value: storage, configurable: true });
     Object.defineProperty(globalThis, name, { value: storage, configurable: true });
   }
+}
+
+/**
+ * Tests never reach a real server. Without this, a request a test did not
+ * mock went to VITE_API_BASE_URL (localhost:8000). With no backend there it
+ * failed as offline, as on CI. With a dev backend running, it got a real 401
+ * for the fake test tokens instead. The API client then dropped the session
+ * and fired `auth:unauthorized` / `candidate:unauthorized` on the shared
+ * `window`, often after the test had ended. Whichever test was mounted at
+ * that moment was signed out and redirected to a login page, so tests failed
+ * at random, and only on machines with a backend running. Unmocked requests
+ * now fail the way an offline browser's do, the same on every machine. A test
+ * that needs a response stubs `fetch` itself (`vi.stubGlobal`, which
+ * `afterEach` undoes, back to this).
+ */
+const offlineFetch: typeof fetch = (input) =>
+  Promise.reject(new TypeError(`Network access is disabled in tests: ${String(input instanceof Request ? input.url : input)}`));
+for (const target of [globalThis, window]) {
+  Object.defineProperty(target, "fetch", { value: offlineFetch, configurable: true, writable: true });
 }
 
 // jsdom has no matchMedia (used by the theme provider for "system" theme).
