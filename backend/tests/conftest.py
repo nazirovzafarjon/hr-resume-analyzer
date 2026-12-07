@@ -96,6 +96,7 @@ TEST_ADMIN_EMAIL = "admin@example.com"
 TEST_ADMIN_PASSWORD = "AdminPass123"
 
 from tests.payloads import JOB_PAYLOAD, APPLICATION_PAYLOAD  # noqa: E402 (shared data)
+from tests.helpers import set_application_fields  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -372,11 +373,16 @@ def application_factory(client, user):
     """Factory that creates an application for a given job_id."""
 
     def _create(job_id, payload=None, headers=None):
+        body = dict(payload or APPLICATION_PAYLOAD)
+        # The API never accepts resume_path; store it the way uploads do.
+        resume_path = body.pop("resume_path", None)
         response = client.post(
             f"/api/applications?job_id={job_id}",
-            json=payload or dict(APPLICATION_PAYLOAD),
+            json=body,
             headers=headers or user["headers"],
         )
+        if resume_path is not None and response.status_code == 201:
+            set_application_fields(response.json()["id"], resume_path=resume_path)
         return response
 
     return _create

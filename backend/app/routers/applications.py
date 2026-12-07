@@ -40,9 +40,9 @@ from app.schemas.application import (
     AutoAnalyzeProgressResponse,
     AutoAnalyzeStartRequest,
     AutoAnalyzeStartResponse,
-    ApplicationCreate,
     ApplicationDetailResponse,
     ApplicationItemResponse,
+    ApplicationManualCreate,
     ApplicationUpdate,
 )
 from app.services import application_analysis as analysis_service
@@ -222,7 +222,7 @@ def list_applications(
 @router.post("", response_model=ApplicationItemResponse, status_code=status.HTTP_201_CREATED)
 def create_application(
     job_id: int = Query(..., description="Job the application is applying for"),
-    payload: ApplicationCreate = ...,
+    payload: ApplicationManualCreate = ...,
     db: Session = Depends(get_db),
     scope: AccessScope = Depends(get_access_scope),
     audit_ctx: AuditContext = Depends(get_audit_context),
@@ -231,7 +231,7 @@ def create_application(
     from app.services import job as job_service
 
     job = _get_owned_job(db, job_id, scope)
-    application = application_crud.create_application(db, job.id, payload)
+    application = application_crud.create_application(db, job.id, payload.to_create())
     job_service.increment_leads_count(db, job.id)
     audit.record(
         db,

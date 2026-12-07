@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.crud import application as application_crud
 from app.models.application import HiringStatus, Application
 from app.schemas.analysis import AnalysisResult, SkillMatch
-from app.schemas.application import ApplicationUpdate
+from app.schemas.application import ApplicationServerUpdate
 
 
 def _extract_skills(requirements: str) -> list[str]:
@@ -101,7 +101,7 @@ def analyze_and_update_application(
         job_requirements: The job's required-skills list (free text).
     """
     result = analyze_resume(resume_text, job_requirements)
-    payload = ApplicationUpdate(
+    payload = ApplicationServerUpdate(
         ai_score=result.score,
         ai_analysis_details=result.model_dump(mode="json"),
         hiring_status=score_candidate(result),

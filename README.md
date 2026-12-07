@@ -1283,7 +1283,6 @@ Stream events carry only `{type, conversation_id}`; the browser reloads the conv
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
 | `GET` | `/api/public/jobs/{job_id}` | None | Public job presentation summary |
-| `POST` | `/api/public/apply/{job_id}` | None | Legacy public application submission |
 | `GET` | `/api/public/applications/{token}` | None | Gets public application form schema by token |
 | `POST` | `/api/public/applications/{token}/submit` | Optional | Submits candidate form answers and resume |
 | `POST` | `/api/public/contact` | None | Submits Contact Us inquiry from landing site |

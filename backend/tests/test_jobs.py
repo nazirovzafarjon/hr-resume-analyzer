@@ -362,131 +362,21 @@ class TestAnalyzeJob:
 
 
 # ---------------------------------------------------------------------------
-# Public Apply Endpoint
+# Legacy public apply endpoint (removed)
 # ---------------------------------------------------------------------------
 
 
-class TestPublicApply:
-    """Tests for POST /api/public/apply/{job_id} endpoint."""
+class TestLegacyPublicApplyRemoved:
+    """``POST /api/public/apply/{job_id}`` accepted guessable numeric job ids,
+    ignored whether the job was open, discarded the CV and stored the
+    applicant's own filename as ``resume_path``. The token-based form
+    (``/api/public/applications/{token}/submit``) is the only public intake."""
 
-    def test_public_apply_success(self, client, sample_job):
-        """Test successful public application submission."""
-        # Use the job's public_id for the public endpoint
-        job_data = sample_job["data"]
-        # The sample_job fixture doesn't include public_id in the response yet
-        # We need to fetch the job to get its public_id
-        response = client.get(f"/api/jobs/{sample_job['id']}", headers=sample_job["headers"])
-        assert response.status_code == 200
-        job = response.json()
-        public_id = job["public_id"]
-
-        # Submit application
-        files = {"resume": ("resume.pdf", b"fake pdf content", "application/pdf")}
-        data = {"name": "John Doe", "email": "john@example.com"}
-        response = client.post(
-            f"/api/public/apply/{public_id}",
-            data=data,
-            files=files,
-        )
-        assert response.status_code == 201
-        body = response.json()
-        assert body["name"] == "John Doe"
-        assert body["email"] == "john@example.com"
-        assert body["job_id"] == sample_job["id"]
-
-        # Verify leads_count incremented
-        response = client.get(f"/api/jobs/{sample_job['id']}", headers=sample_job["headers"])
-        assert response.status_code == 200
-        job = response.json()
-        assert job["leads_count"] == 1
-
-    def test_public_apply_invalid_file_type(self, client, sample_job):
-        """Test that invalid file type returns 400."""
-        response = client.get(f"/api/jobs/{sample_job['id']}", headers=sample_job["headers"])
-        job = response.json()
-        public_id = job["public_id"]
-
-        files = {"resume": ("resume.exe", b"malicious content", "application/x-msdownload")}
-        data = {"name": "John Doe", "email": "john@example.com"}
-        response = client.post(
-            f"/api/public/apply/{public_id}",
-            data=data,
-            files=files,
-        )
-        assert response.status_code == 400
-        assert "invalid file type" in response.json()["detail"].lower()
-
-    def test_public_apply_file_too_large(self, client, sample_job):
-        """Test that file exceeding size limit returns 400."""
-        response = client.get(f"/api/jobs/{sample_job['id']}", headers=sample_job["headers"])
-        job = response.json()
-        public_id = job["public_id"]
-
-        large_content = b"x" * (11 * 1024 * 1024)  # 11MB
-        files = {"resume": ("resume.pdf", large_content, "application/pdf")}
-        data = {"name": "John Doe", "email": "john@example.com"}
-        response = client.post(
-            f"/api/public/apply/{public_id}",
-            data=data,
-            files=files,
-        )
-        assert response.status_code == 400
-        assert "file size exceeds" in response.json()["detail"].lower()
-
-    def test_public_apply_job_not_found(self, client):
-        """Test that applying to non-existent job returns 404."""
-        import uuid
-        fake_id = uuid.uuid4()
-        files = {"resume": ("resume.pdf", b"content", "application/pdf")}
-        data = {"name": "John Doe", "email": "john@example.com"}
-        response = client.post(
-            f"/api/public/apply/{fake_id}",
-            data=data,
-            files=files,
-        )
-        assert response.status_code == 404
-
-    def test_public_apply_missing_fields(self, client, sample_job):
-        """Test that missing required fields returns 422."""
-        response = client.get(f"/api/jobs/{sample_job['id']}", headers=sample_job["headers"])
-        job = response.json()
-        public_id = job["public_id"]
-
-        # Missing name
-        files = {"resume": ("resume.pdf", b"content", "application/pdf")}
-        data = {"email": "john@example.com"}
-        response = client.post(
-            f"/api/public/apply/{public_id}",
-            data=data,
-            files=files,
-        )
-        assert response.status_code == 422
-
-    def test_public_apply_invalid_email(self, client, sample_job):
-        """Test that invalid email returns 422."""
-        response = client.get(f"/api/jobs/{sample_job['id']}", headers=sample_job["headers"])
-        job = response.json()
-        public_id = job["public_id"]
-
-        files = {"resume": ("resume.pdf", b"content", "application/pdf")}
-        data = {"name": "John Doe", "email": "not-an-email"}
-        response = client.post(
-            f"/api/public/apply/{public_id}",
-            data=data,
-            files=files,
-        )
-        assert response.status_code == 422
-
-    def test_public_apply_numeric_id(self, client, sample_job):
-        """Test that numeric job id also works for backward compatibility."""
-        files = {"resume": ("resume.pdf", b"content", "application/pdf")}
-        data = {"name": "Jane Smith", "email": "jane@example.com"}
-        response = client.post(
-            f"/api/public/apply/{sample_job['id']}",
-            data=data,
-            files=files,
-        )
-        assert response.status_code == 201
-        body = response.json()
-        assert body["name"] == "Jane Smith"
-        assert body["job_id"] == sample_job["id"]
+    def test_endpoint_is_gone(self, client, sample_job):
+        for job_ref in (sample_job["data"]["public_id"], sample_job["id"]):
+            response = client.post(
+                f"/api/public/apply/{job_ref}",
+                data={"name": "Anon", "email": "anon@example.com"},
+                files={"resume": ("cv.txt", b"hello", "text/plain")},
+            )
+            assert response.status_code == 404
