@@ -36,9 +36,9 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
     restoreMocks: true,
-    // Page-level tests (Settings, the shell) wait for every translation
-    // catalog to load. Under a full parallel run that alone can approach
-    // the 5s default, which failed correct tests at random.
+    // Page-level tests (Settings, the shell) run many async steps. Under a
+    // full parallel run they can approach the 5s default, which failed
+    // correct tests at random.
     testTimeout: 15_000,
   },
 });
