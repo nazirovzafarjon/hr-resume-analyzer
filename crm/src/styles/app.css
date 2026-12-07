@@ -4109,3 +4109,71 @@
   .palette-footer,
   .palette-search kbd { display: none; }
 }
+
+/* ---------------------------------------------------------------------------
+   HR CV upload (CvUploadModal) and the "uploaded by HR" badges
+   ------------------------------------------------------------------------ */
+.page-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.table-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+}
+
+.cv-upload {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.cv-upload .alert {
+  margin: 0;
+}
+
+.cv-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 120px;
+  padding: var(--space-lg);
+  border: 2px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.cv-dropzone:hover,
+.cv-dropzone--active {
+  border-color: var(--color-primary);
+  background-color: var(--color-surface-sunken);
+}
+
+.cv-file-input:focus-visible + .cv-dropzone {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.field-input--unsure,
+.field-input--unsure:focus {
+  border-color: var(--color-warning);
+  background-color: var(--color-warning-bg);
+}
+
+.cv-upload-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  color: var(--color-warning-text);
+}

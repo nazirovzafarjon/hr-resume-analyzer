@@ -77,6 +77,9 @@ TOKEN_PURPOSE_CANDIDATE_RESET = "candidate_password_reset"
 #: email" link. Never accepted as a session credential: the bearer guards accept
 #: only the access purposes.
 TOKEN_PURPOSE_CANDIDATE_EMAIL_VERIFICATION = "candidate_email_verification"
+#: Reference to an HR-uploaded CV waiting for HR to confirm its draft. Binds
+#: the stored draft file to the HR user and job; never a session credential.
+TOKEN_PURPOSE_CV_DRAFT = "cv_draft"
 
 # NOTE: HR email verification uses a short-lived 6-digit code stored hashed in
 # ``email_verifications`` (see app.services.email_verification), not a JWT.
@@ -287,6 +290,32 @@ def decode_candidate_email_verification_token(token: str) -> dict[str, Any]:
         InvalidTokenError: If the token is invalid, expired or of the wrong purpose.
     """
     return decode_token_for_purpose(token, TOKEN_PURPOSE_CANDIDATE_EMAIL_VERIFICATION)
+
+
+def create_cv_draft_token(
+    subject: str | int, *, job_id: int, file_name: str, expires_delta: timedelta
+) -> str:
+    """Sign the reference to an uploaded CV draft (``typ: "cv_draft"``).
+
+    The file name is server-generated and random; the HR user (``sub``) and
+    job are bound, so a token can only be confirmed by the user who uploaded
+    the CV, for the same job, before it expires.
+    """
+    return _create_token(
+        subject,
+        expires_delta,
+        TOKEN_PURPOSE_CV_DRAFT,
+        extra_claims={"job": int(job_id), "file": file_name},
+    )
+
+
+def decode_cv_draft_token(token: str) -> dict[str, Any]:
+    """Decode a CV draft token, requiring its purpose.
+
+    Raises:
+        InvalidTokenError: If the token is invalid, expired or of the wrong purpose.
+    """
+    return decode_token_for_purpose(token, TOKEN_PURPOSE_CV_DRAFT)
 
 
 def token_email_verified(payload: dict[str, Any]) -> bool:

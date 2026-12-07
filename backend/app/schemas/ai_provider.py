@@ -79,8 +79,9 @@ class AIProviderConfigResponse(BaseModel):
     #: Free CV analyses per calendar month on the platform provider; ``None``
     #: when the user is not limited (own provider, or no limit configured).
     monthly_cv_limit: int | None = None
-    #: Free CV analyses already used this month (0 when not limited).
-    cv_checks_used_this_month: int = 0
+    #: Free CV analyses already used this month (0 when not limited). Steps of
+    #: 0.5: reading an HR-uploaded CV into a draft costs half a check.
+    cv_checks_used_this_month: float = 0
     #: Free AI job analyses/creations per calendar month on the platform
     #: provider; ``None`` when the user is not limited.
     monthly_job_limit: int | None = None

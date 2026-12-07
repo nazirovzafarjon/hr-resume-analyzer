@@ -321,7 +321,8 @@
       "customKey": "ўз калити",
       "kind": {
         "application": "Ариза",
-        "vacancy": "Вакансия матни"
+        "vacancy": "Вакансия матни",
+        "cv_parse": "CV юклаш (ўқиш)"
       },
       "runStatus": {
         "completed": "Муваффақиятли",

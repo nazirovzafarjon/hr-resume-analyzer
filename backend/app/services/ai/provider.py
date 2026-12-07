@@ -294,21 +294,51 @@ def _month_bounds_utc(db: Session, user_id: int) -> tuple[datetime, datetime]:
     return month_start_local.astimezone(timezone.utc), next_month_local.astimezone(timezone.utc)
 
 
-def cv_checks_used_this_month(db: Session, user_id: int) -> int:
-    """Successful application analyses run this month with the platform key.
+#: The monthly CV quota is counted in half-units, so an HR CV upload can cost
+#: half a check: a full CV check takes 2 units, reading an uploaded CV into a
+#: draft takes 1. The settings and messages still speak in checks
+#: (``units / 2``, e.g. "19.5 of 20"). Billing only has to change where the
+#: limit comes from; these costs stay.
+CV_CHECK_UNITS = 2
+CV_PARSE_UNITS = 1
 
-    Failed attempts are not counted: a provider outage must not eat the quota.
-    """
+#: ``AIAnalysisRun.kind`` of the AI read of an HR-uploaded CV.
+KIND_CV_PARSE = "cv_parse"
+
+#: A CV parse "analyzing" for longer than this crashed, so it stops holding
+#: quota (one AI request with a short answer; well past the request timeout).
+STALE_CV_PARSE_SECONDS = 180
+
+
+def _completed_cv_runs(db: Session, user_id: int) -> dict[str, int]:
+    """This month's successful platform-key runs that use the CV quota, by kind."""
     month_start, _ = _month_bounds_utc(db, user_id)
-    return db.scalar(
-        select(func.count(AIAnalysisRun.id)).where(
+    rows = db.execute(
+        select(AIAnalysisRun.kind, func.count(AIAnalysisRun.id))
+        .where(
             AIAnalysisRun.owner_id == user_id,
-            AIAnalysisRun.kind == "application",
+            AIAnalysisRun.kind.in_(("application", KIND_CV_PARSE)),
             AIAnalysisRun.source == "default",
             AIAnalysisRun.status == "completed",
             AIAnalysisRun.created_at >= month_start,
         )
-    ) or 0
+        .group_by(AIAnalysisRun.kind)
+    ).all()
+    return {kind: int(count) for kind, count in rows}
+
+
+def cv_units_used_this_month(db: Session, user_id: int) -> int:
+    """Half-units of the CV quota used by successful runs this month.
+
+    Failed attempts are not counted: a provider outage must not eat the quota.
+    """
+    runs = _completed_cv_runs(db, user_id)
+    return runs.get("application", 0) * CV_CHECK_UNITS + runs.get(KIND_CV_PARSE, 0) * CV_PARSE_UNITS
+
+
+def cv_checks_used_this_month(db: Session, user_id: int) -> float:
+    """CV checks used this month with the platform key (0.5 per CV upload read)."""
+    return cv_units_used_this_month(db, user_id) / CV_CHECK_UNITS
 
 
 def cv_checks_in_flight(db: Session, user_id: int, *, exclude_application_id: int | None = None) -> int:
@@ -341,30 +371,65 @@ def cv_checks_in_flight(db: Session, user_id: int, *, exclude_application_id: in
     return db.scalar(query) or 0
 
 
-def remaining_cv_checks(
+def cv_parses_in_flight(db: Session, user_id: int) -> int:
+    """CV upload reads of ``user_id`` waiting for the AI right now."""
+    month_start, _ = _month_bounds_utc(db, user_id)
+    since = max(month_start, _server_now_utc(db) - timedelta(seconds=STALE_CV_PARSE_SECONDS))
+    return db.scalar(
+        select(func.count(AIAnalysisRun.id)).where(
+            AIAnalysisRun.owner_id == user_id,
+            AIAnalysisRun.kind == KIND_CV_PARSE,
+            AIAnalysisRun.source == "default",
+            AIAnalysisRun.status == "analyzing",
+            AIAnalysisRun.created_at >= since,
+        )
+    ) or 0
+
+
+def remaining_cv_units(
     db: Session, user_id: int, cfg: dict[str, Any], *, exclude_application_id: int | None = None
 ) -> int | None:
-    """CV analyses ``user_id`` may still start this month; ``None`` = unlimited.
+    """Half-units of the CV quota still free this month; ``None`` = unlimited.
 
-    Finished checks and the ones still running both count, so parallel runs
+    Finished runs and the ones still running both count, so parallel runs
     cannot together go past the limit.
     """
     limit = platform_cv_limit()
     if cfg.get("source") != "default" or limit is None:
         return None
-    taken = cv_checks_used_this_month(db, user_id) + cv_checks_in_flight(
-        db, user_id, exclude_application_id=exclude_application_id
+    taken = (
+        cv_units_used_this_month(db, user_id)
+        + cv_checks_in_flight(db, user_id, exclude_application_id=exclude_application_id) * CV_CHECK_UNITS
+        + cv_parses_in_flight(db, user_id) * CV_PARSE_UNITS
     )
-    return max(limit - taken, 0)
+    return max(limit * CV_CHECK_UNITS - taken, 0)
+
+
+def remaining_cv_checks(
+    db: Session, user_id: int, cfg: dict[str, Any], *, exclude_application_id: int | None = None
+) -> int | None:
+    """Full CV analyses ``user_id`` may still start this month; ``None`` = unlimited."""
+    units = remaining_cv_units(db, user_id, cfg, exclude_application_id=exclude_application_id)
+    return None if units is None else units // CV_CHECK_UNITS
+
+
+def _half_left_message(limit: int) -> str:
+    return (
+        f"Only half of one of this month's {limit} free AI CV checks is left, and a "
+        "full check needs a whole one. They reset next month, or connect your own AI "
+        "provider in Settings → AI provider for unlimited checks."
+    )
 
 
 def ensure_cv_quota(
     db: Session, user_id: int, cfg: dict[str, Any], *, exclude_application_id: int | None = None
 ) -> None:
-    """Raise :class:`AIMonthlyLimitError` when this month's free CV checks are used up."""
-    if remaining_cv_checks(db, user_id, cfg, exclude_application_id=exclude_application_id) == 0:
+    """Raise :class:`AIMonthlyLimitError` when a full CV check no longer fits this month."""
+    units = remaining_cv_units(db, user_id, cfg, exclude_application_id=exclude_application_id)
+    if units is not None and units < CV_CHECK_UNITS:
         logger.info("Monthly platform AI CV limit reached: user_id=%s", user_id)
-        raise AIMonthlyLimitError(platform_cv_limit() or 0)
+        limit = platform_cv_limit() or 0
+        raise AIMonthlyLimitError(limit, message=_half_left_message(limit) if units else None)
 
 
 #: Namespace of the per-user advisory lock taken while reserving a CV check.
@@ -397,6 +462,46 @@ def reserve_cv_check(db: Session, user_id: int, cfg: dict[str, Any], application
     application.analysis_started_at = _server_now_utc(db)
     application.analysis_error = None
     db.commit()
+
+
+def reserve_cv_parse(
+    db: Session, user_id: int, cfg: dict[str, Any], *, job_id: int | None = None
+) -> AIAnalysisRun | None:
+    """Reserve half a CV check for reading an uploaded CV, atomically.
+
+    Same lock as :func:`reserve_cv_check` (both draw on one quota). Inserts an
+    ``AIAnalysisRun(kind="cv_parse", status="analyzing")`` and commits before
+    the AI call, so the lock is never held across it; the caller completes the
+    run (charged) or fails / discards it (free). Returns ``None`` when nothing
+    is limited (own provider, or no limit): the caller just records the run.
+
+    Raises:
+        AIMonthlyLimitError: Not even half a check is left this month.
+    """
+    limit = platform_cv_limit()
+    if cfg.get("source") != "default" or limit is None:
+        return None
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(:ns, :uid)"), {"ns": _CV_QUOTA_LOCK, "uid": user_id})
+    units = remaining_cv_units(db, user_id, cfg)
+    if units is not None and units < CV_PARSE_UNITS:
+        logger.info("Monthly platform AI CV limit reached (CV upload): user_id=%s", user_id)
+        db.rollback()  # releases the lock
+        raise AIMonthlyLimitError(limit)
+    run = AIAnalysisRun(
+        kind=KIND_CV_PARSE,
+        status="analyzing",
+        owner_id=user_id,
+        job_id=job_id,
+        provider=(cfg.get("provider") or None),
+        model=(str(cfg.get("model") or "")[:200] or None),
+        source="default",
+        created_at=_server_now_utc(db),
+    )
+    db.add(run)
+    db.commit()
+    db.refresh(run)
+    return run
 
 
 def job_analyses_used_this_month(db: Session, user_id: int) -> int:

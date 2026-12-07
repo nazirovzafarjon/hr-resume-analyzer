@@ -29,6 +29,12 @@ from app.core.config import settings
 #: Hard cap on decoded text (the AI prompt is capped separately).
 MAX_EXTRACTED_CHARS = 200_000
 
+#: Most one PDF stream or the DOCX body may inflate to, and most all of a
+#: PDF's streams may inflate to together. A CV is far smaller; the caps stop a
+#: small "zip bomb" file from inflating to gigabytes in the API process.
+MAX_INFLATED_BYTES = 8 * 1024 * 1024
+MAX_PDF_INFLATED_TOTAL = 32 * 1024 * 1024
+
 
 @dataclass(frozen=True)
 class ResumeText:
@@ -161,19 +167,24 @@ def _inflate(data: bytes) -> bytes | None:
     The trailing ``\\n``/``\\r\\n`` that precedes ``endstream`` belongs to the PDF
     syntax, but compressed data may legitimately end with those bytes too, so
     every candidate is tried before giving up.
+    Output stops at ``MAX_INFLATED_BYTES`` (what fits is kept).
     """
     candidates = [data]
     stripped = data.rstrip(b"\r\n")
     if stripped != data:
         candidates.append(stripped)
     for candidate in candidates:
+        inflater = zlib.decompressobj()
         try:
-            return zlib.decompress(candidate)
+            out = inflater.decompress(candidate, MAX_INFLATED_BYTES)
         except zlib.error:
             continue
+        # Complete stream, or capped with input left over: done.
+        if inflater.eof or inflater.unconsumed_tail:
+            return out
     # Truncated / unusual stream: decompress as much as available.
     try:
-        partial = zlib.decompressobj().decompress(data)
+        partial = zlib.decompressobj().decompress(data, MAX_INFLATED_BYTES)
     except zlib.error:
         return None
     return partial or None
@@ -182,6 +193,7 @@ def _inflate(data: bytes) -> bytes | None:
 def _extract_pdf_text(content: bytes) -> str:
     """Best-effort text extraction from a PDF file's content streams."""
     pages: list[str] = []
+    inflated_total = 0
     for match in re.finditer(rb"stream\r?\n(.*?)endstream", content, re.DOTALL):
         data = match.group(1)
         # Content streams are usually FlateDecode-compressed; fall back to the
@@ -189,6 +201,10 @@ def _extract_pdf_text(content: bytes) -> str:
         decoded = _inflate(data)
         if decoded is None:
             decoded = data.rstrip(b"\r\n")
+        else:
+            inflated_total += len(decoded)
+            if inflated_total > MAX_PDF_INFLATED_TOTAL:
+                break
         if b"Tj" not in decoded and b"TJ" not in decoded:
             continue
         text = _extract_pdf_stream_text(decoded)
@@ -209,8 +225,10 @@ def _extract_docx_text(content: bytes) -> str:
 
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
-            document = archive.read("word/document.xml")
-    except (zipfile.BadZipFile, KeyError, OSError):
+            # Streamed and capped: the declared size in the archive can lie.
+            with archive.open("word/document.xml") as member:
+                document = member.read(MAX_INFLATED_BYTES)
+    except (zipfile.BadZipFile, KeyError, OSError, NotImplementedError, RuntimeError, ValueError, EOFError):
         return ""
 
     paragraphs: list[str] = []

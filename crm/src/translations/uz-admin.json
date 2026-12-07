@@ -321,7 +321,8 @@
       "customKey": "o'z kaliti",
       "kind": {
         "application": "Ariza",
-        "vacancy": "Vakansiya matni"
+        "vacancy": "Vakansiya matni",
+        "cv_parse": "CV yuklash (o'qish)"
       },
       "runStatus": {
         "completed": "Muvaffaqiyatli",

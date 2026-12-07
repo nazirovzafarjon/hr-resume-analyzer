@@ -81,11 +81,18 @@ export type Candidate = {
   interview_status: InterviewStatus;
   is_candidate: boolean;
   candidate_at?: string | null;
+  /** How the application arrived (backend `APPLICATION_SOURCES`). */
+  source?: ApplicationSource;
+  /** When the candidate was told about an HR-created application; null = not told. */
+  candidate_notified_at?: string | null;
   created_at: string;
   submitted_at: string;
   company_name: string;
   position: string;
 };
+
+/** form = public form / Telegram, manual = HR typed it, hr_upload = HR uploaded a CV. */
+export type ApplicationSource = "form" | "manual" | "hr_upload";
 
 export type CandidateDetail = Candidate & {
   resume_url?: string | null;

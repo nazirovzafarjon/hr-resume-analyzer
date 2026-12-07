@@ -18,6 +18,7 @@ import StatusBadge from "../../components/ui/StatusBadge";
 import ApplicationStatusBadge from "../../components/ui/ApplicationStatusBadge";
 import Select from "../../components/forms/Select";
 import ApplicationAnswers from "../../components/applications/ApplicationAnswers";
+import ApplicationSourceBadges from "../../components/applications/ApplicationSourceBadges";
 import ProfileLinks from "../../components/applications/ProfileLinks";
 import ComparativeAnalysis from "../../components/applications/ComparativeAnalysis";
 import ResumeActions from "../../components/applications/ResumeActions";
@@ -174,6 +175,10 @@ export default function CandidateDetailsPage() {
         <div className="candidate-hero-badges">
           <StatusBadge kind="hiring" value={candidate.hiring_status} />
           <StatusBadge kind="interview" value={candidate.interview_status} />
+          <ApplicationSourceBadges
+            source={candidate.source}
+            candidate_notified_at={candidate.candidate_notified_at}
+          />
           <Button variant="secondary" to={`/applications/${candidate.id}`}>
             {t("candidates.viewApplication") || "View Application"}
           </Button>
