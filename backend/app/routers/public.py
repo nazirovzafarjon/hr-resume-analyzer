@@ -2,15 +2,13 @@
 and the landing page's Contact Us form."""
 
 import json
-import re
 import uuid
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from app.core.database import get_db
 from app.crud import job as job_crud
-from app.crud import application as application_crud
 from app.crud import application_form as application_form_crud
 from app.dependencies.candidate_auth import get_optional_candidate
 from app.models.candidate_account import CandidateAccount
@@ -18,15 +16,11 @@ from app.models.job import Job
 from app.schemas.application_form import PublicApplicationResponse, PublicSubmissionResult
 from app.schemas.contact_message import ContactMessageCreate, ContactMessageResult
 from app.schemas.job import PublicJobSummary
-from app.schemas.application import ApplicationItemResponse
 from app.services import application_form as application_form_service
 from app.services import audit
 from app.services import contact_message as contact_message_service
-from app.services import job as job_service
 
 router = APIRouter(prefix="/public", tags=["public"])
-
-EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 # Candidate-safe messages (never expose internal errors publicly).
 _LINK_UNAVAILABLE = "This application link is no longer available."
@@ -62,87 +56,6 @@ def public_get_job(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found")
 
     return job
-
-
-@router.post(
-    "/apply/{job_id}",
-    response_model=ApplicationItemResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def public_apply(
-    job_id: str,
-    name: str = Form(..., min_length=1, max_length=255),
-    email: str = Form(..., max_length=255),
-    resume: UploadFile = File(...),
-    db: Session = Depends(get_db),
-) -> ApplicationItemResponse:
-    """Submit a candidate application for a job (public endpoint, no auth).
-
-    Accepts multipart/form-data with:
-    - name: Candidate's full name
-    - email: Candidate's email
-    - resume: Resume/CV file (PDF, DOC, DOCX, TXT)
-
-    Increments the job's leads_count automatically.
-    """
-    # Validate email format
-    if not EMAIL_REGEX.match(email):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Invalid email format",
-        )
-
-    # Validate file type
-    allowed_types = {
-        "application/pdf",
-        "application/msword",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "text/plain",
-    }
-    if resume.content_type not in allowed_types:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid file type. Allowed: PDF, DOC, DOCX, TXT",
-        )
-
-    # Read file content
-    file_content = await resume.read()
-    if len(file_content) > 10 * 1024 * 1024:  # 10MB limit
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="File size exceeds 10MB limit",
-        )
-
-    # Find job by public_id (UUID) or fall back to numeric id for backward compat
-    job: Job | None = None
-    try:
-        job_uuid = uuid.UUID(job_id)
-        job = job_crud.get_job_by_public_id(db, job_uuid)
-    except ValueError:
-        # Not a valid UUID, try numeric id
-        try:
-            job = job_crud.get_job(db, int(job_id))
-        except ValueError:
-            pass
-
-    if job is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found")
-
-    # Create application/candidate record
-    from app.schemas.application import ApplicationCreate
-
-    application = application_crud.create_application(
-        db,
-        job.id,
-        ApplicationCreate(name=name, email=email, resume_path=resume.filename or ""),
-        notify_owner=True,
-    )
-
-    # Increment job leads count
-    job_service.increment_leads_count(db, job.id)
-    _audit_received(db, application.id, job)
-
-    return application
 
 
 def _audit_received(db: Session, application_id: int, job: Job) -> None:

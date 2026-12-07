@@ -104,11 +104,28 @@ class TestAuditTrail:
     def test_public_application_has_no_actor_or_ip(self, client, admin, sample_job):
         from app.services.audit import AuditAction, AuditResource
 
-        # The legacy public apply endpoint (multipart resume upload).
+        # The public application form (multipart, token-based).
+        from tests.payloads import JOB_PAYLOAD
+
+        fields = [
+            {"label": "Full name", "type": "text", "required": True},
+            {"label": "Email", "type": "email", "required": True},
+            {"label": "Resume", "type": "file", "required": True},
+        ]
+        job = client.post(
+            "/api/jobs",
+            json=dict(JOB_PAYLOAD, application_form={"fields": fields}),
+            headers=sample_job["headers"],
+        )
+        assert job.status_code == 201, job.text
+        form = job.json()["application_form"]
+        name_id, email_id, resume_id = [f["id"] for f in form["fields"]]
         response = client.post(
-            f"/api/public/apply/{sample_job['data']['public_id']}",
-            data={"name": "Anon", "email": "anon@example.com"},
-            files={"resume": ("cv.txt", b"hello", "text/plain")},
+            f"/api/public/applications/{form['public_token']}/submit",
+            files={
+                "values": (None, json.dumps({name_id: "Anon", email_id: "anon@example.com", resume_id: ""})),
+                resume_id: ("cv.pdf", b"%PDF-fake", "application/pdf"),
+            },
         )
         assert response.status_code == 201, response.text
         entry = _logs(client, admin, action=AuditAction.APPLICATION_RECEIVED)["items"][0]

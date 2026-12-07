@@ -10,7 +10,7 @@ they are returned to clients but never accepted from them.
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.models.interview import InterviewStatus as InterviewSessionStatus
 from app.models.application import (
@@ -31,23 +31,71 @@ class ApplicationBase(BaseModel):
 
 
 class ApplicationCreate(ApplicationBase):
-    """Payload for recording an application by hand."""
+    """Server-side payload for creating an application.
 
-
-class ApplicationUpdate(BaseModel):
-    """Fields HR may update on an application/candidate (all optional).
-
-    Includes the HR-owned statuses only. The AI result fields are written by the
-    analysis service (``POST /applications/{id}/analyze``), never by a client, and
-    ``candidate_at`` is set by the convert-to-candidate endpoint.
+    Used by the public form, the Telegram flow and the services, which set
+    ``resume_path`` to the server-generated name of a file they stored. Never
+    bind it to a request body: use :class:`ApplicationManualCreate`.
     """
 
-    name: str | None = None
-    email: str | None = None
-    resume_path: str | None = None
+
+class ApplicationManualCreate(BaseModel):
+    """Body of ``POST /applications`` (HR records an application by hand).
+
+    Only the candidate's name and email. ``resume_path`` is not accepted: it
+    must only ever hold a name the server generated for an uploaded file, or
+    a client could point the application at another tenant's stored CV.
+    Unknown fields are rejected (422) rather than silently dropped.
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=255)
+    email: EmailStr = Field(max_length=255)
+
+    def to_create(self) -> ApplicationCreate:
+        return ApplicationCreate(name=self.name, email=str(self.email))
+
+
+class _PresentFieldsNotNull(BaseModel):
+    """Optional PATCH fields that may be omitted but never sent as ``null``.
+
+    The columns are NOT NULL, so an explicit ``null`` must be a 422, not an
+    IntegrityError (500) at commit time.
+    """
+
+    @model_validator(mode="after")
+    def _reject_explicit_null(self):
+        nulls = sorted(name for name in self.model_fields_set if getattr(self, name) is None)
+        if nulls:
+            raise ValueError(f"These fields cannot be null: {', '.join(nulls)}")
+        return self
+
+
+class ApplicationUpdate(_PresentFieldsNotNull):
+    """Body of ``PATCH /applications/{id}``: the fields HR may change.
+
+    The candidate's name and email and the HR-owned statuses only. The AI
+    result (``ai_score``/``ai_analysis_details``/``analysis_status``) is
+    written by the analysis service, ``resume_path`` only by the upload code
+    and ``candidate_at`` by the convert-to-candidate endpoint, so a request
+    carrying any of them (or any other unknown field) is rejected with 422.
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    email: EmailStr | None = Field(default=None, max_length=255)
     application_status: ApplicationStatus | None = None
     hiring_status: HiringStatus | None = None
     interview_status: InterviewStatus | None = None
+
+
+class ApplicationServerUpdate(ApplicationUpdate):
+    """Server-side update: :class:`ApplicationUpdate` plus the fields only the
+    server writes. For services and workers; never bind it to a request body."""
+
+    resume_path: str | None = None
     ai_score: float | None = None
     ai_analysis_details: dict[str, Any] | None = None
     analysis_status: AnalysisStatus | None = None
