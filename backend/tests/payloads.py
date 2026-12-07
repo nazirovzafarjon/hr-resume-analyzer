@@ -11,7 +11,6 @@ JOB_PAYLOAD = {
 APPLICATION_PAYLOAD = {
     "name": "Jane Doe",
     "email": "jane@example.com",
-    "resume_path": "/resumes/jane-doe.pdf",
 }
 
 INTERVIEW_PAYLOAD = {

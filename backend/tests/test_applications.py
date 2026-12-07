@@ -711,3 +711,82 @@ class TestApplicationComparisonAPI:
             headers=other_user["headers"],
         )
         assert response.status_code == 404
+
+
+class TestServerManagedFieldsAreNotWritable:
+    """HR may change the name, email and statuses; the AI result, the stored
+    CV path and unknown fields are server-managed and rejected with 422."""
+
+    @pytest.mark.parametrize(
+        "field, value",
+        [
+            ("ai_score", 99),
+            ("ai_analysis_details", {"match_percentage": 99}),
+            ("analysis_status", "completed"),
+            ("resume_path", "resumes/someone-else.pdf"),
+            ("candidate_at", "2026-01-01T00:00:00Z"),
+            ("job_id", 1),
+        ],
+    )
+    def test_patch_rejects_server_fields(self, client, sample_application, field, value):
+        url = f"/api/applications/{sample_application['id']}"
+        response = client.patch(url, json={field: value}, headers=sample_application["headers"])
+        assert response.status_code == 422, response.text
+        detail = client.get(url, headers=sample_application["headers"]).json()
+        assert detail["ai_score"] == sample_application["data"]["ai_score"]
+        assert detail["analysis_status"] == sample_application["data"]["analysis_status"]
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {"name": None},
+            {"email": None},
+            {"application_status": None},
+            {"name": ""},
+            {"name": "x" * 256},
+            {"email": "not-an-email"},
+            {"email": "a@" + "b" * 260 + ".com"},
+        ],
+    )
+    def test_patch_rejects_invalid_values_with_422_not_500(self, client, sample_application, body):
+        response = client.patch(
+            f"/api/applications/{sample_application['id']}", json=body, headers=sample_application["headers"]
+        )
+        assert response.status_code == 422, response.text
+
+    def test_patch_still_updates_hr_fields(self, client, sample_application):
+        response = client.patch(
+            f"/api/applications/{sample_application['id']}",
+            json={"name": "  Jane Q. Doe  ", "email": "jane.q@example.com", "hiring_status": "hire"},
+            headers=sample_application["headers"],
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["name"] == "Jane Q. Doe"
+        assert body["email"] == "jane.q@example.com"
+        assert body["hiring_status"] == "hire"
+
+    @pytest.mark.parametrize(
+        "extra",
+        [
+            {"resume_path": "resumes/someone-else.pdf"},
+            {"ai_score": 99},
+            {"analysis_status": "completed"},
+        ],
+    )
+    def test_manual_create_rejects_server_fields(self, client, sample_job, extra):
+        response = client.post(
+            f"/api/applications?job_id={sample_job['id']}",
+            json={**APPLICATION_PAYLOAD, **extra},
+            headers=sample_job["headers"],
+        )
+        assert response.status_code == 422, response.text
+
+    def test_manual_create_has_no_resume(self, client, sample_job):
+        response = client.post(
+            f"/api/applications?job_id={sample_job['id']}", json=APPLICATION_PAYLOAD, headers=sample_job["headers"]
+        )
+        assert response.status_code == 201, response.text
+        detail = client.get(f"/api/applications/{response.json()['id']}", headers=sample_job["headers"]).json()
+        assert detail["resume_path"] == ""
+        assert detail["resume_url"] is None

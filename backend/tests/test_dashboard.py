@@ -4,7 +4,8 @@ The dashboard is user-scoped: it only aggregates the *current* HR user's jobs
 and candidates. Aggregation numbers are verified exactly.
 """
 
-from app.models.application import ApplicationStatus
+from app.models.application import AnalysisStatus, ApplicationStatus
+from tests.helpers import set_application_fields
 from tests.payloads import JOB_PAYLOAD, APPLICATION_PAYLOAD
 
 
@@ -238,21 +239,20 @@ class TestAnalytics:
         application3 = _create_application(client, user["headers"], job2["id"], "Application C")
 
         # Only "completed" analyses should count toward score aggregates.
-        client.patch(
-            f"/api/applications/{application1['id']}",
-            json={"hiring_status": "strong_hire", "interview_status": "completed", "ai_score": 95, "analysis_status": "completed"},
-            headers=user["headers"],
-        )
-        client.patch(
-            f"/api/applications/{application2['id']}",
-            json={"hiring_status": "hire", "interview_status": "in_process", "ai_score": 82, "analysis_status": "completed"},
-            headers=user["headers"],
-        )
-        client.patch(
-            f"/api/applications/{application3['id']}",
-            json={"hiring_status": "weak_hire", "interview_status": "not_completed", "ai_score": 65, "analysis_status": "completed"},
-            headers=user["headers"],
-        )
+        for application, hiring, interview, score in (
+            (application1, "strong_hire", "completed", 95),
+            (application2, "hire", "in_process", 82),
+            (application3, "weak_hire", "not_completed", 65),
+        ):
+            response = client.patch(
+                f"/api/applications/{application['id']}",
+                json={"hiring_status": hiring, "interview_status": interview},
+                headers=user["headers"],
+            )
+            assert response.status_code == 200, response.text
+            set_application_fields(
+                application["id"], ai_score=score, analysis_status=AnalysisStatus.COMPLETED
+            )
 
         body = client.get("/api/dashboard/analytics", headers=user["headers"]).json()
 
@@ -310,17 +310,9 @@ class TestAnalytics:
         analyzed = _create_application(client, user["headers"], job["id"], "Analyzed")
         unanalyzed = _create_application(client, user["headers"], job["id"], "Unanalyzed")
 
-        client.patch(
-            f"/api/applications/{analyzed['id']}",
-            json={"ai_score": 80, "analysis_status": "completed"},
-            headers=user["headers"],
-        )
+        set_application_fields(analyzed["id"], ai_score=80, analysis_status=AnalysisStatus.COMPLETED)
         # ai_score set but analysis never marked "completed" — must not dilute the average.
-        client.patch(
-            f"/api/applications/{unanalyzed['id']}",
-            json={"ai_score": 10},
-            headers=user["headers"],
-        )
+        set_application_fields(unanalyzed["id"], ai_score=10)
 
         body = client.get("/api/dashboard/analytics", headers=user["headers"]).json()
         assert body["avg_ai_score"] == 80.0

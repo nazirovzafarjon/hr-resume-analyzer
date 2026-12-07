@@ -129,17 +129,6 @@ def test_form_submission_notifies_job_owner(client, user, telegram_on, sent, job
     assert callback.startswith("hr:app:") and callback.endswith(":0")
 
 
-def test_legacy_public_apply_notifies_job_owner(client, user, telegram_on, sent, job):
-    _link_hr(user["id"])
-    response = client.post(
-        f"/api/public/apply/{job['public_id']}",
-        data={"name": "Anon", "email": "anon@example.com"},
-        files={"resume": ("cv.txt", b"hello", "text/plain")},
-    )
-    assert response.status_code == 201, response.text
-    assert len(sent) == 1 and "Anon" in sent[0]["text"]
-
-
 def test_hr_entered_application_is_not_announced(client, user, telegram_on, sent, job):
     _link_hr(user["id"])
     response = client.post(

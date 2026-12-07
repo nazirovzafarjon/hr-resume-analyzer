@@ -13,6 +13,7 @@ from app.core.config import settings
 from app.models import User
 from app.schemas.application_analysis import ApplicationAnalysis
 from app.services.admin import health as system_health
+from tests.helpers import set_application_fields
 from tests.payloads import INTERVIEW_PAYLOAD, JOB_PAYLOAD, APPLICATION_PAYLOAD
 
 ADMIN_GET_ENDPOINTS = [
@@ -49,7 +50,9 @@ def _create_application(client, headers, job_id, **overrides):
         f"/api/applications?job_id={job_id}", json={**APPLICATION_PAYLOAD, **overrides}, headers=headers
     )
     assert response.status_code == 201, response.text
-    return response.json()
+    application = response.json()
+    set_application_fields(application["id"], resume_path="resumes/jane-doe.pdf")
+    return application
 
 
 def _analyze(client, headers, application_id, score):
