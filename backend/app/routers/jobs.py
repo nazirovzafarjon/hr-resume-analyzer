@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.crud import job as job_crud
+from app.crud import job_draft as job_draft_crud
 from app.crud import application_form as application_form_crud
 from app.dependencies.audit import get_audit_context
 from app.dependencies.auth import AccessScope, get_access_scope
@@ -34,6 +35,7 @@ from app.services.ai import monitoring as ai_monitoring
 from app.services.ai import provider as ai_provider_service
 from app.services import application_form as application_form_service
 from app.services import audit
+from app.services import notifications
 from app.services.audit import AuditAction, AuditContext, AuditResource
 from app.services.ai.job_analyzer import (
     AIServiceError,
@@ -88,6 +90,10 @@ def create_job(
     validated, stored and a public token is generated atomically with the
     job. Invalid form data fails the whole request (HTTP 422) so no job is
     created without its reviewed form.
+
+    ``payload.draft_id`` names the caller's draft the job was finished from;
+    it is deleted only after the job (and its form) were stored, so a failed
+    create keeps the draft.
     """
     job = job_crud.create_job(db, scope.user.id, payload)
     if payload.application_form is not None:
@@ -106,6 +112,10 @@ def create_job(
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=exc.message
             ) from exc
+    if payload.draft_id is not None:
+        draft = job_draft_crud.get_owned_draft(db, payload.draft_id, scope.user.id)
+        if draft is not None:
+            job_draft_crud.delete_draft(db, draft)
     db.refresh(job)
     audit.record(
         db,
@@ -162,6 +172,8 @@ def delete_job(
     """Delete a job in the caller's scope."""
     job = _get_owned_job(db, job_id, scope)
     details = {"position": job.position, "company": job.company_name}
+    owner_id = job.owner_id
+    snapshot = notifications.snapshot_job(job)
     job_crud.delete_job(db, job_id)
     audit.record(
         db,
@@ -172,6 +184,7 @@ def delete_job(
         details=details,
         context=audit_ctx,
     )
+    notifications.notify_job_deleted(db, owner_id=owner_id, actor=scope.user, job_data=snapshot)
     return None
 
 

@@ -1,7 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Check } from "lucide-react";
-import { analyzeVacancy, createJob, publishApplicationForm } from "../../services/jobsService";
+import {
+  analyzeVacancy,
+  createJob,
+  createJobDraft,
+  fetchJobDraft,
+  publishApplicationForm,
+  updateJobDraft,
+} from "../../services/jobsService";
 import { buildDefaultApplicationFields, reviewFieldsFromAnalysis, validateApplicationFields } from "../../utils/applicationFields";
 import { LANGUAGE_LABELS, useLanguage } from "../../contexts/LanguageContext";
 import { useNotify } from "../../contexts/ToastContext";
@@ -19,9 +26,12 @@ import AIProcessingCard from "../../components/jobs/AIProcessingCard";
 import JobAIAnalysisCard from "../../components/jobs/JobAIAnalysisCard";
 import ApplicationFormBuilder from "../../components/application-form/ApplicationFormBuilder";
 import ApplicationLinkCard from "../../components/application-form/ApplicationLinkCard";
+import SaveDraftDialog from "../../components/jobs/SaveDraftDialog";
+import Spinner from "../../components/ui/Spinner";
+import { useLeaveGuard } from "../../hooks/useLeaveGuard";
 import { FORM_LANGUAGES, type ApplicationFieldDef, type FormLanguage } from "../../types/applicationForm";
-import type { JobAIAnalysisResult } from "../../types/job";
-import { getAiErrorMessage, getErrorMessage } from "../../utils/apiError";
+import type { JobAIAnalysisResult, JobDraft, JobDraftData } from "../../types/job";
+import { ApiError, getAiErrorMessage, getErrorMessage } from "../../utils/apiError";
 
 type Step = "input" | "processing" | "review" | "published";
 
@@ -31,14 +41,37 @@ const FORM_LANGUAGE_OPTIONS = FORM_LANGUAGES.map((value) => ({
   label: LANGUAGE_LABELS[value],
 }));
 
+/** `?draft=<id>`: a positive integer, anything else means "no draft". */
+function parseDraftId(value: string | null): number | null {
+  const id = Number(value);
+  return value && Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+/**
+ * Compares two saved states regardless of key order (the server returns its
+ * own order), so a resumed draft nobody touched does not count as changed.
+ */
+function draftSnapshot(data: JobDraftData): string {
+  return JSON.stringify(data, (_key, value: unknown) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : value,
+  );
+}
+
 /**
  * /jobs/create — AI-driven vacancy flow with real backend integration.
  * Manual input and/or an uploaded .txt requirement file, plus extra AI
  * instructions, are sent to POST /jobs/analyze; the structured result is
  * then reviewed and edited before the job is created.
+ *
+ * Leaving half way (sidebar, Back, the AI-settings link…) asks whether to
+ * keep the unfinished job as a draft; `?draft=<id>` resumes a saved one.
  */
 export default function JobCreatePage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const draftParam = parseDraftId(searchParams.get("draft"));
   const { t, language } = useLanguage();
   const notify = useNotify();
   // Asked before anything is generated: the AI (or our starter set) writes
@@ -65,6 +98,12 @@ export default function JobCreatePage() {
   const [createdJobId, setCreatedJobId] = useState<number | null>(null);
   // True when HR skipped AI: the review step then shows no AI summary card.
   const [manualEntry, setManualEntry] = useState(false);
+  // The saved draft this flow continues (null until first saved/resumed),
+  // and the state it was saved with: unchanged work needs no new save.
+  const [draftId, setDraftId] = useState<number | null>(null);
+  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
+  const [loadingDraft, setLoadingDraft] = useState(draftParam !== null);
+  const [savingDraft, setSavingDraft] = useState(false);
   const mountedRef = useRef(true);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -75,6 +114,53 @@ export default function JobCreatePage() {
     };
   }, []);
 
+  /** Puts a saved draft back into the flow, on the step it was saved on. */
+  function applyDraft(draft: JobDraft) {
+    const data = draft.data;
+    setDraftId(draft.id);
+    setFormLanguage(data.form_language ?? language);
+    setCompany(data.company_name);
+    setPosition(data.position);
+    setDescription(data.description);
+    setExperience(data.required_experience);
+    setSkills(data.required_skills);
+    setInstructions(data.ai_instructions);
+    setFileName(data.requirement_file_name);
+    setFileSize(data.requirement_file_size);
+    setFileText(data.requirement_file_text);
+    if (data.step === "review" && data.review) {
+      const { manual_entry, ...review } = data.review;
+      setAnalysis({ ...review, application_fields: null });
+      setManualEntry(manual_entry);
+      setFormFields(data.form_fields);
+      setStep("review");
+    }
+    setSavedSnapshot(draftSnapshot(data));
+  }
+
+  // Resume a saved draft (/jobs/create?draft=<id>) exactly where it was left.
+  useEffect(() => {
+    if (draftParam === null) return;
+    let cancelled = false;
+    fetchJobDraft(draftParam)
+      .then((draft) => {
+        if (!cancelled) applyDraft(draft);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        notify.error(t("jobs.drafts.loadFailed"), getErrorMessage(err));
+        // Start a fresh job instead of a broken page.
+        setLoadingDraft(false);
+        setSearchParams({}, { replace: true });
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingDraft(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [draftParam]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // A failed analysis returns to the (re-mounted) input form with the error
   // panel at its very bottom — bring it into view so the way forward is seen.
   useEffect(() => {
@@ -83,6 +169,65 @@ export default function JobCreatePage() {
       ?.querySelector(".job-form-error")
       ?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [step, analysisError]);
+
+  /** The flow's current state, in the shape the drafts API stores. */
+  function buildDraftData(): JobDraftData {
+    const onReview = step === "review" && analysis !== null;
+    return {
+      step: onReview ? "review" : "input",
+      form_language: formLanguage,
+      company_name: company,
+      position,
+      description,
+      required_experience: experience,
+      required_skills: skills,
+      ai_instructions: instructions,
+      requirement_file_name: fileName,
+      requirement_file_size: fileSize,
+      requirement_file_text: fileText,
+      review: onReview
+        ? {
+            company_name: analysis.company_name,
+            position: analysis.position,
+            description: analysis.description,
+            required_skills: analysis.required_skills,
+            required_experience: analysis.required_experience,
+            manual_entry: manualEntry,
+          }
+        : null,
+      form_fields: onReview ? formFields : [],
+    };
+  }
+
+  /**
+   * Saves the flow as a draft (a new one, or the one it continues). Returns
+   * false when saving failed; the error is already shown.
+   */
+  async function saveDraft(): Promise<boolean> {
+    const data = buildDraftData();
+    setSavingDraft(true);
+    try {
+      let saved: JobDraft;
+      try {
+        saved = draftId !== null ? await updateJobDraft(draftId, data) : await createJobDraft(data);
+      } catch (err) {
+        // Deleted meanwhile (e.g. from another tab): keep the work as a new draft.
+        if (!(draftId !== null && err instanceof ApiError && err.status === 404)) throw err;
+        saved = await createJobDraft(data);
+      }
+      if (mountedRef.current) {
+        setDraftId(saved.id);
+        setSavedSnapshot(draftSnapshot(data));
+      }
+      notify.success(t("jobs.drafts.saved"), t("jobs.drafts.savedHint"));
+      return true;
+    } catch (err) {
+      notify.error(t("jobs.drafts.saveFailed"), getErrorMessage(err));
+      return false;
+    } finally {
+      if (mountedRef.current) setSavingDraft(false);
+    }
+  }
 
   function buildVacancyContent(): string {
     const parts: string[] = [];
@@ -191,7 +336,10 @@ export default function JobCreatePage() {
         // back with the job, so the shared link exists immediately.
         application_form:
           formFields.length > 0 ? { fields: formFields, language: formLanguage } : undefined,
+        // The backend deletes the draft this job was finished from.
+        draft_id: draftId,
       });
+      setDraftId(null);
       setCreatedJobId(job.id);
       let publicToken = job.application_form?.public_token ?? null;
       if (!publicToken && formFields.length > 0) {
@@ -200,6 +348,7 @@ export default function JobCreatePage() {
       }
       if (!publicToken) {
         // Nothing shareable yet — finish the form from the job page.
+        allowNextNavigation();
         navigate(`/jobs/${job.id}`);
         return;
       }
@@ -259,8 +408,9 @@ export default function JobCreatePage() {
       }
     : undefined;
 
-  const isDirty =
+  const hasWork =
     step !== "published" &&
+    !loadingDraft &&
     Boolean(
       company.trim() ||
         position.trim() ||
@@ -271,6 +421,56 @@ export default function JobCreatePage() {
         instructions.trim() ||
         step === "review",
     );
+  // Cheap enough per render (a few KB of text), and exact: any edit after the
+  // last save counts, an unchanged resumed draft does not.
+  const currentSnapshot = useMemo(
+    () => (hasWork && savedSnapshot !== null ? draftSnapshot(buildDraftData()) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hasWork, savedSnapshot, step, analysis, formFields, manualEntry, formLanguage, company, position,
+      description, experience, skills, instructions, fileName, fileSize, fileText],
+  );
+  const isDirty = hasWork && (savedSnapshot === null || currentSnapshot !== savedSnapshot);
+  const { blocker, allowNextNavigation } = useLeaveGuard(isDirty);
+
+  async function handleSaveDraftAndLeave() {
+    if (!(await saveDraft())) return;
+    if (blocker.state === "blocked") {
+      blocker.proceed();
+    } else {
+      allowNextNavigation();
+      navigate("/jobs");
+    }
+  }
+
+  const saveDraftButton = (
+    <Button
+      variant="secondary"
+      onClick={handleSaveDraftAndLeave}
+      loading={savingDraft}
+      disabled={savingDraft || analyzing || publishing || !hasWork}
+    >
+      {savingDraft ? t("jobs.drafts.savingDraft") : t("jobs.drafts.saveAsDraft")}
+    </Button>
+  );
+
+  if (loadingDraft) {
+    return (
+      <div className="page">
+        <PageMeta title={t("jobs.createPageTitle")} noindex />
+        <PageHeader
+          title={t("jobs.createPageTitle")}
+          description={t("jobs.createPageDescription")}
+          backButton={<BackButton fallbackPath="/jobs" />}
+        />
+        <Card>
+          <div className="job-draft-loading" role="status">
+            <Spinner />
+            <span>{t("jobs.drafts.loading")}</span>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="page">
@@ -278,7 +478,16 @@ export default function JobCreatePage() {
       <PageHeader
         title={t("jobs.createPageTitle")}
         description={t("jobs.createPageDescription")}
-        backButton={<BackButton fallbackPath="/jobs" isDirty={isDirty} />}
+        backButton={<BackButton fallbackPath="/jobs" />}
+      />
+
+      <SaveDraftDialog
+        open={blocker.state === "blocked"}
+        saving={savingDraft}
+        existingDraft={draftId !== null}
+        onSaveDraft={handleSaveDraftAndLeave}
+        onDiscard={() => blocker.proceed?.()}
+        onStay={() => blocker.reset?.()}
       />
 
       <ol className="create-steps" aria-label={t("jobs.stepsAriaLabel") || "Job creation progress"}>
@@ -402,8 +611,8 @@ export default function JobCreatePage() {
                   label={t("jobs.cancel")}
                   variant="secondary"
                   size="md"
-                  isDirty={isDirty}
                 />
+                {saveDraftButton}
                 <Button variant="secondary" onClick={handleContinueWithoutAi} disabled={analyzing}>
                   {t("jobs.continueWithoutAi")}
                 </Button>
@@ -513,6 +722,7 @@ export default function JobCreatePage() {
                   <Button variant="secondary" onClick={() => setStep("input")} disabled={publishing}>
                     {t("jobs.back")}
                   </Button>
+                  {saveDraftButton}
                   <Button onClick={handleCreateJob} loading={publishing} disabled={publishing}>
                     {publishing ? t("jobs.creating") : t("jobs.createJobShare")}
                   </Button>

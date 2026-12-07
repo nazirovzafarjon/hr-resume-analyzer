@@ -2,21 +2,29 @@ import { useEffect, useSyncExternalStore } from "react";
 import { getToken } from "../auth/tokenStorage";
 import {
   fetchNotificationSummary,
-  markNotificationsSeen,
+  markAllNotificationsRead,
+  markNotificationRead,
 } from "../services/notificationsService";
-import type { NotificationSummary } from "../types/notification";
+import type { NotificationItem, NotificationSummary } from "../types/notification";
 
 /**
- * One shared source for the notification summary: the sidebar badges and the
- * header bell read the same data, and however many components use it there is
- * a single 60-second refresh timer.
+ * One shared source for the notification inbox: the sidebar badges, the
+ * header bell and its pop-ups read the same data, and however many
+ * components use it there is a single refresh timer.
  *
- * - Polling runs only while at least one enabled consumer is mounted (the HR
- *   shell), skips ticks while the tab is hidden or signed out, and catches up
- *   when the tab becomes visible again.
- * - Only one request is in flight at a time: a tick never overlaps a running
- *   refresh or a "mark as read" request, so a slow response can never
- *   overwrite a newer one.
+ * - Live: the HR support stream forwards "your inbox changed" pings, which
+ *   call `refreshNotifications()` at once. The 60-second poll is only the
+ *   fallback for when the stream is down; it skips ticks while the tab is
+ *   hidden or signed out and catches up when the tab becomes visible again.
+ * - One request at a time: a refresh asked for while another runs is queued
+ *   and runs right after it, so a ping is never lost and a slow, older
+ *   answer can never overwrite a newer one.
+ * - Arrivals: events newer than anything this session has seen, unread and
+ *   not done by the user themselves, are announced to
+ *   `subscribeNotificationArrivals` listeners (the bell turns them into
+ *   pop-ups). The first answer of a session only sets the baseline.
+ * - Read state is optimistic and then replaced by the server's answer; a
+ *   failed update reloads the truth instead of guessing.
  * - `resetNotifications()` (sign-in, sign-out, workspace switch) drops the
  *   data, and any answer still on its way for the previous session is ignored.
  */
@@ -33,16 +41,22 @@ export type NotificationsState = {
   error: boolean;
 };
 
+type ArrivalListener = (items: NotificationItem[]) => void;
+
 const INITIAL_STATE: NotificationsState = { summary: null, loading: true, error: false };
 
 let state: NotificationsState = INITIAL_STATE;
 const listeners = new Set<() => void>();
+const arrivalListeners = new Set<ArrivalListener>();
 let pollers = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
 let pending: Promise<unknown> | null = null;
+let queued = false;
 /** Bumped by reset: answers that belong to an older session are dropped. */
 let generation = 0;
 let lastFetchedAt = 0;
+/** Newest event id this session has seen; null before its first answer. */
+let highestSeenId: number | null = null;
 
 function update(next: Partial<NotificationsState>): void {
   state = { ...state, ...next };
@@ -60,56 +74,130 @@ function track<T>(request: Promise<T>): Promise<T> {
 
 const ignore = () => undefined;
 
-/** Fetch the summary now, unless a request is already running (then wait for it). */
+/** Store a server answer and announce what is new since the last one. */
+function accept(summary: NotificationSummary): void {
+  const newest = summary.notifications[0]?.id ?? 0;
+  let arrived: NotificationItem[] = [];
+  if (highestSeenId === null) {
+    highestSeenId = newest;
+  } else {
+    const baseline = highestSeenId;
+    arrived = summary.notifications.filter((item) => item.id > baseline && !item.is_read && !item.is_own);
+    highestSeenId = Math.max(baseline, newest);
+  }
+  update({ summary, loading: false, error: false });
+  if (arrived.length > 0) arrivalListeners.forEach((listener) => listener(arrived));
+}
+
+/** Fetch the summary now; if one is already running, run once more after it. */
 export function refreshNotifications(): Promise<void> {
-  if (pending) return pending.then(ignore, ignore);
+  if (pending) {
+    queued = true;
+    return pending.then(ignore, ignore);
+  }
   if (!getToken()) return Promise.resolve();
   const session = generation;
   lastFetchedAt = Date.now();
-  return track(
+  const request = track(
     fetchNotificationSummary().then(
       (summary) => {
-        if (session === generation) update({ summary, loading: false, error: false });
+        if (session === generation) accept(summary);
       },
       () => {
         if (session === generation) update({ loading: false, error: true });
       },
     ),
   );
+  return request.then(() => {
+    if (queued && session === generation) {
+      queued = false;
+      return refreshNotifications();
+    }
+    return undefined;
+  });
 }
 
-/**
- * Opening the bell: load the latest events, then mark exactly those as read.
- *
- * `onShown` receives the freshly loaded summary before anything is marked, so
- * the open list can keep highlighting what was new. Resolves `true` once the
- * server has recorded the read state. A failed load or update resolves
- * `false` and leaves the unread count as it was: it never drops on its own.
- */
-export async function openNotifications(
-  onShown?: (summary: NotificationSummary) => void,
-): Promise<boolean> {
-  if (pending) await pending.then(ignore, ignore);
-  await refreshNotifications();
-  const shown = state.error ? null : state.summary;
-  if (!shown || !getToken()) return false;
-  onShown?.(shown);
+function withItems(
+  summary: NotificationSummary,
+  change: (item: NotificationItem) => NotificationItem,
+  unreadCount: number,
+): NotificationSummary {
+  return {
+    ...summary,
+    unread_count: Math.max(0, unreadCount),
+    notifications: summary.notifications.map(change),
+  };
+}
+
+async function settleThenSend(send: () => Promise<NotificationSummary>): Promise<boolean> {
   const session = generation;
   try {
-    const fresh = await track(markNotificationsSeen(shown.as_of));
-    if (session !== generation) return false;
-    update({ summary: fresh, loading: false, error: false });
+    const fresh = await track(send());
+    if (session === generation) accept(fresh);
     return true;
   } catch {
+    if (session === generation) void refreshNotifications();
     return false;
   }
 }
 
-/** Forget the summary (another session or account is starting). */
+/**
+ * Mark one event read (optimistically, then as the server says). Resolves
+ * `true` once the server recorded it; on failure the real state is reloaded.
+ */
+export async function markNotificationAsRead(id: number): Promise<boolean> {
+  if (pending) await pending.then(ignore, ignore);
+  if (!getToken()) return false;
+  const current = state.summary;
+  const target = current?.notifications.find((item) => item.id === id);
+  if (current && target && !target.is_read) {
+    update({
+      summary: withItems(
+        current,
+        (item) => (item.id === id ? { ...item, is_read: true } : item),
+        current.unread_count - 1,
+      ),
+    });
+  }
+  return settleThenSend(() => markNotificationRead(id));
+}
+
+/**
+ * Mark everything up to `upToId` (the newest event shown) read. Events that
+ * arrived after the list was drawn stay unread.
+ */
+export async function markAllNotificationsAsRead(upToId: number): Promise<boolean> {
+  if (pending) await pending.then(ignore, ignore);
+  if (!getToken()) return false;
+  const current = state.summary;
+  if (current) {
+    const stillUnread = current.notifications.filter((item) => item.id > upToId && !item.is_read).length;
+    update({
+      summary: withItems(
+        current,
+        (item) => (item.id <= upToId ? { ...item, is_read: true } : item),
+        stillUnread,
+      ),
+    });
+  }
+  return settleThenSend(() => markAllNotificationsRead(upToId));
+}
+
+/** Be told about events that just arrived (unread, not the user's own). */
+export function subscribeNotificationArrivals(listener: ArrivalListener): () => void {
+  arrivalListeners.add(listener);
+  return () => {
+    arrivalListeners.delete(listener);
+  };
+}
+
+/** Forget the inbox (another session or account is starting). */
 export function resetNotifications(): void {
   generation += 1;
   pending = null;
+  queued = false;
   lastFetchedAt = 0;
+  highestSeenId = null;
   update(INITIAL_STATE);
 }
 
@@ -153,9 +241,9 @@ function snapshot(): NotificationsState {
 }
 
 /**
- * The shared notification summary. `enabled` keeps the 60-second refresh
- * running while this component is mounted; pass false where the data is not
- * needed (the admin console) so nothing is requested for it.
+ * The shared notification inbox. `enabled` keeps the refresh running while
+ * this component is mounted; pass false where the data is not needed (the
+ * admin console) so nothing is requested for it.
  */
 export function useNotifications({ enabled = true }: { enabled?: boolean } = {}): NotificationsState {
   useEffect(() => {

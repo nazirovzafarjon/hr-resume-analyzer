@@ -1,5 +1,5 @@
-/* Telegram Mini App launch screen (/tg): a quiet full-height spinner while
-   the session is exchanged, then the regular auth card for any problem. */
+/* Telegram Mini App launch screen (/tg): the brand loader while the session
+   is exchanged, then the regular auth card for any problem. */
 
 .telegram-launch {
   display: flex;
@@ -13,14 +13,9 @@
   background-color: var(--color-background);
 }
 
-/* Same size as the boot splash in index.html, so the logo stays put when the
-   app takes over from it. */
-.telegram-launch-mark {
-  display: block;
-  width: 40px;
-  height: 48px;
-  margin-bottom: var(--space-sm);
-}
+/* Same size and animation as the boot splash in index.html, so the logo
+   stays put (and keeps scanning) when the app takes over from it. */
+.telegram-launch-mark { margin-bottom: var(--space-sm); }
 
 .telegram-launch-text {
   margin: 0;

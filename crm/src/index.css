@@ -455,7 +455,8 @@ hr {
     background-color var(--transition-fast),
     border-color var(--transition-fast),
     color var(--transition-fast),
-    box-shadow var(--transition-fast);
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .btn:hover:not(:disabled):not([aria-disabled="true"]) {
@@ -464,6 +465,9 @@ hr {
 }
 
 .btn:active:not(:disabled) { background-color: var(--color-primary-active); }
+
+/* Tactile press feedback; a transform, so the layout never moves. */
+.btn:active:not(:disabled):not([aria-disabled="true"]) { transform: scale(0.97); }
 
 .btn:focus-visible {
   outline: 2px solid var(--color-primary);
@@ -1539,7 +1543,49 @@ hr {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
   pointer-events: auto;
+  position: relative;
+  overflow: hidden;
   animation: toast-in var(--transition-base) var(--ease-out);
+}
+
+/* Dismissed: slides out before it leaves the queue (TOAST_EXIT_MS). */
+.toast--leaving {
+  pointer-events: none;
+  animation: toast-out 160ms ease-in forwards;
+}
+
+/* Time left before auto-dismiss; frozen while the toast is hovered or has
+   focus, exactly when ToastContext pauses the real clock. */
+.toast-timer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background-color: currentColor;
+  opacity: 0.4;
+  transform-origin: left center;
+  animation-name: toast-timer;
+  animation-duration: var(--toast-duration, 4000ms);
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.toast--success .toast-timer { color: var(--color-success); }
+.toast--error .toast-timer { color: var(--color-error); }
+.toast--warning .toast-timer { color: var(--color-warning); }
+.toast--info .toast-timer { color: var(--color-info); }
+
+.toast:hover .toast-timer,
+.toast:focus-within .toast-timer { animation-play-state: paused; }
+
+@keyframes toast-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@keyframes toast-out {
+  to { opacity: 0; transform: translateX(16px) scale(0.98); }
 }
 
 .toast--success { border-left-color: var(--color-success); }
@@ -1716,6 +1762,198 @@ hr {
   padding: var(--space-3xl) var(--space-lg);
   color: var(--color-text-muted);
   font-size: var(--text-base);
+}
+
+.loading-state--analysis { gap: var(--space-md); }
+.loading-state-title { margin: 0; color: var(--color-text-secondary); }
+.loading-state--analysis .muted-note { margin: var(--space-xs) 0 0; }
+
+/* Brand loader — the YolLab mark with a light beam sweeping down the page,
+   like the AI reading a CV (components/ui/BrandLoader.tsx). The beam is a
+   gradient rect clipped to the page shape, moved with a transform, so the
+   whole animation stays on the compositor. */
+.brand-loader {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-md);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.brand-loader-mark {
+  display: block;
+  width: 40px;
+  height: 48px;
+}
+
+.brand-loader--sm .brand-loader-mark { width: 20px; height: 24px; }
+.brand-loader--lg .brand-loader-mark { width: 54px; height: 64px; }
+
+.brand-loader-page { fill: var(--color-primary); fill-opacity: 0.24; }
+[data-theme="dark"] .brand-loader-page { fill-opacity: 0.32; }
+.brand-loader-fold { fill: var(--color-primary-active); }
+
+.brand-loader-stop-tail { stop-color: var(--color-primary); stop-opacity: 0; }
+.brand-loader-stop-body { stop-color: var(--color-primary); stop-opacity: 1; }
+.brand-loader-stop-edge { stop-color: #ffedd5; stop-opacity: 1; }
+
+.brand-loader-beam {
+  animation: brand-loader-scan 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* The beam starts above the page and leaves it completely before the loop
+   restarts, so the jump back is never visible. */
+@keyframes brand-loader-scan {
+  0% { transform: translateY(0); }
+  72%, 100% { transform: translateY(72px); }
+}
+
+.brand-loader-label {
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+}
+
+.brand-loader-hint {
+  max-width: 34ch;
+  font-size: var(--text-xs);
+  color: var(--color-text-subtle);
+  line-height: var(--leading-snug);
+  animation: fade-in var(--transition-slow) ease-out;
+}
+
+/* Fades in late so a quick load (a cached chunk) never flashes the loader. */
+.brand-loader--delayed { animation: brand-loader-in 240ms var(--ease-out) 150ms both; }
+
+@keyframes brand-loader-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+
+/* Global progress bar (components/ui/TopProgressBar.tsx): translated rather
+   than scaled, so the glowing leading edge keeps its shape. */
+.top-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: calc(var(--z-toast) + 1);
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.top-progress-bar {
+  position: relative;
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-primary-hover), var(--color-primary));
+  transform: translateX(-100%);
+  opacity: 0;
+  transition: transform 240ms var(--ease-out), opacity 200ms ease;
+}
+
+.top-progress-bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 96px;
+  height: 100%;
+  box-shadow: 0 0 10px var(--color-primary), 0 0 4px var(--color-primary);
+}
+
+.top-progress-bar[data-state="active"] { opacity: 1; }
+
+.top-progress-bar[data-state="done"] {
+  opacity: 0;
+  transition: transform 200ms var(--ease-out), opacity 250ms ease 180ms;
+}
+
+.top-progress-bar[data-state="idle"] { transition: none; }
+
+/* Offline banner (components/ui/NetworkStatus.tsx): an inverted pill at the
+   top centre, above the page but below the toasts. */
+.network-banner {
+  position: fixed;
+  top: calc(var(--space-sm) + env(safe-area-inset-top, 0px));
+  left: 0;
+  right: 0;
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: fit-content;
+  max-width: calc(100vw - var(--space-xl));
+  margin: 0 auto;
+  padding: var(--space-sm) var(--space-lg);
+  border-radius: var(--radius-full);
+  background-color: var(--color-text);
+  color: var(--color-background);
+  box-shadow: var(--shadow-xl);
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+  animation: network-banner-in 240ms var(--ease-out);
+}
+
+.network-banner svg { flex-shrink: 0; }
+.network-banner-text strong { font-weight: var(--font-semibold); }
+
+@keyframes network-banner-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Content arriving: rows and stat cards fade in, lightly staggered, when they
+   mount (first load, a new page of results, a filter change). Fill mode
+   "backwards" only: once finished, no animation lingers on the element, so it
+   creates no stacking context that could trap a dialog under the header. */
+.table tbody tr { animation: fade-in 240ms var(--ease-out) backwards; }
+.table tbody tr:nth-child(2) { animation-delay: 20ms; }
+.table tbody tr:nth-child(3) { animation-delay: 40ms; }
+.table tbody tr:nth-child(4) { animation-delay: 60ms; }
+.table tbody tr:nth-child(5) { animation-delay: 80ms; }
+.table tbody tr:nth-child(6) { animation-delay: 100ms; }
+.table tbody tr:nth-child(7) { animation-delay: 120ms; }
+.table tbody tr:nth-child(n + 8) { animation-delay: 140ms; }
+
+.stat-grid > * { animation: rise-in 280ms var(--ease-out) backwards; }
+.stat-grid > :nth-child(2) { animation-delay: 40ms; }
+.stat-grid > :nth-child(3) { animation-delay: 80ms; }
+.stat-grid > :nth-child(n + 4) { animation-delay: 120ms; }
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Reduced motion. Section 5 stops every animation; these come back on
+   purpose (the !important class selectors outrank its universal one):
+   - loaders and the toast countdown are state, not decoration: they keep
+     running, the loader beam at a calmer pace;
+   - opacity-only fades involve no movement, so content still arrives softly;
+   - movement (rises, slides, scaling) stays off. */
+@media (prefers-reduced-motion: reduce) {
+  .brand-loader-beam {
+    animation-duration: 2.4s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .toast-timer { animation-duration: var(--toast-duration, 4000ms) !important; }
+  .top-progress-bar { transition-duration: 200ms !important; }
+
+  .table tbody tr { animation-duration: 240ms !important; }
+
+  .stat-grid > *,
+  .brand-loader--delayed {
+    animation-name: fade-in;
+    animation-duration: 240ms !important;
+  }
 }
 /* ---------------------------------------------------------------------------
    19. Empty & error states

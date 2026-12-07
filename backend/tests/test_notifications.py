@@ -1,107 +1,39 @@
-"""HR panel notifications: badge counts, recent events and read state.
+"""HR notification inbox: events, badge counts, read state, access and live pings.
 
-Rows are seeded directly so each test controls the exact timestamps the
-read/unread rules depend on.
+Most events are produced end to end through the real endpoints (the audit
+projection), so a test fails if an action stops reaching its owner's inbox.
 """
 
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
+
+import pytest
+from sqlalchemy import func, select
 
 from app.core.security import create_access_token
+from app.crud import application as application_crud
 from app.crud.user import create_user
-from app.models.ai_analysis_run import AIAnalysisRun
-from app.models.application import Application, ApplicationStatus
+from app.models.application import AnalysisStatus, Application, ApplicationStatus
 from app.models.interview import Interview, InterviewStatus
 from app.models.job import Job
-from app.models.user import User
+from app.models.notification import Notification
+from app.schemas.application import ApplicationCreate
+from app.schemas.notifications import NotificationType
 from app.schemas.user import UserCreate
 from app.services import notifications as service
+from app.services import support_realtime
+from tests.payloads import APPLICATION_PAYLOAD, JOB_PAYLOAD
 
 SUMMARY_URL = "/api/notifications/summary"
-SEEN_URL = "/api/notifications/seen"
-TASHKENT = ZoneInfo("Asia/Tashkent")
+LIST_URL = "/api/notifications"
+READ_ALL_URL = "/api/notifications/read-all"
 
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _job(db, owner_id: int, position: str = "Backend Developer") -> Job:
-    job = Job(owner_id=owner_id, company_name="Acme", position=position)
-    db.add(job)
-    db.commit()
-    db.refresh(job)
-    return job
-
-
-def _application(
-    db,
-    job: Job,
-    *,
-    name: str = "Ali Valiyev",
-    created_at: datetime | None = None,
-    status: ApplicationStatus = ApplicationStatus.NEW,
-) -> Application:
-    application = Application(
-        job_id=job.id, name=name, email="ali.valiyev@example.com", application_status=status
-    )
-    if created_at is not None:
-        application.created_at = created_at
-        application.submitted_at = created_at
-    db.add(application)
-    db.commit()
-    db.refresh(application)
-    return application
-
-
-def _interview(
-    db,
-    application: Application,
-    hr_id: int,
-    *,
-    scheduled_at: datetime,
-    status: InterviewStatus = InterviewStatus.UPCOMING,
-    created_at: datetime | None = None,
-) -> Interview:
-    interview = Interview(
-        candidate_id=application.id,
-        hr_id=hr_id,
-        interviewer="Dilnoza",
-        scheduled_at=scheduled_at,
-        status=status,
-    )
-    if created_at is not None:
-        interview.created_at = created_at
-    db.add(interview)
-    db.commit()
-    db.refresh(interview)
-    return interview
-
-
-def _analysis(
-    db,
-    application: Application,
-    owner_id: int,
-    *,
-    created_at: datetime | None = None,
-    status: str = "completed",
-    kind: str = "application",
-    score: float | None = 82.6,
-) -> AIAnalysisRun:
-    run = AIAnalysisRun(
-        kind=kind,
-        status=status,
-        owner_id=owner_id,
-        job_id=application.job_id,
-        application_id=application.id,
-        score=score,
-    )
-    if created_at is not None:
-        run.created_at = created_at
-    db.add(run)
-    db.commit()
-    db.refresh(run)
-    return run
+def _read_url(notification_id: int) -> str:
+    return f"/api/notifications/{notification_id}/read"
 
 
 def _summary(client, headers) -> dict:
@@ -110,17 +42,95 @@ def _summary(client, headers) -> dict:
     return response.json()
 
 
-def _seen(client, headers, seen_until: str):
-    return client.post(SEEN_URL, json={"seen_until": seen_until}, headers=headers)
+def _types(client, headers) -> list[str]:
+    return [item["type"] for item in _summary(client, headers)["notifications"]]
 
 
-def _marker(db, user_id: int) -> datetime | None:
+def _latest(client, headers) -> dict:
+    items = _summary(client, headers)["notifications"]
+    assert items, "expected at least one notification"
+    return items[0]
+
+
+def _create_job(client, headers, **overrides) -> dict:
+    response = client.post("/api/jobs", json={**JOB_PAYLOAD, **overrides}, headers=headers)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _create_application(client, headers, job_id: int, **overrides) -> dict:
+    response = client.post(
+        f"/api/applications?job_id={job_id}",
+        json={**APPLICATION_PAYLOAD, **overrides},
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _create_interview(client, headers, application_id: int, *, hours: float = 48) -> dict:
+    response = client.post(
+        "/api/interviews",
+        json={
+            "candidate_id": application_id,
+            "interviewer": "Dilnoza",
+            "scheduled_at": (_now() + timedelta(hours=hours)).isoformat(),
+        },
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _job_row(db, owner_id: int, position: str = "Backend Developer") -> Job:
+    job = Job(owner_id=owner_id, company_name="Acme", position=position)
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+    return job
+
+
+def _application_row(db, job: Job, *, name="Ali Valiyev", status=ApplicationStatus.NEW) -> Application:
+    application = Application(
+        job_id=job.id, name=name, email="ali.valiyev@example.com", application_status=status
+    )
+    db.add(application)
+    db.commit()
+    db.refresh(application)
+    return application
+
+
+def _interview_row(db, application: Application, hr_id: int, *, scheduled_at, status=InterviewStatus.UPCOMING):
+    interview = Interview(
+        candidate_id=application.id,
+        hr_id=hr_id,
+        interviewer="Dilnoza",
+        scheduled_at=scheduled_at,
+        status=status,
+    )
+    db.add(interview)
+    db.commit()
+    db.refresh(interview)
+    return interview
+
+
+def _seed(db, user_id: int, count: int, **values) -> list[Notification]:
+    rows = [
+        Notification(user_id=user_id, type=values.get("type", "job_created"), data={"position": f"Job {i}"})
+        for i in range(count)
+    ]
+    db.add_all(rows)
+    db.commit()
+    return rows
+
+
+def _rows(db, user_id: int) -> list[Notification]:
     db.expire_all()
-    return db.get(User, user_id).notifications_seen_at
-
-
-def _parse(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return list(
+        db.execute(
+            select(Notification).where(Notification.user_id == user_id).order_by(Notification.id)
+        ).scalars()
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -131,7 +141,9 @@ def _parse(value: str) -> datetime:
 class TestAccess:
     def test_anonymous_requests_are_rejected(self, client):
         assert client.get(SUMMARY_URL).status_code == 401
-        assert client.post(SEEN_URL, json={"seen_until": _now().isoformat()}).status_code == 401
+        assert client.get(LIST_URL).status_code == 401
+        assert client.post(_read_url(1)).status_code == 401
+        assert client.post(READ_ALL_URL, json={"up_to_id": 1}).status_code == 401
 
     def test_unverified_account_is_refused(self, client, db_session):
         account = create_user(
@@ -141,408 +153,470 @@ class TestAccess:
         )
         headers = {"Authorization": f"Bearer {create_access_token(account.id, role='user')}"}
         assert client.get(SUMMARY_URL, headers=headers).status_code == 403
-        assert _seen(client, headers, _now().isoformat()).status_code == 403
-        assert _marker(db_session, account.id) is None
+        assert client.get(LIST_URL, headers=headers).status_code == 403
+        assert client.post(READ_ALL_URL, json={"up_to_id": 1}, headers=headers).status_code == 403
 
     def test_empty_state(self, client, user):
         body = _summary(client, user["headers"])
-        assert body["new_applications_count"] == 0
-        assert body["upcoming_interviews_count"] == 0
-        assert body["unread_count"] == 0
-        assert body["notifications"] == []
-        assert _parse(body["as_of"]).tzinfo is not None
+        assert body == {
+            "new_applications_count": 0,
+            "upcoming_interviews_count": 0,
+            "unread_count": 0,
+            "notifications": [],
+            "has_more": False,
+        }
+
+    def test_inboxes_are_private(self, client, user, other_user, db_session):
+        mine = _seed(db_session, user["id"], 2)
+        _seed(db_session, other_user["id"], 3)
+
+        assert _summary(client, user["headers"])["unread_count"] == 2
+        listed = client.get(LIST_URL, headers=user["headers"]).json()["notifications"]
+        assert sorted(item["id"] for item in listed) == sorted(row.id for row in mine)
+
+        # Another user's notification looks exactly like a missing one.
+        theirs = _rows(db_session, other_user["id"])[0]
+        assert client.post(_read_url(theirs.id), headers=user["headers"]).status_code == 404
+        assert client.post(_read_url(999_999), headers=user["headers"]).status_code == 404
+        assert _rows(db_session, other_user["id"])[0].read_at is None
+
+        # Read-all only ever touches the caller's rows.
+        response = client.post(READ_ALL_URL, json={"up_to_id": 2**31 - 1}, headers=user["headers"])
+        assert response.status_code == 200
+        assert all(row.read_at is None for row in _rows(db_session, other_user["id"]))
 
 
 # ---------------------------------------------------------------------------
-# Badge counts
+# Badge counts (sidebar)
 # ---------------------------------------------------------------------------
 
 
-class TestCounts:
+class TestBadges:
     def test_new_applications_count_uses_the_new_status(self, client, user, db_session):
-        job = _job(db_session, user["id"])
-        _application(db_session, job, name="A")
-        _application(db_session, job, name="B")
-        for status in (
-            ApplicationStatus.REVIEWING,
-            ApplicationStatus.SHORTLISTED,
-            ApplicationStatus.REJECTED,
-        ):
-            _application(db_session, job, status=status)
+        job = _job_row(db_session, user["id"])
+        _application_row(db_session, job, name="A")
+        _application_row(db_session, job, name="B")
+        for status in (ApplicationStatus.REVIEWING, ApplicationStatus.REJECTED):
+            _application_row(db_session, job, status=status)
 
         body = _summary(client, user["headers"])
         assert body["new_applications_count"] == 2
-
         listed = client.get(
             "/api/applications", params={"application_status": "new"}, headers=user["headers"]
         )
-        assert listed.status_code == 200
-        # The badge equals what the Applications page lists under "New".
         assert len(listed.json()) == body["new_applications_count"]
 
     def test_upcoming_interviews_count_covers_the_next_24_hours_only(self, client, user, db_session):
-        job = _job(db_session, user["id"])
-        application = _application(db_session, job)
+        application = _application_row(db_session, _job_row(db_session, user["id"]))
         now = _now()
-        _interview(db_session, application, user["id"], scheduled_at=now + timedelta(hours=2))
-        _interview(db_session, application, user["id"], scheduled_at=now + timedelta(hours=23))
-        _interview(db_session, application, user["id"], scheduled_at=now + timedelta(hours=25))
-        _interview(db_session, application, user["id"], scheduled_at=now - timedelta(hours=1))
-        _interview(
+        for hours in (2, 23, 25, -1):
+            _interview_row(db_session, application, user["id"], scheduled_at=now + timedelta(hours=hours))
+        _interview_row(
             db_session,
             application,
             user["id"],
             scheduled_at=now + timedelta(hours=3),
             status=InterviewStatus.CANCELLED,
         )
-        _interview(
+        assert _summary(client, user["headers"])["upcoming_interviews_count"] == 2
+
+    def test_admin_session_counts_the_organisation(self, client, user, other_user, admin, db_session):
+        _application_row(db_session, _job_row(db_session, user["id"]))
+        _application_row(db_session, _job_row(db_session, other_user["id"]))
+        assert _summary(client, user["headers"])["new_applications_count"] == 1
+        assert _summary(client, admin["headers"])["new_applications_count"] == 2
+
+
+# ---------------------------------------------------------------------------
+# Events produced by actions
+# ---------------------------------------------------------------------------
+
+
+class TestJobEvents:
+    def test_create_update_delete(self, client, user):
+        job = _create_job(client, user["headers"], position="Data Analyst")
+        created = _latest(client, user["headers"])
+        assert created["type"] == "job_created"
+        assert created["job_id"] == job["id"]
+        assert created["is_own"] is True
+        assert created["is_read"] is False
+        assert created["actor_name"] is None
+        assert created["data"]["position"] == "Data Analyst"
+        assert created["data"]["company"] == JOB_PAYLOAD["company_name"]
+
+        response = client.put(
+            f"/api/jobs/{job['id']}", json={"position": "Senior Data Analyst"}, headers=user["headers"]
+        )
+        assert response.status_code == 200
+        updated = _latest(client, user["headers"])
+        assert updated["type"] == "job_updated"
+        assert updated["data"]["position"] == "Senior Data Analyst"
+
+        assert client.delete(f"/api/jobs/{job['id']}", headers=user["headers"]).status_code == 204
+        deleted = _latest(client, user["headers"])
+        assert deleted["type"] == "job_deleted"
+        # The record is gone: no link, but the snapshot still reads.
+        assert deleted["job_id"] is None
+        assert deleted["data"]["position"] == "Senior Data Analyst"
+        # Earlier events lose their link to the deleted job too.
+        assert all(item["job_id"] is None for item in _summary(client, user["headers"])["notifications"])
+
+        assert _summary(client, user["headers"])["unread_count"] == 3
+
+    def test_an_administrator_acting_on_a_job_notifies_its_owner(self, client, user, admin):
+        job = _create_job(client, user["headers"])
+        response = client.put(
+            f"/api/jobs/{job['id']}", json={"description": "Moderated"}, headers=admin["headers"]
+        )
+        assert response.status_code == 200, response.text
+
+        event = _latest(client, user["headers"])
+        assert event["type"] == "job_updated"
+        assert event["is_own"] is False
+        assert event["actor_name"] == "Administrator"
+        # The administrator's own inbox gets nothing for someone else's job.
+        assert _summary(client, admin["headers"])["notifications"] == []
+
+    def test_admin_moderation_delete_notifies_the_owner(self, client, user, admin):
+        job = _create_job(client, user["headers"], position="QA Engineer")
+        response = client.delete(f"/api/admin/jobs/{job['id']}", headers=admin["headers"])
+        assert response.status_code == 204, response.text
+        event = _latest(client, user["headers"])
+        assert event["type"] == "job_deleted"
+        assert event["is_own"] is False
+        assert event["actor_name"] == "Administrator"
+        assert event["data"]["position"] == "QA Engineer"
+
+
+class TestApplicationEvents:
+    def test_manual_create_status_change_convert_delete(self, client, user):
+        job = _create_job(client, user["headers"], position="Designer")
+        application = _create_application(client, user["headers"], job["id"], name="Malika")
+        created = _latest(client, user["headers"])
+        assert created["type"] == "application_created"
+        assert created["application_id"] == application["id"]
+        assert created["data"]["candidate_name"] == "Malika"
+        assert created["data"]["position"] == "Designer"
+
+        response = client.patch(
+            f"/api/applications/{application['id']}",
+            json={"application_status": "shortlisted"},
+            headers=user["headers"],
+        )
+        assert response.status_code == 200
+        changed = _latest(client, user["headers"])
+        assert changed["type"] == "application_status_changed"
+        assert changed["data"]["field"] == "application_status"
+        assert changed["data"]["status"] == "shortlisted"
+
+        response = client.patch(
+            f"/api/applications/{application['id']}",
+            json={"hiring_status": "hire"},
+            headers=user["headers"],
+        )
+        assert response.status_code == 200
+        hiring = _latest(client, user["headers"])
+        assert hiring["type"] == "application_status_changed"
+        assert hiring["data"]["field"] == "hiring_status"
+        assert hiring["data"]["status"] == "hire"
+
+        response = client.patch(
+            f"/api/applications/{application['id']}", json={"name": "Malika K."}, headers=user["headers"]
+        )
+        assert response.status_code == 200
+        assert _latest(client, user["headers"])["type"] == "application_updated"
+
+        response = client.post(
+            f"/api/applications/{application['id']}/convert-to-candidate", headers=user["headers"]
+        )
+        assert response.status_code == 200, response.text
+        assert _latest(client, user["headers"])["type"] == "candidate_converted"
+
+        response = client.delete(f"/api/applications/{application['id']}", headers=user["headers"])
+        assert response.status_code == 204
+        deleted = _latest(client, user["headers"])
+        assert deleted["type"] == "application_deleted"
+        assert deleted["application_id"] is None
+        assert deleted["job_id"] == job["id"]
+        assert deleted["data"]["candidate_name"] == "Malika K."
+
+    def test_an_application_from_outside_is_unread_and_not_own(self, client, user, db_session):
+        job = _job_row(db_session, user["id"], position="Backend Developer")
+        application = application_crud.create_application(
+            db_session,
+            job.id,
+            ApplicationCreate(name="Aziz", email="aziz@example.com", resume_path="cv.pdf"),
+            notify_owner=True,
+        )
+        event = _latest(client, user["headers"])
+        assert event["type"] == "application_received"
+        assert event["application_id"] == application.id
+        assert event["is_own"] is False
+        assert event["actor_name"] is None
+        assert event["data"]["candidate_name"] == "Aziz"
+        assert event["data"]["position"] == "Backend Developer"
+        # Contact details never reach the inbox.
+        assert "email" not in event["data"]
+
+    def test_applications_entered_by_hand_are_not_reported_as_received(self, client, user, db_session):
+        job = _job_row(db_session, user["id"])
+        application_crud.create_application(
+            db_session, job.id, ApplicationCreate(name="Hand", email="h@example.com", resume_path="x")
+        )
+        assert "application_received" not in _types(client, user["headers"])
+
+
+class TestInterviewEvents:
+    def test_schedule_reschedule_complete_cancel_delete(self, client, user):
+        job = _create_job(client, user["headers"])
+        application = _create_application(client, user["headers"], job["id"], name="Bobur")
+        interview = _create_interview(client, user["headers"], application["id"])
+        scheduled = _latest(client, user["headers"])
+        assert scheduled["type"] == "interview_scheduled"
+        assert scheduled["interview_id"] == interview["id"]
+        assert scheduled["application_id"] == application["id"]
+        assert scheduled["data"]["candidate_name"] == "Bobur"
+        assert scheduled["data"]["scheduled_at"]
+
+        url = f"/api/interviews/{interview['id']}"
+        later = (_now() + timedelta(days=3)).isoformat()
+        assert client.patch(url, json={"scheduled_at": later}, headers=user["headers"]).status_code == 200
+        assert _latest(client, user["headers"])["type"] == "interview_rescheduled"
+
+        assert client.patch(url, json={"notes": "Bring a laptop"}, headers=user["headers"]).status_code == 200
+        assert _latest(client, user["headers"])["type"] == "interview_updated"
+
+        assert client.patch(url, json={"status": "completed"}, headers=user["headers"]).status_code == 200
+        assert _latest(client, user["headers"])["type"] == "interview_completed"
+
+        assert client.patch(url, json={"status": "cancelled"}, headers=user["headers"]).status_code == 200
+        assert _latest(client, user["headers"])["type"] == "interview_cancelled"
+
+        assert client.delete(url, headers=user["headers"]).status_code == 204
+        deleted = _latest(client, user["headers"])
+        assert deleted["type"] == "interview_deleted"
+        assert deleted["interview_id"] is None
+        assert deleted["data"]["candidate_name"] == "Bobur"
+
+
+class TestSystemEvents:
+    def test_analysis_result_completed_and_failed(self, client, user, db_session):
+        application = _application_row(db_session, _job_row(db_session, user["id"], position="PM"))
+        application.analysis_status = AnalysisStatus.COMPLETED
+        application.ai_score = 82.6
+        service.stage_analysis_result(db_session, application)
+        db_session.commit()
+        completed = _latest(client, user["headers"])
+        assert completed["type"] == "ai_analysis_completed"
+        assert completed["data"]["score"] == 83
+        assert completed["is_own"] is False
+
+        application.analysis_status = AnalysisStatus.FAILED
+        service.stage_analysis_result(db_session, application)
+        db_session.commit()
+        failed = _latest(client, user["headers"])
+        assert failed["type"] == "ai_analysis_failed"
+        assert "score" not in failed["data"] or failed["data"]["score"] is None
+
+    def test_analysis_still_running_writes_nothing(self, client, user, db_session):
+        application = _application_row(db_session, _job_row(db_session, user["id"]))
+        application.analysis_status = AnalysisStatus.ANALYZING
+        service.stage_analysis_result(db_session, application)
+        db_session.commit()
+        assert _summary(client, user["headers"])["notifications"] == []
+
+    def test_batch_completed(self, client, user, db_session):
+        class Batch:
+            owner_id = user["id"]
+            total = 10
+            successful_count = 8
+            failed_count = 2
+
+        service.stage_batch_completed(db_session, Batch())
+        db_session.commit()
+        event = _latest(client, user["headers"])
+        assert event["type"] == "ai_batch_completed"
+        assert event["data"]["total"] == 10
+        assert event["data"]["succeeded"] == 8
+        assert event["data"]["failed"] == 2
+
+    def test_password_change_notifies_the_account(self, client, user):
+        response = client.patch(
+            "/api/auth/me/password",
+            json={"current_password": "StrongPassword123", "new_password": "EvenStronger456!"},
+            headers=user["headers"],
+        )
+        assert response.status_code == 200, response.text
+        headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
+        assert _latest(client, headers)["type"] == "password_changed"
+
+
+class TestUpcomingInterviews:
+    def test_scan_writes_each_interview_once(self, client, user, db_session):
+        application = _application_row(db_session, _job_row(db_session, user["id"]), name="Nodira")
+        now = _now()
+        soon = _interview_row(db_session, application, user["id"], scheduled_at=now + timedelta(hours=3))
+        _interview_row(db_session, application, user["id"], scheduled_at=now + timedelta(hours=30))
+        _interview_row(
             db_session,
             application,
             user["id"],
             scheduled_at=now + timedelta(hours=4),
-            status=InterviewStatus.COMPLETED,
+            status=InterviewStatus.CANCELLED,
         )
 
-        body = _summary(client, user["headers"])
-        assert body["upcoming_interviews_count"] == 2
-        listed = [n for n in body["notifications"] if n["type"] == "interview_upcoming"]
-        assert len(listed) == 2
+        assert service.scan_upcoming_interviews(db_session, now=now) == 1
+        # A second scan (the next beat tick) writes nothing new.
+        assert service.scan_upcoming_interviews(db_session, now=now + timedelta(minutes=5)) == 0
 
-    def test_counts_reach_zero_correctly(self, client, user, db_session):
-        job = _job(db_session, user["id"])
-        _application(db_session, job, status=ApplicationStatus.HIRED)
-        body = _summary(client, user["headers"])
-        assert body["new_applications_count"] == 0
-        assert body["upcoming_interviews_count"] == 0
+        event = _latest(client, user["headers"])
+        assert event["type"] == "interview_upcoming"
+        assert event["interview_id"] == soon.id
+        assert event["data"]["candidate_name"] == "Nodira"
+
+        # Moved to another time inside the window: a new reminder.
+        soon.scheduled_at = now + timedelta(hours=6)
+        db_session.commit()
+        assert service.scan_upcoming_interviews(db_session, now=now) == 1
+        assert _types(client, user["headers"]).count("interview_upcoming") == 2
+
+
+class TestRetention:
+    def test_purge_removes_only_old_rows(self, db_session, user):
+        old, recent = _seed(db_session, user["id"], 2)
+        old.created_at = _now() - service.RETENTION - timedelta(days=1)
+        db_session.commit()
+        assert service.purge_old(db_session) == 1
+        assert [row.id for row in _rows(db_session, user["id"])] == [recent.id]
 
 
 # ---------------------------------------------------------------------------
-# Recent events
-# ---------------------------------------------------------------------------
-
-
-class TestEvents:
-    def test_each_event_type_carries_what_the_bell_needs(self, client, user, db_session):
-        job = _job(db_session, user["id"], position="Data Analyst")
-        now = _now()
-        application = _application(
-            db_session, job, name="Malika", created_at=now - timedelta(hours=3)
-        )
-        run = _analysis(db_session, application, user["id"], created_at=now - timedelta(hours=2))
-        interview = _interview(
-            db_session,
-            application,
-            user["id"],
-            scheduled_at=now + timedelta(hours=5),
-            created_at=now - timedelta(days=2),
-        )
-
-        response = client.get(SUMMARY_URL, headers=user["headers"])
-        body = response.json()
-        by_type = {item["type"]: item for item in body["notifications"]}
-
-        new = by_type["new_application"]
-        assert new["id"] == f"new_application:{application.id}"
-        assert new["application_id"] == application.id
-        assert new["candidate_name"] == "Malika"
-        assert new["position"] == "Data Analyst"
-        assert new["interview_id"] is None
-
-        analysis = by_type["ai_analysis_completed"]
-        assert analysis["id"] == f"ai_analysis_completed:{run.id}"
-        assert analysis["application_id"] == application.id
-        assert analysis["ai_score"] == 83
-
-        upcoming = by_type["interview_upcoming"]
-        scheduled = _parse(upcoming["scheduled_at"])
-        assert upcoming["interview_id"] == interview.id
-        assert upcoming["application_id"] == application.id
-        assert upcoming["id"] == f"interview_upcoming:{interview.id}:{int(scheduled.timestamp())}"
-        # Became an event when it entered the 24h window (scheduled long before).
-        assert abs(_parse(upcoming["occurred_at"]) - (scheduled - timedelta(hours=24))) < timedelta(
-            seconds=1
-        )
-
-        # Only what the bell shows: no contact details, files or links.
-        assert "ali.valiyev@example.com" not in response.text
-        assert "email" not in response.text
-        assert "url" not in response.text
-        assert set(new) == {
-            "id",
-            "type",
-            "occurred_at",
-            "is_read",
-            "application_id",
-            "interview_id",
-            "candidate_name",
-            "position",
-            "scheduled_at",
-            "ai_score",
-        }
-
-    def test_interview_scheduled_inside_the_window_happens_when_scheduled(
-        self, client, user, db_session
-    ):
-        job = _job(db_session, user["id"])
-        application = _application(db_session, job, created_at=_now() - timedelta(days=1))
-        created = _now() - timedelta(minutes=10)
-        _interview(
-            db_session,
-            application,
-            user["id"],
-            scheduled_at=_now() + timedelta(hours=3),
-            created_at=created,
-        )
-        body = _summary(client, user["headers"])
-        upcoming = next(n for n in body["notifications"] if n["type"] == "interview_upcoming")
-        assert abs(_parse(upcoming["occurred_at"]) - created) < timedelta(seconds=1)
-
-    def test_events_are_newest_first_and_limited(self, client, user, db_session):
-        job = _job(db_session, user["id"])
-        now = _now()
-        for minutes in range(25):
-            _application(
-                db_session, job, name=f"C{minutes}", created_at=now - timedelta(minutes=minutes + 1)
-            )
-        body = _summary(client, user["headers"])
-        items = body["notifications"]
-        assert len(items) == service.RECENT_LIMIT
-        times = [_parse(item["occurred_at"]) for item in items]
-        assert times == sorted(times, reverse=True)
-        assert items[0]["candidate_name"] == "C0"
-        # Stable across refreshes (React keys, no duplicates from polling).
-        assert [i["id"] for i in _summary(client, user["headers"])["notifications"]] == [
-            i["id"] for i in items
-        ]
-        assert len({i["id"] for i in items}) == len(items)
-
-    def test_only_successful_application_analyses_are_events(self, client, user, db_session):
-        job = _job(db_session, user["id"])
-        application = _application(db_session, job, created_at=_now() - timedelta(days=1))
-        _analysis(db_session, application, user["id"], status="failed")
-        _analysis(db_session, application, user["id"], kind="vacancy")
-        kept = _analysis(db_session, application, user["id"], score=None)
-        body = _summary(client, user["headers"])
-        analyses = [n for n in body["notifications"] if n["type"] == "ai_analysis_completed"]
-        assert [a["id"] for a in analyses] == [f"ai_analysis_completed:{kept.id}"]
-        assert analyses[0]["ai_score"] is None
-
-    def test_events_older_than_the_window_are_dropped(self, client, user, db_session):
-        job = _job(db_session, user["id"])
-        _application(db_session, job, created_at=_now() - service.LOOKBACK - timedelta(hours=1))
-        body = _summary(client, user["headers"])
-        assert body["notifications"] == []
-        assert body["unread_count"] == 0
-        # Still waiting for review, so still on the Applications badge.
-        assert body["new_applications_count"] == 1
-
-
-# ---------------------------------------------------------------------------
-# Read state
+# Read state and pagination
 # ---------------------------------------------------------------------------
 
 
 class TestReadState:
-    def _seed(self, db, owner_id: int) -> Job:
-        job = _job(db, owner_id)
-        now = _now()
-        application = _application(db, job, created_at=now - timedelta(hours=3))
-        _analysis(db, application, owner_id, created_at=now - timedelta(hours=2))
-        _interview(
-            db,
-            application,
-            owner_id,
-            scheduled_at=now + timedelta(hours=6),
-            created_at=now - timedelta(days=3),
-        )
-        return job
-
-    def test_everything_is_unread_before_the_bell_is_opened(self, client, user, db_session):
-        self._seed(db_session, user["id"])
-        body = _summary(client, user["headers"])
-        assert body["unread_count"] == 3
-        assert all(item["is_read"] is False for item in body["notifications"])
-
-    def test_opening_marks_what_was_shown_as_read(self, client, user, db_session):
-        self._seed(db_session, user["id"])
-        as_of = _summary(client, user["headers"])["as_of"]
-
-        response = _seen(client, user["headers"], as_of)
-        assert response.status_code == 200, response.text
-        body = response.json()
-        assert body["unread_count"] == 0
-        assert all(item["is_read"] for item in body["notifications"])
-        assert _marker(db_session, user["id"]) == _parse(as_of)
-        # The badge counts are not read state.
-        assert body["new_applications_count"] == 1
-        assert body["upcoming_interviews_count"] == 1
-
-    def test_events_after_the_marker_stay_unread(self, client, user, db_session):
-        job = self._seed(db_session, user["id"])
-        as_of = _summary(client, user["headers"])["as_of"]
-        assert _seen(client, user["headers"], as_of).json()["unread_count"] == 0
-
-        later = _application(db_session, job, name="Later")
-        body = _summary(client, user["headers"])
-        assert body["unread_count"] == 1
-        unread = [item for item in body["notifications"] if not item["is_read"]]
-        assert [item["application_id"] for item in unread] == [later.id]
-
-    def test_an_event_still_settling_is_not_marked_read(self, client, user, db_session):
-        # Stamped a moment ago: a summary taken now could have missed it while
-        # its transaction committed, so even a far-future seen_until keeps it.
-        job = _job(db_session, user["id"])
-        _application(db_session, job, created_at=_now() - timedelta(seconds=1))
-        far_future = (_now() + timedelta(days=1)).isoformat()
-
-        body = _seen(client, user["headers"], far_future).json()
-        assert body["unread_count"] == 1
-        assert _marker(db_session, user["id"]) <= _now() - service.SEEN_SAFETY_MARGIN
-
-    def test_repeated_and_late_requests_never_move_the_marker_back(self, client, user, db_session):
-        self._seed(db_session, user["id"])
-        as_of = _summary(client, user["headers"])["as_of"]
-        first = _seen(client, user["headers"], as_of).json()
-        again = _seen(client, user["headers"], as_of).json()
-        assert first["unread_count"] == again["unread_count"] == 0
-        stored = _marker(db_session, user["id"])
-
-        stale = (_parse(as_of) - timedelta(days=7)).isoformat()
-        assert _seen(client, user["headers"], stale).json()["unread_count"] == 0
-        assert _marker(db_session, user["id"]) == stored
-
-    def test_offsets_are_honoured(self, client, user, db_session):
-        self._seed(db_session, user["id"])
-        as_of = _parse(_summary(client, user["headers"])["as_of"])
-        local = as_of.astimezone(TASHKENT).isoformat()
-        assert "+05:00" in local
-        assert _seen(client, user["headers"], local).json()["unread_count"] == 0
-        assert _marker(db_session, user["id"]) == as_of
-
-    def test_invalid_timestamps_are_rejected(self, client, user, db_session):
-        naive = _now().replace(tzinfo=None).isoformat()
-        for payload in ({"seen_until": naive}, {"seen_until": "yesterday"}, {}):
-            response = client.post(SEEN_URL, json=payload, headers=user["headers"])
-            assert response.status_code == 422, payload
-        assert _marker(db_session, user["id"]) is None
-
-    def test_read_state_is_per_user(self, client, user, other_user, db_session):
-        self._seed(db_session, user["id"])
-        self._seed(db_session, other_user["id"])
-        as_of = _summary(client, user["headers"])["as_of"]
-
-        # A user id in the body is ignored: the caller's own row is the only one.
-        response = client.post(
-            SEEN_URL,
-            json={"seen_until": as_of, "user_id": other_user["id"]},
-            headers=user["headers"],
-        )
+    def test_mark_one_read_is_idempotent(self, client, user, db_session):
+        first, second = _seed(db_session, user["id"], 2)
+        response = client.post(_read_url(first.id), headers=user["headers"])
         assert response.status_code == 200
-        assert _marker(db_session, other_user["id"]) is None
-        assert _summary(client, other_user["headers"])["unread_count"] == 3
-        assert _summary(client, user["headers"])["unread_count"] == 0
-
-
-# ---------------------------------------------------------------------------
-# Isolation between HR users
-# ---------------------------------------------------------------------------
-
-
-class TestIsolation:
-    def test_hr_users_only_see_their_own_jobs(self, client, user, other_user, db_session):
-        mine = _job(db_session, user["id"])
-        theirs = _job(db_session, other_user["id"], position="Secret Role")
-        now = _now()
-        own_application = _application(db_session, mine, name="Mine")
-        other_application = _application(db_session, theirs, name="Theirs")
-        _analysis(db_session, other_application, other_user["id"])
-        _interview(
-            db_session, other_application, other_user["id"], scheduled_at=now + timedelta(hours=2)
-        )
-
-        response = client.get(SUMMARY_URL, headers=user["headers"])
         body = response.json()
-        assert body["new_applications_count"] == 1
-        assert body["upcoming_interviews_count"] == 0
-        assert {item["application_id"] for item in body["notifications"]} == {own_application.id}
-        assert "Theirs" not in response.text
-        assert "Secret Role" not in response.text
+        assert body["unread_count"] == 1
+        by_id = {item["id"]: item for item in body["notifications"]}
+        assert by_id[first.id]["is_read"] is True
+        assert by_id[second.id]["is_read"] is False
 
-    def test_interview_rows_are_checked_against_the_job_owner_too(
-        self, client, user, other_user, db_session
-    ):
-        # Inconsistent data (hr_id says mine, the job is someone else's) must
-        # not leak the other HR user's candidate.
-        theirs = _job(db_session, other_user["id"])
-        application = _application(db_session, theirs, created_at=_now() - timedelta(days=30))
-        _interview(db_session, application, user["id"], scheduled_at=_now() + timedelta(hours=2))
+        read_at = _rows(db_session, user["id"])[0].read_at
+        assert client.post(_read_url(first.id), headers=user["headers"]).status_code == 200
+        # A repeated request keeps the first read time.
+        assert _rows(db_session, user["id"])[0].read_at == read_at
+
+    def test_read_all_keeps_newer_events_unread(self, client, user, db_session):
+        rows = _seed(db_session, user["id"], 3)
+        response = client.post(READ_ALL_URL, json={"up_to_id": rows[1].id}, headers=user["headers"])
+        assert response.status_code == 200
+        assert response.json()["unread_count"] == 1
+        assert [row.read_at is not None for row in _rows(db_session, user["id"])] == [True, True, False]
+
+    @pytest.mark.parametrize("bad_id", ["0", "-3", "abc", str(2**31), str(2**63)])
+    def test_bad_ids_are_rejected_cleanly(self, client, user, bad_id):
+        assert client.post(f"/api/notifications/{bad_id}/read", headers=user["headers"]).status_code == 422
+
+    @pytest.mark.parametrize("body", [{}, {"up_to_id": 0}, {"up_to_id": "x"}, {"up_to_id": 2**31}])
+    def test_bad_read_all_bodies_are_rejected(self, client, user, body):
+        assert client.post(READ_ALL_URL, json=body, headers=user["headers"]).status_code == 422
+
+
+class TestPagination:
+    def test_summary_lists_the_newest_and_pages_go_back(self, client, user, db_session):
+        rows = _seed(db_session, user["id"], service.RECENT_LIMIT + 5)
         body = _summary(client, user["headers"])
-        assert body["upcoming_interviews_count"] == 0
+        assert len(body["notifications"]) == service.RECENT_LIMIT
+        assert body["has_more"] is True
+        assert body["unread_count"] == service.RECENT_LIMIT + 5
+        assert body["notifications"][0]["id"] == rows[-1].id
+
+        oldest_shown = body["notifications"][-1]["id"]
+        page = client.get(LIST_URL, params={"before_id": oldest_shown}, headers=user["headers"]).json()
+        assert [item["id"] for item in page["notifications"]] == [row.id for row in reversed(rows[:5])]
+        assert page["has_more"] is False
+
+    @pytest.mark.parametrize(
+        "params", [{"limit": 0}, {"limit": 51}, {"before_id": 0}, {"before_id": 2**31}, {"limit": "x"}]
+    )
+    def test_bad_page_parameters_are_rejected(self, client, user, params):
+        assert client.get(LIST_URL, params=params, headers=user["headers"]).status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# Safety
+# ---------------------------------------------------------------------------
+
+
+class TestSafety:
+    def test_snapshot_keeps_only_allowed_short_values(self, db_session, user):
+        service.emit(
+            db_session,
+            user_id=user["id"],
+            type=NotificationType.JOB_CREATED,
+            data={
+                "position": "x" * 500,
+                "email": "leak@example.com",
+                "resume_text": "secret",
+                "score": "not a number",
+                "total": True,
+                "status": ApplicationStatus.HIRED,
+            },
+        )
+        (row,) = _rows(db_session, user["id"])
+        assert row.data == {"position": "x" * 200, "status": "hired"}
+
+    def test_unknown_types_are_ignored(self, client, user, db_session):
+        _seed(db_session, user["id"], 1, type="from_a_newer_release")
+        body = _summary(client, user["headers"])
         assert body["notifications"] == []
+        assert body["unread_count"] == 0
 
-    def test_analysis_access_follows_the_job_not_the_run(self, client, user, other_user, db_session):
-        # The run row keeps the owner at analysis time; the job has moved since.
-        job = _job(db_session, other_user["id"])
-        application = _application(db_session, job, created_at=_now() - timedelta(days=30))
-        _analysis(db_session, application, user["id"])
-        assert _summary(client, user["headers"])["notifications"] == []
-        listed = _summary(client, other_user["headers"])["notifications"]
-        assert [item["type"] for item in listed] == ["ai_analysis_completed"]
+    def test_a_failing_notification_never_breaks_the_action(self, client, user, db_session, monkeypatch):
+        def boom(*args, **kwargs):
+            raise RuntimeError("inbox down")
 
-    def test_admin_session_sees_the_organisation(self, client, user, other_user, admin, db_session):
-        for owner in (user["id"], other_user["id"]):
-            _application(db_session, _job(db_session, owner))
-        assert _summary(client, admin["headers"])["new_applications_count"] == 2
-
-        hr_workspace = {"Authorization": f"Bearer {create_access_token(admin['id'], role='user')}"}
-        assert _summary(client, hr_workspace)["new_applications_count"] == 0
+        monkeypatch.setattr(service, "stage", boom)
+        job = _create_job(client, user["headers"], position="Still Saved")
+        assert db_session.get(Job, job["id"]) is not None
+        assert db_session.scalar(select(func.count(Notification.id))) == 0
 
 
 # ---------------------------------------------------------------------------
-# Time boundaries (service level, fixed clock)
+# Live pings
 # ---------------------------------------------------------------------------
 
 
-class TestTimeBoundaries:
-    def test_the_24_hour_window_is_exclusive_of_now_and_inclusive_of_24h(self, user, db_session):
-        now = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
-        job = _job(db_session, user["id"])
-        application = _application(db_session, job, created_at=now - timedelta(days=30))
-        # Stored with a +05:00 offset: the comparison is on the instant.
-        for scheduled in (
-            now.astimezone(TASHKENT),  # starting right now: no longer upcoming
-            (now + timedelta(seconds=1)).astimezone(TASHKENT),
-            (now + timedelta(hours=24)).astimezone(TASHKENT),
-            (now + timedelta(hours=24, seconds=1)).astimezone(TASHKENT),
-        ):
-            _interview(
-                db_session,
-                application,
-                user["id"],
-                scheduled_at=scheduled,
-                created_at=now - timedelta(days=2),
-            )
+class TestLivePings:
+    def test_recipient_is_pinged_after_commit(self, client, user, monkeypatch):
+        pinged: list[set[int]] = []
+        monkeypatch.setattr(support_realtime, "publish_notification", lambda ids: pinged.append(set(ids)))
+        _create_job(client, user["headers"])
+        assert {user["id"]} in pinged
 
-        summary = service.build_summary(db_session, owner_id=user["id"], seen_at=None, now=now)
-        assert summary.upcoming_interviews_count == 2
-        assert summary.as_of == now - service.SEEN_SAFETY_MARGIN
-        for item in summary.notifications:
-            assert item.occurred_at.utcoffset() == timedelta(0)
-            assert item.scheduled_at.utcoffset() == timedelta(0)
+    def test_nothing_is_pinged_for_a_rolled_back_transaction(self, db_session, user, monkeypatch):
+        pinged: list[set[int]] = []
+        monkeypatch.setattr(support_realtime, "publish_notification", lambda ids: pinged.append(set(ids)))
+        service.stage(db_session, user_id=user["id"], type=NotificationType.JOB_CREATED)
+        db_session.rollback()
+        db_session.commit()
+        assert pinged == []
+        assert _rows(db_session, user["id"]) == []
 
-    def test_unread_boundary_is_strictly_after_the_marker(self, user, db_session):
-        now = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
-        marker = now - timedelta(hours=1)
-        job = _job(db_session, user["id"])
-        _application(db_session, job, name="At marker", created_at=marker)
-        _application(db_session, job, name="After", created_at=marker + timedelta(microseconds=1))
+    def test_frames_are_named_by_channel(self):
+        assert support_realtime.notification_channel(7) == "notifications:user:7"
+        assert support_realtime._event_name("notifications:user:7") == "notification"
+        assert support_realtime._event_name("support:hr:7") == "support"
+        assert support_realtime._event_name(None) == "support"
 
-        summary = service.build_summary(db_session, owner_id=user["id"], seen_at=marker, now=now)
-        assert summary.unread_count == 1
-        read = {item.candidate_name: item.is_read for item in summary.notifications}
-        assert read == {"At marker": True, "After": False}
+    def test_publish_never_raises_without_redis(self, monkeypatch):
+        def broken():
+            raise ConnectionError("redis down")
 
-    def test_mark_seen_caps_at_the_server_clock(self, user, db_session):
-        now = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
-        stored = service.mark_seen(db_session, user["id"], now + timedelta(days=365), now=now)
-        assert stored == now - service.SEEN_SAFETY_MARGIN
+        monkeypatch.setattr(support_realtime, "get_redis_client", broken)
+        support_realtime.publish_notification([1, 2])

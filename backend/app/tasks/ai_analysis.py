@@ -83,15 +83,18 @@ def _run_async(coro: Any) -> Any:
 
 
 def _notify_hr(db, application: Application) -> None:
-    """Tell the job owner in Telegram how the analysis they started ended.
+    """Tell the job owner (Telegram and the CRM inbox) how their analysis ended.
 
     Only runs HR started by hand (the API or the bot) come through this task;
-    the analysis of a new public submission and batch items do not.
+    the analysis of a new public submission and batch items do not (a batch
+    reports once, when it finishes).
     """
+    from app.services import notifications
     from app.services.telegram import notifier
 
     try:
         event = notifier.queue_analysis_result(db, application)
+        notifications.stage_analysis_result(db, application)
         db.commit()
         notifier.publish(db, event)
     except Exception:  # noqa: BLE001 -- a notification must never fail the analysis

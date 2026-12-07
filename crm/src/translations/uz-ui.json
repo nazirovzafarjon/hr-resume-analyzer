@@ -90,6 +90,15 @@
     "saveFailed": "O'zgarishlarni saqlab bo'lmadi",
     "dismiss": "Bildirishnomani yopish"
   },
+  "loader": {
+    "loading": "Yuklanmoqda…",
+    "slow": "Odatdagidan uzoqroq davom etyapti. Biroz kuting — ish davom etmoqda."
+  },
+  "network": {
+    "offlineTitle": "Internet aloqasi yo'q.",
+    "offlineMessage": "Aloqa tiklanishi bilan avtomatik ulanamiz; ungacha o'zgarishlarni saqlab bo'lmaydi.",
+    "backOnline": "Internet aloqasi tiklandi"
+  },
   "statusMeta": {
     "application": {
       "new": "Yangi",
@@ -139,24 +148,134 @@
     "bell": "Bildirishnomalar",
     "bellUnread": "Bildirishnomalar: {count} ta o'qilmagan",
     "title": "Bildirishnomalar",
-    "empty": "Hozircha bildirishnoma yo'q",
-    "emptyHint": "Yangi arizalar, tugagan AI tahlillari va yaqinlashayotgan suhbatlar shu yerda chiqadi.",
-    "loading": "Bildirishnomalar yuklanmoqda…",
-    "loadError": "Bildirishnomalarni yuklab bo'lmadi. Birozdan keyin yana urinib ko'ramiz.",
+    "newCount": "{count} ta yangi",
+    "markAllRead": "Hammasini o'qildi qilish",
+    "markRead": "O'qildi deb belgilash",
     "unread": "O'qilmagan",
+    "byActor": "{name} tomonidan",
+    "tabs": {
+      "all": "Hammasi",
+      "unread": "O'qilmagan"
+    },
+    "groups": {
+      "today": "Bugun",
+      "yesterday": "Kecha",
+      "earlier": "Avvalroq"
+    },
+    "empty": "Hozircha bildirishnoma yo'q",
+    "emptyHint": "Vakansiyalar, arizalar va suhbatlardagi har bir o'zgarish shu yerda chiqadi.",
+    "emptyUnread": "Hammasi o'qilgan",
+    "emptyUnreadHint": "O'qilmagan bildirishnoma yo'q.",
+    "loading": "Bildirishnomalar yuklanmoqda…",
+    "loadError": "Bildirishnomalarni yuklab bo'lmadi.",
+    "retry": "Qayta urinish",
+    "loadMore": "Avvalgilarini ko'rsatish",
+    "loadingMore": "Yuklanmoqda…",
+    "loadMoreError": "Avvalgi bildirishnomalarni yuklab bo'lmadi.",
+    "popup": {
+      "view": "Ko'rish",
+      "open": "Ochish",
+      "many": "{count} ta yangi bildirishnoma"
+    },
+    "fields": {
+      "application_status": "Ariza",
+      "hiring_status": "Ishga olish qarori",
+      "interview_status": "Suhbat"
+    },
     "types": {
-      "new_application": {
+      "application_received": {
         "title": "Yangi ariza",
         "body": "{name} — {position} lavozimiga ariza topshirdi"
+      },
+      "application_created": {
+        "title": "Ariza qo'shildi",
+        "body": "{name} · {position}"
+      },
+      "application_status_changed": {
+        "title": "Holat yangilandi",
+        "body": "{name} · {field}: {status}"
+      },
+      "application_updated": {
+        "title": "Ariza yangilandi",
+        "body": "{name} · {position}"
+      },
+      "application_deleted": {
+        "title": "Ariza o'chirildi",
+        "body": "{name} · {position}"
+      },
+      "candidate_converted": {
+        "title": "Nomzodlarga o'tkazildi",
+        "body": "{name} · {position}"
       },
       "ai_analysis_completed": {
         "title": "AI tahlili tayyor",
         "body": "{name} · {position}",
-        "score": "Ball: {score}/100"
+        "bodyScore": "{name}: {score}/100 ball"
+      },
+      "ai_analysis_failed": {
+        "title": "AI tahlili bajarilmadi",
+        "body": "{name} · {position}. Qayta ishga tushirishingiz mumkin."
+      },
+      "ai_batch_started": {
+        "title": "AI tahlili boshlandi",
+        "body": "Navbatda {total} ta ariza"
+      },
+      "ai_batch_completed": {
+        "title": "AI tahlili yakunlandi",
+        "body": "{total} ta arizadan {succeeded} tasi tahlil qilindi",
+        "failed": "{failed} tasi bajarilmadi"
+      },
+      "job_created": {
+        "title": "Vakansiya yaratildi",
+        "body": "{position} · {company}"
+      },
+      "job_updated": {
+        "title": "Vakansiya yangilandi",
+        "body": "{position} · {company}"
+      },
+      "job_deleted": {
+        "title": "Vakansiya o'chirildi",
+        "body": "{position} · {company}"
+      },
+      "interview_scheduled": {
+        "title": "Suhbat belgilandi",
+        "body": "{name} · {when}"
+      },
+      "interview_rescheduled": {
+        "title": "Suhbat vaqti o'zgardi",
+        "body": "{name} · {when}"
+      },
+      "interview_updated": {
+        "title": "Suhbat yangilandi",
+        "body": "{name} · {when}"
+      },
+      "interview_completed": {
+        "title": "Suhbat yakunlandi",
+        "body": "{name} · {position}"
+      },
+      "interview_cancelled": {
+        "title": "Suhbat bekor qilindi",
+        "body": "{name} · {when}"
+      },
+      "interview_deleted": {
+        "title": "Suhbat o'chirildi",
+        "body": "{name} · {when}"
       },
       "interview_upcoming": {
         "title": "Suhbat yaqinlashmoqda",
         "body": "{name} · {when}"
+      },
+      "password_changed": {
+        "title": "Parol o'zgartirildi",
+        "body": "Agar bu siz bo'lmasangiz, parolni darhol tiklang."
+      },
+      "telegram_linked": {
+        "title": "Telegram ulandi",
+        "body": "Yangiliklar endi botga ham keladi."
+      },
+      "telegram_unlinked": {
+        "title": "Telegram uzildi",
+        "body": "Bot endi sizga xabar yubormaydi."
       }
     },
     "time": {
@@ -167,7 +286,9 @@
     },
     "when": {
       "today": "Bugun, {time}",
-      "tomorrow": "Ertaga, {time}"
+      "tomorrow": "Ertaga, {time}",
+      "yesterday": "Kecha, {time}",
+      "date": "{date}, {time}"
     }
   }
 }
