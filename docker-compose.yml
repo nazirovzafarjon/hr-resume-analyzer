@@ -4,6 +4,10 @@ x-celery-worker-healthcheck: &celery-worker-healthcheck
   retries: 3
   start_period: 30s
 
+# Host ports are published on 127.0.0.1 only. Postgres, Redis (no password)
+# and Flower (no login) must not be reachable from the LAN or a public
+# Wi-Fi; the public overlay reaches the stack through edge/ngrok instead.
+
 services:
   # Persistent Relational Database
   postgres:
@@ -15,7 +19,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-resume_analyzer}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -31,7 +35,7 @@ services:
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis-data:/data
     healthcheck:
@@ -53,7 +57,7 @@ services:
       redis:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     # Backend settings from backend/.env (OAuth, email, AI, ...). The image
     # never contains .env (.dockerignore), so without this those values are
     # empty in the container. Keys under `environment:` below win, which
@@ -313,7 +317,7 @@ services:
       redis:
         condition: service_healthy
     ports:
-      - "5555:5555"
+      - "127.0.0.1:5555:5555"
     environment:
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/1
