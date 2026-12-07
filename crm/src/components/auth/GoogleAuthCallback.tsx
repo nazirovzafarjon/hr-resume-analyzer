@@ -3,10 +3,23 @@ import { Link, useNavigate } from "react-router-dom";
 import AuthLayout from "./AuthLayout";
 import AuthCard from "./AuthCard";
 import AuthMessage from "./AuthMessage";
+import BrandLoader from "../ui/BrandLoader";
 import { loginWithGoogle } from "../../services/authService";
 import { useAuth } from "../../context/AuthContext";
+import { useLanguage } from "../../contexts/LanguageContext";
 import { getErrorMessage } from "../../utils/apiError";
 import { GOOGLE_REDIRECT_URI } from "../../auth/googleConfig";
+
+/**
+ * Why the sign-in stopped. Kept as a kind (translated at render time, so it
+ * follows the language even when translations finish loading later), plus
+ * the backend's message for a rejected exchange.
+ */
+type Failure =
+  | { kind: "cancelled" }
+  | { kind: "failed" }
+  | { kind: "missingCode" }
+  | { kind: "server"; error: unknown };
 
 /**
  * OAuth callback page (route: /oauth/callback, also reached when the redirect
@@ -17,11 +30,16 @@ import { GOOGLE_REDIRECT_URI } from "../../auth/googleConfig";
  * to the dashboard. Every path renders a fallback UI instead of throwing, so a
  * missing, invalid, already-used code or a denied consent can never crash the
  * app into a blank screen.
+ *
+ * Only our own messages are shown for an OAuth error: the URL's
+ * `error_description` is never rendered, or anyone could send a link that
+ * prints their text on a YolLab page (content spoofing).
  */
 export default function GoogleAuthCallback() {
   const navigate = useNavigate();
   const { completeSignIn } = useAuth();
-  const [serverError, setServerError] = useState<string | null>(null);
+  const { t } = useLanguage();
+  const [failure, setFailure] = useState<Failure | null>(null);
   // StrictMode double-invokes effects in development; run the exchange exactly
   // once per mount because an authorization code is single-use.
   const processedRef = useRef(false);
@@ -35,17 +53,13 @@ export default function GoogleAuthCallback() {
     const code = params.get("code");
 
     if (oauthError) {
-      // Google can land us here with ?error=access_denied (user closed the
-      // consent screen). Show a friendly message instead of crashing.
-      setServerError(
-        params.get("error_description") || "Google sign-in was cancelled.",
-      );
+      // Google lands here with ?error=access_denied when the user closes the
+      // consent screen; any other code is a generic failure.
+      setFailure({ kind: oauthError === "access_denied" ? "cancelled" : "failed" });
       return;
     }
     if (!code) {
-      setServerError(
-        "Google sign-in did not return an authorization code. Please try again.",
-      );
+      setFailure({ kind: "missingCode" });
       return;
     }
     // Bind the narrowed value once: closures do not keep the `string | null`
@@ -69,7 +83,7 @@ export default function GoogleAuthCallback() {
         // Straight into the workspace, or to the workspace choice.
         navigate(completeSignIn(response), { replace: true });
       } catch (err) {
-        setServerError(getErrorMessage(err));
+        setFailure({ kind: "server", error: err });
       }
     }
 
@@ -77,27 +91,36 @@ export default function GoogleAuthCallback() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const hasError = serverError !== null;
+  if (failure === null) {
+    return (
+      <AuthLayout>
+        <AuthCard title={t("auth.googleCallback.title")} subtitle={t("auth.googleCallback.subtitle")}>
+          <div className="auth-callback-loader">
+            <BrandLoader label={t("auth.googleCallback.verifying")} />
+          </div>
+        </AuthCard>
+      </AuthLayout>
+    );
+  }
+
+  const message =
+    failure.kind === "cancelled"
+      ? t("auth.googleCancelled")
+      : failure.kind === "missingCode"
+        ? t("auth.googleCallback.missingCode")
+        : failure.kind === "server"
+          ? getErrorMessage(failure.error, t("auth.googleSignInFailed"))
+          : t("auth.googleSignInFailed");
+
   return (
     <AuthLayout>
-      <AuthCard
-        title={hasError ? "Google sign-in failed" : "Completing sign-in"}
-        subtitle={hasError ? "Your Google account could not be linked." : "Please wait a moment…"}
-      >
-        {hasError ? (
-          <>
-            <AuthMessage type="error">{serverError}</AuthMessage>
-            <p className="auth-forgot">
-              <Link className="auth-link" to="/login">
-                Back to sign in
-              </Link>
-            </p>
-          </>
-        ) : (
-          <p className="auth-subtitle" role="status">
-            Verifying your Google account…
-          </p>
-        )}
+      <AuthCard title={t("auth.googleCallback.failedTitle")} subtitle={t("auth.googleCallback.failedSubtitle")}>
+        <AuthMessage type="error">{message}</AuthMessage>
+        <p className="auth-forgot">
+          <Link className="auth-link" to="/login">
+            {t("auth.backToSignIn")}
+          </Link>
+        </p>
       </AuthCard>
     </AuthLayout>
   );

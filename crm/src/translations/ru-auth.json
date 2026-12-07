@@ -29,6 +29,14 @@
     "googleSignInFailed": "Не удалось войти через Google. Попробуйте ещё раз.",
     "googlePopupBlocked": "Не удалось открыть окно входа Google. Разрешите всплывающие окна и попробуйте снова.",
     "googleCancelled": "Вход через Google отменён.",
+    "googleCallback": {
+      "title": "Завершаем вход",
+      "subtitle": "Подождите немного…",
+      "verifying": "Проверяем ваш аккаунт Google…",
+      "failedTitle": "Не удалось войти через Google",
+      "failedSubtitle": "Не удалось привязать ваш аккаунт Google.",
+      "missingCode": "Google не вернул код входа. Попробуйте ещё раз."
+    },
     "confirmNewPassword": "Подтвердите новый пароль",
     "addPasswordTitle": "Добавьте пароль к своему аккаунту",
     "createNewPasswordTitle": "Придумайте новый пароль",
