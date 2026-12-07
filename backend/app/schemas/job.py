@@ -34,6 +34,10 @@ class JobCreate(JobBase):
     """
 
     application_form: ApplicationFormPayload | None = None
+    #: The caller's draft this job was finished from: it is deleted once the
+    #: job exists. Not a database column. A draft id the caller does not own
+    #: is ignored, so the field can never touch someone else's draft.
+    draft_id: int | None = Field(default=None, ge=1)
 
 
 class JobUpdate(BaseModel):

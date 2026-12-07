@@ -1472,6 +1472,68 @@
   margin-top: var(--space-sm);
 }
 
+/* ---- Job drafts: unfinished create-job flows saved for later ---- */
+.job-draft-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.job-draft-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md) 0;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.job-draft-item:first-child { border-top: none; padding-top: 0; }
+.job-draft-item:last-child { padding-bottom: 0; }
+
+.job-draft-icon,
+.confirm-draft-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  color: var(--color-primary-text);
+  background-color: var(--color-primary-subtle);
+  border: 1px solid var(--color-primary-border);
+}
+
+.job-draft-main { flex: 1 1 auto; min-width: 0; }
+.job-draft-main .table-secondary { overflow-wrap: anywhere; }
+
+.job-draft-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+}
+
+.job-draft-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-md);
+  padding: var(--space-xl) 0;
+  color: var(--color-text-muted);
+}
+
+/* "Save this job as a draft?" — three choices that wrap on narrow screens. */
+.save-draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
 /* Analysis failed (e.g. AI not set up): the error plus the two ways forward. */
 .job-form-error {
   display: grid;
@@ -3254,6 +3316,10 @@
 
   .job-form-actions { flex-direction: column-reverse; align-items: stretch; }
   .job-form-actions .btn { width: 100%; }
+  .save-draft-actions { flex-direction: column-reverse; }
+  .save-draft-actions .btn { width: 100%; }
+  .job-draft-item { flex-wrap: wrap; }
+  .job-draft-actions { width: 100%; justify-content: flex-end; }
 
   .modal-backdrop {
     align-items: flex-end;
