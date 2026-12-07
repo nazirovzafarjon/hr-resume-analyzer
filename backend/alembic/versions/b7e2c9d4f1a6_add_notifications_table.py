@@ -13,7 +13,7 @@ Safe for existing data: a brand-new table plus dropping one nullable column
 that no released code reads.
 
 Revision ID: b7e2c9d4f1a6
-Revises: a3d5f7b9c1e4
+Revises: b8e1d3f5a7c9
 Create Date: 2026-12-07
 """
 
@@ -24,7 +24,7 @@ import sqlalchemy as sa
 
 
 revision: str = "b7e2c9d4f1a6"
-down_revision: Union[str, None] = "a3d5f7b9c1e4"
+down_revision: Union[str, None] = "b8e1d3f5a7c9"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

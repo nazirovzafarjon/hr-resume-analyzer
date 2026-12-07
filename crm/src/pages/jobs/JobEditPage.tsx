@@ -12,6 +12,7 @@ import { Skeleton, SkeletonText } from "../../components/ui/Skeleton";
 import JobForm from "../../components/jobs/JobForm";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { useNotify } from "../../contexts/ToastContext";
+import { useUnsavedChangesWarning } from "../../hooks/useUnsavedChangesWarning";
 import { ApiError, getErrorMessage } from "../../utils/apiError";
 import type { JobInput } from "../../types/job";
 
@@ -26,6 +27,7 @@ export default function JobEditPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isDirty, setIsDirty] = useState(false);
+  useUnsavedChangesWarning(isDirty);
 
   function loadJob() {
     let cancelled = false;

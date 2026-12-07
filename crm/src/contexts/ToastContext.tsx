@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -29,6 +30,8 @@ export type Toast = ToastInput & {
   id: number;
   tone: ToastTone;
   duration: number;
+  /** Playing its exit animation; removed from the queue right after. */
+  leaving?: boolean;
 };
 
 type ToastContextValue = {
@@ -37,7 +40,14 @@ type ToastContextValue = {
   notify: (input: ToastInput | string) => number;
   dismiss: (id: number) => void;
   clear: () => void;
+  /** Stop a toast's auto-dismiss clock (pointer over it, or focus inside). */
+  pause: (id: number) => void;
+  /** Restart the clock with the time that was left. */
+  resume: (id: number) => void;
 };
+
+/** Auto-dismiss clock of one toast; `handle` is unset while paused. */
+type DismissClock = { handle?: number; deadline: number; remaining: number };
 
 const ToastContext = createContext<ToastContextValue | undefined>(undefined);
 
@@ -47,6 +57,9 @@ const ToastContext = createContext<ToastContextValue | undefined>(undefined);
  * unreadable wall of notifications, so the oldest is dropped instead.
  */
 const MAX_VISIBLE = 4;
+
+/** Length of the toast-out animation in index.css. */
+export const TOAST_EXIT_MS = 160;
 
 const DEFAULT_DURATIONS: Record<ToastTone, number> = {
   success: 4000,
@@ -62,21 +75,69 @@ const DEFAULT_DURATIONS: Record<ToastTone, number> = {
  * AI analysis finishes — and <Toaster /> renders the queue.
  *
  * Deliberately dependency-free and tiny: toasts are plain state, auto-dismiss
- * is a single timeout per toast, and the id counter is a ref so re-renders
- * never re-create ids.
+ * is one timeout per toast (paused while the user reads or interacts with
+ * it, as WCAG 2.2.1 asks), and the id counter is a ref so re-renders never
+ * re-create ids. A dismissed toast is flagged `leaving` for its exit
+ * animation and dropped from the queue afterwards.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(1);
-  const timers = useRef(new Map<number, number>());
+  const clocks = useRef(new Map<number, DismissClock>());
+  const exitTimers = useRef(new Set<number>());
 
   const dismiss = useCallback((id: number) => {
-    const timer = timers.current.get(id);
-    if (timer !== undefined) {
-      window.clearTimeout(timer);
-      timers.current.delete(id);
-    }
-    setToasts((current) => current.filter((toast) => toast.id !== id));
+    const clock = clocks.current.get(id);
+    if (clock?.handle !== undefined) window.clearTimeout(clock.handle);
+    clocks.current.delete(id);
+    setToasts((current) =>
+      current.map((toast) => (toast.id === id && !toast.leaving ? { ...toast, leaving: true } : toast)),
+    );
+    const exit = window.setTimeout(() => {
+      exitTimers.current.delete(exit);
+      setToasts((current) => current.filter((toast) => toast.id !== id));
+    }, TOAST_EXIT_MS);
+    exitTimers.current.add(exit);
+  }, []);
+
+  const startClock = useCallback(
+    (id: number, ms: number) => {
+      clocks.current.set(id, {
+        handle: window.setTimeout(() => dismiss(id), ms),
+        deadline: Date.now() + ms,
+        remaining: ms,
+      });
+    },
+    [dismiss],
+  );
+
+  const pause = useCallback((id: number) => {
+    const clock = clocks.current.get(id);
+    if (!clock || clock.handle === undefined) return;
+    window.clearTimeout(clock.handle);
+    clock.handle = undefined;
+    clock.remaining = Math.max(0, clock.deadline - Date.now());
+  }, []);
+
+  const resume = useCallback(
+    (id: number) => {
+      const clock = clocks.current.get(id);
+      if (!clock || clock.handle !== undefined) return;
+      startClock(id, clock.remaining);
+    },
+    [startClock],
+  );
+
+  // Nothing may fire into an unmounted provider.
+  useEffect(() => {
+    const clockMap = clocks.current;
+    const exits = exitTimers.current;
+    return () => {
+      clockMap.forEach((clock) => window.clearTimeout(clock.handle));
+      clockMap.clear();
+      exits.forEach((timer) => window.clearTimeout(timer));
+      exits.clear();
+    };
   }, []);
 
   const notify = useCallback(
@@ -91,27 +152,30 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         duration: raw.duration ?? DEFAULT_DURATIONS[tone],
       };
 
-      setToasts((current) => [...current, toast].slice(-MAX_VISIBLE));
+      setToasts((current) => {
+        const next = [...current, toast];
+        const visible = next.filter((item) => !item.leaving);
+        if (visible.length <= MAX_VISIBLE) return next;
+        const dropped = new Set(visible.slice(0, visible.length - MAX_VISIBLE).map((item) => item.id));
+        return next.filter((item) => !dropped.has(item.id));
+      });
 
-      if (toast.duration > 0) {
-        const timer = window.setTimeout(() => dismiss(id), toast.duration);
-        timers.current.set(id, timer);
-      }
+      if (toast.duration > 0) startClock(id, toast.duration);
 
       return id;
     },
-    [dismiss],
+    [startClock],
   );
 
   const clear = useCallback(() => {
-    timers.current.forEach((timer) => window.clearTimeout(timer));
-    timers.current.clear();
+    clocks.current.forEach((clock) => window.clearTimeout(clock.handle));
+    clocks.current.clear();
     setToasts([]);
   }, []);
 
   const value = useMemo<ToastContextValue>(
-    () => ({ toasts, notify, dismiss, clear }),
-    [toasts, notify, dismiss, clear],
+    () => ({ toasts, notify, dismiss, clear, pause, resume }),
+    [toasts, notify, dismiss, clear, pause, resume],
   );
 
   return <ToastContext.Provider value={value}>{children}</ToastContext.Provider>;

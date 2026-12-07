@@ -119,7 +119,7 @@ export function parseNotificationPage(raw: unknown): NotificationPage {
 
 /** Badge counts, unread count and the newest events for the signed-in HR user. */
 export async function fetchNotificationSummary(): Promise<NotificationSummary> {
-  return parseNotificationSummary(await apiRequest<unknown>("/notifications/summary", { auth: true }));
+  return parseNotificationSummary(await apiRequest<unknown>("/notifications/summary", { auth: true, background: true }));
 }
 
 /** Events older than `beforeId` (the oldest one shown), newest first. */
@@ -148,6 +148,7 @@ export async function markAllNotificationsRead(upToId: number): Promise<Notifica
     await apiRequest<unknown>("/notifications/read-all", {
       method: "POST",
       auth: true,
+      background: true,
       body: { up_to_id: upToId },
     }),
   );

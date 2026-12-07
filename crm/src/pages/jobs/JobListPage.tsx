@@ -4,14 +4,20 @@ import {
   Copy,
   Eye,
   ExternalLink,
+  FileText,
   MoreHorizontal,
   Pencil,
   Plus,
   Trash2,
   Users,
 } from "lucide-react";
-import { fetchJobs, deleteJob as deleteJobApi } from "../../services/jobsService";
-import { formatDate } from "../../utils/date";
+import {
+  deleteJob as deleteJobApi,
+  deleteJobDraft,
+  fetchJobDrafts,
+  fetchJobs,
+} from "../../services/jobsService";
+import { formatDate, formatDateTime } from "../../utils/date";
 import { copyToClipboard } from "../../utils/clipboard";
 import { jobStatusFromToken } from "../../utils/statusLabels";
 import { applicationUrl } from "../../components/application-form/ApplicationLinkCard";
@@ -30,7 +36,7 @@ import { ExportModal } from "../../components/exports/ExportModal";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { useNotify } from "../../contexts/ToastContext";
 import { getErrorMessage } from "../../utils/apiError";
-import type { JobInput } from "../../types/job";
+import type { JobDraftSummary, JobInput } from "../../types/job";
 
 type SortKey = "newest" | "leads" | "company";
 
@@ -58,6 +64,40 @@ export default function JobListPage() {
   const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [drafts, setDrafts] = useState<JobDraftSummary[]>([]);
+  const [draftDeleteTarget, setDraftDeleteTarget] = useState<JobDraftSummary | null>(null);
+  const [deletingDraft, setDeletingDraft] = useState(false);
+
+  // Unfinished jobs saved from the create flow. Secondary to the job list:
+  // if they fail to load, the list still works and the section stays hidden.
+  useEffect(() => {
+    let cancelled = false;
+    fetchJobDrafts()
+      .then((data) => !cancelled && setDrafts(data))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function draftTitle(draft: JobDraftSummary): string {
+    return draft.position || t("jobs.drafts.untitled");
+  }
+
+  async function handleConfirmDeleteDraft() {
+    if (!draftDeleteTarget) return;
+    setDeletingDraft(true);
+    try {
+      await deleteJobDraft(draftDeleteTarget.id);
+      setDrafts((current) => current.filter((draft) => draft.id !== draftDeleteTarget.id));
+      notify.success(t("jobs.drafts.deleted"), draftTitle(draftDeleteTarget));
+      setDraftDeleteTarget(null);
+    } catch (err) {
+      notify.error(t("jobs.drafts.deleteFailed"), getErrorMessage(err));
+    } finally {
+      setDeletingDraft(false);
+    }
+  }
 
   function loadJobs() {
     let cancelled = false;
@@ -248,6 +288,49 @@ export default function JobListPage() {
         }
       />
 
+      {drafts.length > 0 && (
+        <Card
+          title={`${t("jobs.drafts.sectionTitle")} (${drafts.length})`}
+          subtitle={t("jobs.drafts.sectionSubtitle")}
+        >
+          <ul className="job-draft-list">
+            {drafts.map((draft) => (
+              <li key={draft.id} className="job-draft-item">
+                <span className="job-draft-icon" aria-hidden="true">
+                  <FileText size={16} />
+                </span>
+                <div className="job-draft-main">
+                  <Link className="table-primary" to={`/jobs/create?draft=${draft.id}`}>
+                    {draftTitle(draft)}
+                  </Link>
+                  <div className="table-secondary">
+                    {[
+                      draft.company_name || t("jobs.drafts.noCompany"),
+                      t(draft.step === "review" ? "jobs.drafts.stepReview" : "jobs.drafts.stepInput"),
+                      t("jobs.drafts.savedAt", { date: formatDateTime(draft.updated_at) }),
+                    ].join(" · ")}
+                  </div>
+                </div>
+                <div className="job-draft-actions">
+                  <Button variant="secondary" size="sm" to={`/jobs/create?draft=${draft.id}`}>
+                    {t("jobs.drafts.continue")}
+                  </Button>
+                  <button
+                    type="button"
+                    className="row-action row-action--icon"
+                    onClick={() => setDraftDeleteTarget(draft)}
+                    aria-label={t("jobs.drafts.deleteAriaLabel", { title: draftTitle(draft) })}
+                    title={t("jobs.drafts.delete")}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <Card flush>
         <FilterBar
           search={{ value: search, onChange: setSearch, placeholder: t("jobs.searchPlaceholder") }}
@@ -362,6 +445,20 @@ export default function JobListPage() {
         onCancel={() => setDeleteTarget(null)}
         disabled={deleting}
         loading={deleting}
+      />
+
+      <ConfirmDialog
+        open={draftDeleteTarget !== null}
+        title={t("jobs.drafts.deleteConfirmTitle")}
+        message={t("jobs.drafts.deleteConfirmMessage", {
+          title: draftDeleteTarget ? draftTitle(draftDeleteTarget) : "",
+        })}
+        confirmLabel={t("jobs.drafts.delete")}
+        cancelLabel={t("common.cancel")}
+        onConfirm={handleConfirmDeleteDraft}
+        onCancel={() => setDraftDeleteTarget(null)}
+        disabled={deletingDraft}
+        loading={deletingDraft}
       />
 
       <ExportModal

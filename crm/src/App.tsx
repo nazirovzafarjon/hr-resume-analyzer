@@ -1,4 +1,4 @@
-import { BrowserRouter, useRoutes, useSearchParams } from "react-router-dom";
+import { createBrowserRouter, Outlet, RouterProvider, useSearchParams } from "react-router-dom";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import type { ReactNode } from "react";
 import { AuthProvider } from "./context/AuthContext";
@@ -8,7 +8,10 @@ import { LanguageProvider } from "./contexts/LanguageContext";
 import { ToastProvider } from "./contexts/ToastContext";
 import { routes } from "./routes";
 import ErrorBoundary from "./components/routing/ErrorBoundary";
+import ScrollToTop from "./components/routing/ScrollToTop";
 import Toaster from "./components/ui/Toaster";
+import TopProgressBar from "./components/ui/TopProgressBar";
+import NetworkStatus from "./components/ui/NetworkStatus";
 import GoogleAuthCallback from "./components/auth/GoogleAuthCallback";
 import { GOOGLE_AUTH_ENABLED, GOOGLE_CLIENT_ID } from "./auth/googleConfig";
 import TelegramBackButton from "./telegram/TelegramBackButton";
@@ -30,50 +33,63 @@ function GoogleOAuthGate({ children }: { children: ReactNode }) {
 }
 
 /**
- * Renders the active route from the central route table. The primary OAuth
- * callback is the /oauth/callback route; this also catches a redirect URI that
- * was configured as the bare origin (http://localhost:5173/?code=... or
+ * Renders the matched page. The primary OAuth callback is the
+ * /oauth/callback route; this also catches a redirect URI that was
+ * configured as the bare origin (http://localhost:5173/?code=... or
  * ?error=access_denied) and hands it to the same handler.
  */
-function AppRoutes() {
+function RouteOutlet() {
   const [searchParams] = useSearchParams();
-  // Hooks run unconditionally (same order every render); the element is only
-  // used when this is not an OAuth redirect.
-  const routeElement = useRoutes(routes);
   if (searchParams.get("code") || searchParams.get("error")) {
     return <GoogleAuthCallback />;
   }
-  return routeElement;
+  return <Outlet />;
 }
 
 /**
- * Root component: browser router → global error boundary → Google OAuth gate →
- * auth provider (HR) → candidate auth provider (Candidate Portal) → theme + language + notifications → route table.
+ * Root layout of every route: global error boundary → Google OAuth gate →
+ * auth provider (HR) → candidate auth provider (Candidate Portal) → theme +
+ * language + notifications → the matched page.
  *
- * <Toaster /> lives outside the route tree so every page (and the shell) can
- * raise notifications without owning any presentation.
+ * <Toaster /> lives outside the page so every page (and the shell) can raise
+ * notifications without owning any presentation. The same goes for the
+ * global loading bar (<TopProgressBar />) and the offline banner.
  */
-export default function App() {
+function AppShell() {
   return (
-    <BrowserRouter>
-      <ErrorBoundary>
-        <GoogleOAuthGate>
-          <AuthProvider>
-            <CandidateAuthProvider>
-              <ThemeProvider>
-                <LanguageProvider>
-                  <ToastProvider>
-                    <AppRoutes />
-                    <TelegramBackButton />
-                    <Toaster />
-                  </ToastProvider>
-                </LanguageProvider>
-              </ThemeProvider>
-            </CandidateAuthProvider>
-          </AuthProvider>
-        </GoogleOAuthGate>
-      </ErrorBoundary>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <GoogleOAuthGate>
+        <AuthProvider>
+          <CandidateAuthProvider>
+            <ThemeProvider>
+              <LanguageProvider>
+                <ToastProvider>
+                  <TopProgressBar />
+                  <ScrollToTop />
+                  <RouteOutlet />
+                  <TelegramBackButton />
+                  <NetworkStatus />
+                  <Toaster />
+                </ToastProvider>
+              </LanguageProvider>
+            </ThemeProvider>
+          </CandidateAuthProvider>
+        </AuthProvider>
+      </GoogleOAuthGate>
+    </ErrorBoundary>
   );
+}
+
+/**
+ * A data router (not <BrowserRouter>): pages with unsaved work can hold a
+ * navigation and ask what to do with it first (`useBlocker`, see
+ * hooks/useLeaveGuard). The shell is the root route, so the providers (which
+ * navigate, e.g. on an expired session) live inside the router.
+ */
+const router = createBrowserRouter([{ element: <AppShell />, children: routes }]);
+
+/** Root component. */
+export default function App() {
+  return <RouterProvider router={router} />;
 }
 
