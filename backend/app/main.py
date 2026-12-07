@@ -27,7 +27,7 @@ from app.core.metrics import PrometheusMiddleware, metrics_endpoint_response
 from app.core.migrations import prepare_schema
 from app.core.request_context import REQUEST_ID_HEADER, RequestContextMiddleware, request_id_from_scope
 from app.core.sentry import init_sentry
-from app.routers import admin, applications, auth, candidate, dashboard, exports, interviews, jobs, notifications, public, support, telegram, translations, users
+from app.routers import admin, applications, auth, candidate, dashboard, exports, interviews, job_drafts, jobs, notifications, public, support, telegram, translations, users
 from app.services.admin import errors as error_monitor
 from app.services.ai.job_analyzer import close_ai_client
 
@@ -332,6 +332,9 @@ def create_app() -> FastAPI:
     app.include_router(auth.router, prefix=f"{settings.API_PREFIX}/auth", tags=["auth"])
     app.include_router(users.router, prefix=f"{settings.API_PREFIX}/users", tags=["users"])
     app.include_router(jobs.router, prefix=f"{settings.API_PREFIX}/jobs", tags=["jobs"])
+    app.include_router(
+        job_drafts.router, prefix=f"{settings.API_PREFIX}/job-drafts", tags=["jobs"]
+    )
     app.include_router(
         applications.router, prefix=f"{settings.API_PREFIX}/applications", tags=["applications"]
     )

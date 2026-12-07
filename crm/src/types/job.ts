@@ -7,6 +7,7 @@ import type {
   ApplicationFieldDef,
   ApplicationFormConfig,
   ApplicationFormPayload,
+  FormLanguage,
 } from "./applicationForm";
 
 /** Structured AI analysis of a vacancy (from backend AI endpoint). */
@@ -53,7 +54,46 @@ export type JobCreateInput = {
   required_skills: string;
   required_experience: string;
   application_form?: ApplicationFormPayload | null;
+  /** The caller's draft this job is finished from; the backend deletes it once the job exists. */
+  draft_id?: number | null;
 };
+
+/** Step of the create-job flow a draft was saved on. */
+export type JobDraftStep = "input" | "review";
+
+/**
+ * Everything the create-job flow needs to resume where HR left off. Mirrors
+ * the backend's `JobDraftData` (unknown keys are rejected there).
+ */
+export type JobDraftData = {
+  step: JobDraftStep;
+  form_language: FormLanguage | null;
+  company_name: string;
+  position: string;
+  description: string;
+  required_experience: string;
+  required_skills: string[];
+  ai_instructions: string;
+  requirement_file_name: string | null;
+  requirement_file_size: number | null;
+  requirement_file_text: string;
+  /** The reviewed job information; only on the review step. */
+  review: (Omit<JobAIAnalysisResult, "application_fields"> & { manual_entry: boolean }) | null;
+  form_fields: ApplicationFieldDef[];
+};
+
+/** One row of the drafts list on the Jobs page. */
+export type JobDraftSummary = {
+  id: number;
+  company_name: string;
+  position: string;
+  step: JobDraftStep;
+  created_at: string;
+  updated_at: string;
+};
+
+/** A saved draft with everything needed to resume it. */
+export type JobDraft = JobDraftSummary & { data: JobDraftData };
 
 /** Counts of candidates per hiring decision for a job's candidate summary. */
 export type JobAnalytics = {

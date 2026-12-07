@@ -14,10 +14,13 @@ from app.schemas.job import JobCreate, JobUpdate
 def create_job(db: Session, owner_id: int, payload: JobCreate) -> Job:
     """Create and return a new job owned by the given HR user.
 
-    ``payload.application_form`` is not a Job column — the router persists it
-    through the application-form service after the job row exists.
+    ``payload.application_form`` and ``payload.draft_id`` are not Job
+    columns — the router handles them after the job row exists.
     """
-    job = Job(owner_id=owner_id, **payload.model_dump(exclude={"application_form"}))
+    job = Job(
+        owner_id=owner_id,
+        **payload.model_dump(exclude={"application_form", "draft_id"}),
+    )
     db.add(job)
     db.commit()
     db.refresh(job)

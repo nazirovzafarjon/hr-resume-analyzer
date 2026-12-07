@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import JobCreatePage from "./JobCreatePage";
-import { renderWithProviders } from "../../test/utils";
+import { renderInDataRouter } from "../../test/utils";
 
 vi.mock("../../services/jobsService", () => ({
   analyzeVacancy: vi.fn(),
@@ -31,7 +31,7 @@ describe("JobCreatePage: application form language", () => {
   });
 
   it("asks for the form language, starting at the interface language", async () => {
-    renderWithProviders(<JobCreatePage />, { path: "/jobs/create" });
+    renderInDataRouter(<JobCreatePage />, { path: "/jobs/create" });
     expect(await screen.findByText(/Which language should candidates see/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "English", pressed: true })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Русский", pressed: false })).toBeTruthy();
@@ -39,7 +39,7 @@ describe("JobCreatePage: application form language", () => {
 
   it("sends the chosen language to the AI and starts the form in it", async () => {
     vi.mocked(jobsService.analyzeVacancy).mockResolvedValue(analysis);
-    renderWithProviders(<JobCreatePage />, { path: "/jobs/create" });
+    renderInDataRouter(<JobCreatePage />, { path: "/jobs/create" });
     await fillBasics();
 
     fireEvent.click(screen.getByRole("button", { name: "Русский" }));
@@ -59,7 +59,7 @@ describe("JobCreatePage: application form language", () => {
       id: 7,
       application_form: { public_token: "tok" },
     } as Awaited<ReturnType<typeof jobsService.createJob>>);
-    renderWithProviders(<JobCreatePage />, { path: "/jobs/create" });
+    renderInDataRouter(<JobCreatePage />, { path: "/jobs/create" });
     await fillBasics();
 
     fireEvent.click(screen.getByRole("button", { name: "O'zbekcha" }));
