@@ -204,3 +204,29 @@ def send_interview_reminders_task() -> dict[str, Any]:
         for event in events:
             notifier.publish(db, event)
     return {"queued": len(events)}
+
+
+@celery_app.task(name="app.tasks.notifications.scan_upcoming_interviews_task")
+def scan_upcoming_interviews_task() -> dict[str, Any]:
+    """Write "interview soon" into the CRM inbox (Celery beat, every 5 min).
+
+    Independent of Telegram: it runs whether or not the bot is configured.
+    Each (interview, start time) is written once, so a repeated scan is a no-op.
+    """
+    from app.core.database import SessionLocal
+    from app.services import notifications
+
+    with SessionLocal() as db:
+        written = notifications.scan_upcoming_interviews(db)
+    return {"written": written}
+
+
+@celery_app.task(name="app.tasks.notifications.purge_notifications_task")
+def purge_notifications_task() -> dict[str, Any]:
+    """Delete inbox notifications past their retention (Celery beat, daily)."""
+    from app.core.database import SessionLocal
+    from app.services import notifications
+
+    with SessionLocal() as db:
+        deleted = notifications.purge_old(db)
+    return {"deleted": deleted}

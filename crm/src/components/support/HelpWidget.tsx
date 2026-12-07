@@ -4,6 +4,7 @@ import { LifeBuoy, Lock, MessageSquarePlus, X } from "lucide-react";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { useToast } from "../../contexts/ToastContext";
 import { useLatestRef } from "../../hooks/useLatestRef";
+import { refreshNotifications } from "../../hooks/useNotifications";
 import { useSupportStream } from "../../hooks/useSupportStream";
 import type { SessionKind } from "../../services/apiClient";
 import {
@@ -34,6 +35,11 @@ type View = "loading" | "chat" | "new" | "error";
  * readable and the requester can start a new one. Replies arrive live over
  * the support stream, with polling as a fallback.
  */
+/** A notification-inbox ping arrived on the HR stream: reload the inbox now. */
+function handleNotificationPing(): void {
+  void refreshNotifications();
+}
+
 export default function HelpWidget({ session }: { session: SessionKind }) {
   const { t } = useLanguage();
   const { notify } = useToast();
@@ -95,13 +101,17 @@ export default function HelpWidget({ session }: { session: SessionKind }) {
   const handleOpenStream = useCallback(() => {
     if (openRef.current && !composingRef.current) void loadLatest();
     else refreshUnread();
-  }, [loadLatest, refreshUnread, openRef]);
+    // The HR stream also carries the notification inbox's pings: catch up on
+    // anything that arrived while it was down.
+    if (session === "hr") void refreshNotifications();
+  }, [loadLatest, refreshUnread, openRef, session]);
 
   const { connected } = useSupportStream({
     path: `${supportBase(session)}/stream`,
     session,
     enabled: true,
     onEvent: handleEvent,
+    onNotification: session === "hr" ? handleNotificationPing : undefined,
     onOpen: handleOpenStream,
     onUnauthorized: () => fetchMySupportUnreadCount(session),
   });

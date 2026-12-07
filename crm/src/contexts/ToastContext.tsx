@@ -20,6 +20,10 @@ export type ToastInput = {
   message?: string;
   /** Milliseconds before auto-dismiss. `0` keeps the toast until dismissed. */
   duration?: number;
+  /** One follow-up button ("View"); the toast closes after it runs. */
+  action?: { label: string; onClick: () => void };
+  /** Replaces the tone's icon (e.g. a notification's own icon). */
+  icon?: ReactNode;
 };
 
 export type Toast = ToastInput & {
