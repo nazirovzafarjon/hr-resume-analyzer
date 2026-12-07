@@ -30,45 +30,51 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.create_table(
-        "notifications",
-        sa.Column("id", sa.Integer(), nullable=False),
-        sa.Column("user_id", sa.Integer(), nullable=False),
-        sa.Column("type", sa.String(length=48), nullable=False),
-        sa.Column("actor_user_id", sa.Integer(), nullable=True),
-        sa.Column("job_id", sa.Integer(), nullable=True),
-        sa.Column("application_id", sa.Integer(), nullable=True),
-        sa.Column("interview_id", sa.Integer(), nullable=True),
-        sa.Column("data", sa.JSON(), nullable=True),
-        sa.Column("dedupe_key", sa.String(length=120), nullable=True),
-        sa.Column(
-            "created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False
-        ),
-        sa.Column("read_at", sa.DateTime(timezone=True), nullable=True),
-        sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
-        sa.ForeignKeyConstraint(["actor_user_id"], ["users.id"], ondelete="SET NULL"),
-        sa.ForeignKeyConstraint(["job_id"], ["jobs.id"], ondelete="SET NULL"),
-        sa.ForeignKeyConstraint(["application_id"], ["applications.id"], ondelete="SET NULL"),
-        sa.ForeignKeyConstraint(["interview_id"], ["interviews.id"], ondelete="SET NULL"),
-        sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("user_id", "dedupe_key", name="uq_notifications_user_dedupe_key"),
-    )
-    op.create_index("ix_notifications_user_id_id", "notifications", ["user_id", "id"])
-    op.create_index(
-        "ix_notifications_user_unread",
-        "notifications",
-        ["user_id"],
-        postgresql_where=sa.text("read_at IS NULL"),
-    )
-    op.create_index("ix_notifications_created_at", "notifications", ["created_at"])
-    # Foreign keys with ON DELETE SET NULL: indexed so deleting a user, job,
-    # application or interview does not scan the whole table.
-    op.create_index("ix_notifications_actor_user_id", "notifications", ["actor_user_id"])
-    op.create_index("ix_notifications_job_id", "notifications", ["job_id"])
-    op.create_index("ix_notifications_application_id", "notifications", ["application_id"])
-    op.create_index("ix_notifications_interview_id", "notifications", ["interview_id"])
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    if "notifications" not in inspector.get_table_names():
+        op.create_table(
+            "notifications",
+            sa.Column("id", sa.Integer(), nullable=False),
+            sa.Column("user_id", sa.Integer(), nullable=False),
+            sa.Column("type", sa.String(length=48), nullable=False),
+            sa.Column("actor_user_id", sa.Integer(), nullable=True),
+            sa.Column("job_id", sa.Integer(), nullable=True),
+            sa.Column("application_id", sa.Integer(), nullable=True),
+            sa.Column("interview_id", sa.Integer(), nullable=True),
+            sa.Column("data", sa.JSON(), nullable=True),
+            sa.Column("dedupe_key", sa.String(length=120), nullable=True),
+            sa.Column(
+                "created_at",
+                sa.DateTime(timezone=True),
+                server_default=sa.text("now()"),
+                nullable=False,
+            ),
+            sa.Column("read_at", sa.DateTime(timezone=True), nullable=True),
+            sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
+            sa.ForeignKeyConstraint(["actor_user_id"], ["users.id"], ondelete="SET NULL"),
+            sa.ForeignKeyConstraint(["job_id"], ["jobs.id"], ondelete="SET NULL"),
+            sa.ForeignKeyConstraint(["application_id"], ["applications.id"], ondelete="SET NULL"),
+            sa.ForeignKeyConstraint(["interview_id"], ["interviews.id"], ondelete="SET NULL"),
+            sa.PrimaryKeyConstraint("id"),
+            sa.UniqueConstraint("user_id", "dedupe_key", name="uq_notifications_user_dedupe_key"),
+        )
+        op.create_index("ix_notifications_user_id_id", "notifications", ["user_id", "id"])
+        op.create_index(
+            "ix_notifications_user_unread",
+            "notifications",
+            ["user_id"],
+            postgresql_where=sa.text("read_at IS NULL"),
+        )
+        op.create_index("ix_notifications_created_at", "notifications", ["created_at"])
+        # Foreign keys with ON DELETE SET NULL: indexed so deleting a user, job,
+        # application or interview does not scan the whole table.
+        op.create_index("ix_notifications_actor_user_id", "notifications", ["actor_user_id"])
+        op.create_index("ix_notifications_job_id", "notifications", ["job_id"])
+        op.create_index("ix_notifications_application_id", "notifications", ["application_id"])
+        op.create_index("ix_notifications_interview_id", "notifications", ["interview_id"])
 
-    columns = {c["name"] for c in sa.inspect(op.get_bind()).get_columns("users")}
+    columns = {c["name"] for c in inspector.get_columns("users")}
     if "notifications_seen_at" in columns:
         op.drop_column("users", "notifications_seen_at")
 

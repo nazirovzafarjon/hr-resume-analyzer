@@ -187,6 +187,7 @@ describe("requests", () => {
     expect(request).toHaveBeenLastCalledWith("/notifications/read-all", {
       method: "POST",
       auth: true,
+      background: true,
       body: { up_to_id: 9 },
     });
   });

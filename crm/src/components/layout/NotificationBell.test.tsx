@@ -243,7 +243,12 @@ describe("NotificationBell panel", () => {
 
   it("marks one event read without leaving the page", async () => {
     fetchSummary.mockResolvedValue(summary());
-    markRead.mockResolvedValue(summary({ unread_count: 1 }));
+    markRead.mockResolvedValue(
+      summary({
+        unread_count: 1,
+        notifications: summary().notifications.map((n) => (n.id === 30 ? { ...n, is_read: true } : n)),
+      }),
+    );
     renderBell();
     const panel = await openPanel("Notifications: 2 unread");
     fireEvent.click(within(rows(panel)[0]!).getByRole("button", { name: "Mark as read" }));
@@ -377,9 +382,13 @@ describe("NotificationBell panel", () => {
 
 describe("NotificationBell pop-ups", () => {
   it("pops up events that arrive later, with a View button", async () => {
-    fetchSummary.mockResolvedValue(summary({ unread_count: 0, notifications: [analysis()] }));
+    fetchSummary.mockResolvedValueOnce(summary({ unread_count: 0, notifications: [analysis()] }));
     renderBell();
     await screen.findByRole("button", { name: "Notifications" });
+    await waitFor(() => expect(fetchSummary).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await Promise.resolve();
+    });
 
     const fresh = received({ id: 40, data: { candidate_name: "Aziz", position: "Backend Developer" } });
     fetchSummary.mockResolvedValue(summary({ unread_count: 1, notifications: [fresh, analysis()] }));
@@ -393,9 +402,13 @@ describe("NotificationBell pop-ups", () => {
   });
 
   it("does not pop up the first load, the user's own actions or read events", async () => {
-    fetchSummary.mockResolvedValue(summary());
+    fetchSummary.mockResolvedValueOnce(summary());
     renderBell();
     await screen.findByRole("button", { name: "Notifications: 2 unread" });
+    await waitFor(() => expect(fetchSummary).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await Promise.resolve();
+    });
 
     fetchSummary.mockResolvedValue(
       summary({
@@ -413,9 +426,13 @@ describe("NotificationBell pop-ups", () => {
   });
 
   it("groups a burst of arrivals into one pop-up", async () => {
-    fetchSummary.mockResolvedValue(summary({ unread_count: 0, notifications: [] }));
+    fetchSummary.mockResolvedValueOnce(summary({ unread_count: 0, notifications: [] }));
     renderBell();
     await screen.findByRole("button", { name: "Notifications" });
+    await waitFor(() => expect(fetchSummary).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await Promise.resolve();
+    });
 
     const burst = [44, 43, 42, 41, 40].map((id) => received({ id }));
     fetchSummary.mockResolvedValue(summary({ unread_count: 5, notifications: burst }));
