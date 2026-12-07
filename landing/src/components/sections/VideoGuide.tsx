@@ -31,8 +31,10 @@ function autoplayAllowed(): boolean {
 /**
  * "See it in the product": the tour video with a chapter list. Not even the
  * poster loads until the player comes near the viewport; it then plays muted
- * while in view (the video has no sound) and pauses when scrolled away. A
- * chapter button jumps to that part; a pause by the visitor stops autoplay.
+ * while in view (browsers block autoplay with sound) and pauses when scrolled
+ * away. The video has background music: the start button plays it with sound,
+ * and while it plays muted a "sound on" button unmutes it. A chapter button
+ * jumps to that part; a pause by the visitor stops autoplay.
  */
 export default function VideoGuide() {
   const { t, language } = useI18n();
@@ -43,13 +45,14 @@ export default function VideoGuide() {
   const [loaded, setLoaded] = useState(false);
   const [started, setStarted] = useState(false);
   const [time, setTime] = useState(0);
+  const [muted, setMuted] = useState(true);
 
   const userPaused = useRef(false);
   const autoPausing = useRef(false);
   const inView = useRef(false);
   // Position to apply once the video has loaded (a chapter chosen early, a
   // deep link or a language switch).
-  const pending = useRef<{ at: number; play: boolean } | null>(null);
+  const pending = useRef<{ at: number; play: boolean; sound?: boolean } | null>(null);
 
   const src = `/videos/tour/yollab-tour-${language}.mp4`;
   const poster = `/videos/tour/yollab-tour-${language}.jpg`;
@@ -59,11 +62,17 @@ export default function VideoGuide() {
     if (time >= start - 0.05) active = i;
   });
 
-  const play = useCallback(() => {
+  // Autoplay and chapter jumps keep the current sound setting (muted until the
+  // visitor turns sound on); the start button, a click, may play with sound.
+  const play = useCallback((sound = false) => {
     const video = videoRef.current;
     if (!video) return;
-    video.muted = true;
-    video.play().catch(() => {});
+    if (sound) video.muted = false;
+    video.play().catch(() => {
+      if (!sound) return;
+      video.muted = true;
+      video.play().catch(() => {});
+    });
   }, []);
 
   // Load near the viewport, play in view, pause out of view.
@@ -144,7 +153,7 @@ export default function VideoGuide() {
       video.currentTime = next.at;
       setTime(next.at);
     }
-    if (next?.play || (inView.current && !userPaused.current && autoplayAllowed())) play();
+    if (next?.play || (inView.current && !userPaused.current && autoplayAllowed())) play(next?.sound);
   }
 
   function jump(index: number) {
@@ -194,6 +203,7 @@ export default function VideoGuide() {
                 aria-label={`${copy.title} — ${chapters[active].title}`}
                 onLoadedMetadata={onLoadedMetadata}
                 onTimeUpdate={(event) => onTimeUpdate(event.currentTarget.currentTime)}
+                onVolumeChange={(event) => setMuted(event.currentTarget.muted)}
                 onPlay={() => {
                   setStarted(true);
                   userPaused.current = false;
@@ -212,6 +222,18 @@ export default function VideoGuide() {
                   }
                 }}
               />
+              {started && muted && (
+                <button
+                  type="button"
+                  className="tour-sound"
+                  onClick={() => {
+                    const video = videoRef.current;
+                    if (video) video.muted = false;
+                  }}
+                >
+                  {copy.soundOn}
+                </button>
+              )}
               {!started && (
                 <button
                   type="button"
@@ -219,9 +241,9 @@ export default function VideoGuide() {
                   onClick={() => {
                     userPaused.current = false;
                     if (!loaded) {
-                      pending.current = { at: 0, play: true };
+                      pending.current = { at: 0, play: true, sound: true };
                       setLoaded(true);
-                    } else play();
+                    } else play(true);
                   }}
                 >
                   <span>

@@ -166,6 +166,7 @@ export const uz: Dictionary = {
     subtitle: "Yangi vakansiyadan yollash qarorigacha — hammasi haqiqiy interfeysda. Bo'limni tanlang, video o'sha joyga o'tadi.",
     chaptersLabel: "Video bo'limlari",
     play: "Videoni ko'rish",
+    soundOn: "Ovozni yoqish",
     note: "Videodagi kompaniya, nomzodlar va raqamlar namuna uchun o'ylab topilgan.",
     chapters: [
       { title: "Boshqaruv paneli", text: "Arizalar, suhbatlar va bildirishnomalar — bir qarashda" },

@@ -171,6 +171,7 @@ export const en = {
     subtitle: "From a new vacancy to the hiring decision, in the real product. Pick a chapter and the video jumps right there.",
     chaptersLabel: "Video chapters",
     play: "Watch the tour",
+    soundOn: "Turn on sound",
     note: "The company, candidates and numbers in the video are made-up sample data.",
     chapters: [
       { title: "Dashboard", text: "Applications, interviews and notifications at a glance" },

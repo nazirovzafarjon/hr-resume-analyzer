@@ -402,6 +402,7 @@ if (run("cv")) {
     dialog,
     form: dialog.locator("form.cv-upload").first(),
     unsure: dialog.locator(".field-input--unsure").first().locator("xpath=ancestor::*[contains(concat(' ', @class, ' '), ' field ')][1]"),
+    notify: dialog.locator(".cv-upload-notify").first(),
     save,
   });
   await save.click();
@@ -411,7 +412,9 @@ if (run("cv")) {
   const badge = (text) => page.locator(".candidate-hero-badges > *").filter({ hasText: text }).first();
   await shot("app-cv-saved", {
     hrUpload: badge("HR yukladi"),
-    notNotified: badge("Nomzod xabardor qilinmagan"),
+    // The demo worker does not read the notifications queue, so the email
+    // stays "queued" instead of failing on the missing Resend key.
+    email: badge("Email navbatda"),
     info: card("Nomzod ma'lumotlari"),
   });
 }

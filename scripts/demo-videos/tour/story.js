@@ -160,13 +160,18 @@ window.TOUR_STORY = (b) => {
   b.callout(box("apps-cv-review", "unsure"), "unsure", "right");
   b.wait(3.0);
   b.calloutOff();
+  b.say("cvMail");
+  b.focus(box("apps-cv-review", "notify"), { max: 1.5 });
+  b.callout(box("apps-cv-review", "notify"), "notify", "right");
+  b.wait(3.0);
+  b.calloutOff();
   b.spot(null);
   b.click(box("apps-cv-review", "save"), { dur: 0.9, cam: 1.4 });
   b.show("app-cv-saved", "fade");
   b.cam("full", { dur: 0.8 });
   b.wait(0.4);
   b.say("cv3");
-  b.focus(b.union(box("app-cv-saved", "hrUpload"), box("app-cv-saved", "notNotified")), { max: 1.75 });
+  b.focus(b.union(box("app-cv-saved", "hrUpload"), box("app-cv-saved", "email")), { max: 1.75 });
   b.wait(3.3);
   b.spot(null);
 
@@ -316,11 +321,19 @@ window.TOUR_STORY = (b) => {
     const manifest = await (await fetch("shots/shots.json")).json();
     const b = window.TourEngine.create(manifest, lang, window.TOUR_COPY[lang]);
     window.TOUR_STORY(b);
-    const { duration, chapters } = b.finish();
-    const render = await window.TourEngine.makeRenderer(b.S, manifest, lang);
+    const story = b.finish();
+    const renderStory = await window.TourEngine.makeRenderer(b.S, manifest, lang);
+    // Playback speed: the story is timed for 1x, the video plays it at SPEED
+    // (0.7 = slower, so viewers can follow each step). Everything outside
+    // (seek, duration, chapter starts) is in video seconds.
+    const SPEED = parseFloat(params.get("speed")) || 0.7;
+    const render = (t) => renderStory(t * SPEED);
+    const duration = story.duration / SPEED;
+    const chapters = story.chapters.map((c) => ({ ...c, start: +(c.start / SPEED).toFixed(2), end: +(c.end / SPEED).toFixed(2) }));
+    api.speed = SPEED;
     api.duration = duration;
     api.chapters = chapters;
-    api.timeline = b.S; // for render.mjs "stills <lang> events"
+    api.timeline = b.S; // for render.mjs "stills <lang> events" (story seconds: divide by speed)
     api.seek = render;
     // Preview helpers: ?t=12.5 shows one moment, ?play plays in real time.
     if (params.has("t")) render(parseFloat(params.get("t")));

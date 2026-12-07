@@ -36,7 +36,7 @@ for lang in $langs; do
     -v yollab-tour-frames:/frames -v "$demo/tour:/rec/tour:ro" -v "$demo/.work/tour:/out" -v "$repo/docs/brand:/brand:ro" \
     yollab-demo-recorder node /rec/tour/render.mjs frames "$lang" "${WORKERS:-4}"
   docker run --rm -v "$demo/.work/tour:/work" -v yollab-tour-frames:/work/frames -v "$demo/.work/tour/videos:/videos" \
-    -v "$demo/tour/encode.sh:/encode.sh:ro" yollab-demo-ffmpeg sh /encode.sh "$lang"
+    -v "$demo/tour/encode.sh:/encode.sh:ro" -v "$demo/tour/music.py:/music.py:ro" yollab-demo-ffmpeg sh /encode.sh "$lang"
 done
 
 # Publish to the landing: videos, posters and the shared chapter times.

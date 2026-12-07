@@ -21,7 +21,7 @@ import tour from "./components/sections/product-tour.json";
 const OG_IMAGE = { path: "/og-image.png", width: 1200, height: 630 };
 
 /** When the current product-tour videos were published (VideoObject.uploadDate). */
-const TOUR_PUBLISHED = "2026-12-01T00:00:00+05:00";
+const TOUR_PUBLISHED = "2026-12-07T00:00:00+05:00";
 
 /** Seconds → ISO 8601 duration, e.g. 165 → "PT2M45S". */
 function isoDuration(seconds: number): string {

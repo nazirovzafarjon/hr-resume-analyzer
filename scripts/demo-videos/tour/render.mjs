@@ -73,7 +73,7 @@ try {
     // "events" = the middle of every typing, AI overlay, drag, phone and notification
     // "captions" = the middle of every caption (checks each line of copy in place)
     const captions = spec === "captions"
-      ? await page.evaluate(() => window.__tour.timeline.captions.map((c) => +((c.t0 + c.t1) / 2 + 0.4).toFixed(2)))
+      ? await page.evaluate(() => window.__tour.timeline.captions.map((c) => +(((c.t0 + c.t1) / 2 + 0.4) / window.__tour.speed).toFixed(2)))
       : null;
     const events = spec === "events"
       ? await page.evaluate(() => {
@@ -84,7 +84,7 @@ try {
             ...S.drags.map((x) => (x.t0 + x.drop) / 2),
             ...S.phones.map((x) => x.t0 + 3.2),
             ...S.notifies.map((x) => x.t0 + 1.5),
-          ].map((t) => +t.toFixed(2));
+          ].map((t) => +(t / window.__tour.speed).toFixed(2));
         })
       : null;
     const times = captions || events
