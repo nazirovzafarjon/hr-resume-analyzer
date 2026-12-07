@@ -5,7 +5,14 @@
  * and the public application-form endpoints.
  */
 import { apiRequest } from "./apiClient";
-import type { JobInput, JobCreateInput, JobAIAnalysisResult } from "../types/job";
+import type {
+  JobAIAnalysisResult,
+  JobCreateInput,
+  JobDraft,
+  JobDraftData,
+  JobDraftSummary,
+  JobInput,
+} from "../types/job";
 import type { ApplicationFieldDef, ApplicationFormConfig, FormLanguage } from "../types/applicationForm";
 
 /** Fetch the current user's jobs. */
@@ -57,6 +64,33 @@ export async function analyzeVacancy(
     body: { content, form_language: formLanguage },
     auth: true,
   });
+}
+
+// ---- Job drafts (an unfinished create-job flow saved for later) ----
+
+/** The current user's drafts, most recently saved first. */
+export async function fetchJobDrafts(): Promise<JobDraftSummary[]> {
+  return apiRequest<JobDraftSummary[]>("/job-drafts", { auth: true });
+}
+
+/** One draft with everything needed to resume it. */
+export async function fetchJobDraft(id: number): Promise<JobDraft> {
+  return apiRequest<JobDraft>(`/job-drafts/${id}`, { auth: true });
+}
+
+/** Save a new draft. */
+export async function createJobDraft(data: JobDraftData): Promise<JobDraft> {
+  return apiRequest<JobDraft>("/job-drafts", { method: "POST", body: data, auth: true });
+}
+
+/** Replace the saved state of a draft. */
+export async function updateJobDraft(id: number, data: JobDraftData): Promise<JobDraft> {
+  return apiRequest<JobDraft>(`/job-drafts/${id}`, { method: "PUT", body: data, auth: true });
+}
+
+/** Delete a draft. */
+export async function deleteJobDraft(id: number): Promise<void> {
+  await apiRequest<void>(`/job-drafts/${id}`, { method: "DELETE", auth: true });
 }
 
 // ---- Application form endpoints ----
