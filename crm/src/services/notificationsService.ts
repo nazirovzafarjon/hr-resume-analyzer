@@ -88,7 +88,7 @@ export function parseNotificationSummary(raw: unknown): NotificationSummary {
 
 /** Badge counts and recent events for the signed-in HR user. */
 export async function fetchNotificationSummary(): Promise<NotificationSummary> {
-  return parseNotificationSummary(await apiRequest<unknown>("/notifications/summary", { auth: true }));
+  return parseNotificationSummary(await apiRequest<unknown>("/notifications/summary", { auth: true, background: true }));
 }
 
 /**
@@ -100,6 +100,7 @@ export async function markNotificationsSeen(asOf: string): Promise<NotificationS
     await apiRequest<unknown>("/notifications/seen", {
       method: "POST",
       auth: true,
+      background: true,
       body: { seen_until: asOf },
     }),
   );

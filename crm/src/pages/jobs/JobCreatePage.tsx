@@ -5,6 +5,7 @@ import { analyzeVacancy, createJob, publishApplicationForm } from "../../service
 import { buildDefaultApplicationFields, reviewFieldsFromAnalysis, validateApplicationFields } from "../../utils/applicationFields";
 import { LANGUAGE_LABELS, useLanguage } from "../../contexts/LanguageContext";
 import { useNotify } from "../../contexts/ToastContext";
+import { useUnsavedChangesWarning } from "../../hooks/useUnsavedChangesWarning";
 import SegmentedControl from "../../components/dashboard/SegmentedControl";
 import PageHeader from "../../components/ui/PageHeader";
 import BackButton from "../../components/ui/BackButton";
@@ -271,6 +272,7 @@ export default function JobCreatePage() {
         instructions.trim() ||
         step === "review",
     );
+  useUnsavedChangesWarning(isDirty);
 
   return (
     <div className="page">
