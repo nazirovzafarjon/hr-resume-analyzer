@@ -5,6 +5,7 @@ vi.mock("./apiClient", () => ({ apiRequest: vi.fn() }));
 import { apiRequest } from "./apiClient";
 import {
   fetchNotificationPage,
+  fetchNotificationSummary,
   formatBadgeCount,
   markAllNotificationsRead,
   markNotificationRead,
@@ -176,13 +177,20 @@ describe("requests", () => {
   it("asks for older events with numeric bounds only", async () => {
     request.mockResolvedValue({ notifications: [], has_more: false });
     await fetchNotificationPage(41, 20);
-    expect(request).toHaveBeenCalledWith("/notifications?before_id=41&limit=20", { auth: true });
+    expect(request).toHaveBeenCalledWith("/notifications?before_id=41&limit=20", {
+      auth: true,
+      background: true,
+    });
   });
 
   it("marks one or all read", async () => {
     request.mockResolvedValue(rawSummary());
     await markNotificationRead(5);
-    expect(request).toHaveBeenLastCalledWith("/notifications/5/read", { method: "POST", auth: true });
+    expect(request).toHaveBeenLastCalledWith("/notifications/5/read", {
+      method: "POST",
+      auth: true,
+      background: true,
+    });
     await markAllNotificationsRead(9);
     expect(request).toHaveBeenLastCalledWith("/notifications/read-all", {
       method: "POST",
@@ -190,6 +198,12 @@ describe("requests", () => {
       background: true,
       body: { up_to_id: 9 },
     });
+  });
+
+  it("never shows the global progress bar", async () => {
+    request.mockResolvedValue(rawSummary());
+    await fetchNotificationSummary();
+    expect(request).toHaveBeenLastCalledWith("/notifications/summary", { auth: true, background: true });
   });
 
   it("never sends a bad id", async () => {

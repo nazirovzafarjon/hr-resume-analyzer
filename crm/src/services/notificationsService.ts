@@ -117,16 +117,24 @@ export function parseNotificationPage(raw: unknown): NotificationPage {
   return { notifications: parseItems(raw.notifications), has_more: raw.has_more === true };
 }
 
+/*
+ * Every request here is `background`: the bell shows its own progress (badge,
+ * skeleton, "Loading…", optimistic read state), so none of them should also
+ * flash the global progress bar, and the 60 s poll must never do so.
+ */
+
 /** Badge counts, unread count and the newest events for the signed-in HR user. */
 export async function fetchNotificationSummary(): Promise<NotificationSummary> {
-  return parseNotificationSummary(await apiRequest<unknown>("/notifications/summary", { auth: true, background: true }));
+  return parseNotificationSummary(
+    await apiRequest<unknown>("/notifications/summary", { auth: true, background: true }),
+  );
 }
 
 /** Events older than `beforeId` (the oldest one shown), newest first. */
 export async function fetchNotificationPage(beforeId: number, limit = 20): Promise<NotificationPage> {
   const params = new URLSearchParams({ before_id: String(beforeId), limit: String(limit) });
   return parseNotificationPage(
-    await apiRequest<unknown>(`/notifications?${params.toString()}`, { auth: true }),
+    await apiRequest<unknown>(`/notifications?${params.toString()}`, { auth: true, background: true }),
   );
 }
 
@@ -134,7 +142,11 @@ export async function fetchNotificationPage(beforeId: number, limit = 20): Promi
 export async function markNotificationRead(id: number): Promise<NotificationSummary> {
   if (!isId(id)) throw new Error("Invalid notification id");
   return parseNotificationSummary(
-    await apiRequest<unknown>(`/notifications/${id}/read`, { method: "POST", auth: true }),
+    await apiRequest<unknown>(`/notifications/${id}/read`, {
+      method: "POST",
+      auth: true,
+      background: true,
+    }),
   );
 }
 
