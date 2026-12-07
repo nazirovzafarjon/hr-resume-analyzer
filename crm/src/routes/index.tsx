@@ -53,6 +53,9 @@ const CandidateRegisterPage = lazy(() => import("../pages/candidate/auth/Candida
 const CandidateForgotPasswordPage = lazy(() => import("../pages/candidate/auth/CandidateForgotPasswordPage"));
 const CandidateResetPasswordPage = lazy(() => import("../pages/candidate/auth/CandidateResetPasswordPage"));
 const CandidateVerifyEmailPage = lazy(() => import("../pages/candidate/auth/CandidateVerifyEmailPage"));
+// Links in the email a candidate gets when HR uploads their CV (no session needed).
+const CandidateTrackPage = lazy(() => import("../pages/candidate/CandidateTrackPage"));
+const CandidateEmailSettingsPage = lazy(() => import("../pages/candidate/CandidateEmailSettingsPage"));
 const CandidateDashboardPage = lazy(() => import("../pages/candidate/CandidateDashboardPage"));
 const CandidateApplicationsPage = lazy(() => import("../pages/candidate/CandidateApplicationsPage"));
 const CandidateApplicationDetailPage = lazy(() => import("../pages/candidate/CandidateApplicationDetailPage"));
@@ -176,6 +179,8 @@ export const routes: RouteObject[] = [
   { path: "/candidate/forgot-password", element: publicPage(<CandidateForgotPasswordPage />) },
   { path: "/candidate/reset-password", element: publicPage(<CandidateResetPasswordPage />) },
   { path: "/candidate/verify-email", element: publicPage(<CandidateVerifyEmailPage />) },
+  { path: "/candidate/track", element: publicPage(<CandidateTrackPage />) },
+  { path: "/candidate/email-settings", element: publicPage(<CandidateEmailSettingsPage />) },
   { path: "/candidate", element: candidatePage(<CandidateDashboardPage />) },
   { path: "/candidate/applications", element: candidatePage(<CandidateApplicationsPage />) },
   { path: "/candidate/applications/:id", element: candidatePage(<CandidateApplicationDetailPage />) },

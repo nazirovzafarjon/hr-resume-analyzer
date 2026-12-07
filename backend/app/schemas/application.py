@@ -12,6 +12,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
+from app.schemas.candidate_notification import CandidateNotificationInfo
 from app.models.interview import InterviewStatus as InterviewSessionStatus
 from app.models.application import (
     SOURCE_FORM,
@@ -218,6 +219,8 @@ class ApplicationItemResponse(BaseModel):
     source: str = SOURCE_FORM
     #: When the candidate was told about an HR-created application (None = not yet).
     candidate_notified_at: datetime | None = None
+    #: The "review started" email of an HR upload (None = none was attempted).
+    candidate_notification: CandidateNotificationInfo | None = None
     created_at: datetime
     submitted_at: datetime
     company_name: str

@@ -171,7 +171,6 @@
       "duplicateSameJob": "Bu email bilan shu vakansiyaga {date} kuni ariza topshirilgan.",
       "duplicateOtherJob": "Bu email bilan {position} ({company}) vakansiyasiga ham ariza bor.",
       "openApplication": "Ochish",
-      "notNotifiedNote": "Nomzodga avtomatik xabar yuborilmaydi.",
       "fullCheckHint": "To'liq AI tekshiruvi yana 1 ta bepul CV tekshiruvini sarflaydi. Uni ariza sahifasidan ishga tushirasiz.",
       "save": "Arizani saqlash",
       "saved": "Ariza saqlandi",
@@ -183,12 +182,52 @@
         "fileSize": "Fayl 10 MB dan katta.",
         "nameRequired": "Nomzodning ismini kiriting.",
         "years": "0 dan 60 gacha son kiriting."
-      }
+      },
+      "notifyCandidate": "Nomzodga email yuborish",
+      "notifyHint": "Saqlangach, nomzodga CV ko'rib chiqilayotgani haqida email boradi (vakansiya formasi tilida). Nomzod xabar olishdan voz kechishi mumkin.",
+      "notifyOffHint": "Nomzodga xabar berilmaydi. Keyinroq ariza sahifasidan yuborish mumkin.",
+      "notifyNoEmail": "Email yo'q, shuning uchun nomzodga xabar berib bo'lmaydi."
     },
     "source": {
       "hrUpload": "HR yukladi",
       "notNotified": "Nomzod xabardor qilinmagan",
       "notNotifiedTitle": "Nomzodga bu ariza haqida xabar berilmagan."
+    },
+    "notification": {
+      "notify": "Nomzodga xabar yuborish",
+      "notifyHint": "Nomzodga CV ko'rib chiqilayotgani haqida email yuboradi.",
+      "notifySent": "Nomzodga email yuborildi",
+      "notifyNotSent": "Email yuborilmadi",
+      "status": {
+        "queued": "Email navbatda",
+        "sending": "Email yuborilmoqda",
+        "sent": "Email yuborildi",
+        "delivered": "Email yetkazildi",
+        "bounced": "Email ishlamadi",
+        "complained": "Spam deb belgilandi",
+        "failed": "Email yuborilmadi",
+        "skipped": "Email yuborilmadi",
+        "not_me": "Nomzod: bu men emasman",
+        "opted_out": "Nomzod xabarlardan voz kechdi"
+      },
+      "title": {
+        "queued": "Email yuborilishini kutmoqda.",
+        "sending": "Email yuborilmoqda.",
+        "sent": "Email provayderi xatni qabul qildi.",
+        "delivered": "Xat nomzodning pochtasiga yetib bordi.",
+        "bounced": "Bu manzil xat qabul qilmaydi. CVdagi emailni tekshiring.",
+        "complained": "Qabul qiluvchi xatni spam deb belgiladi. Bu manzilga boshqa xat yuborilmaydi.",
+        "not_me": "Bu manzil egasi o'zi nomzod emasligini aytdi. CVdagi email noto'g'ri bo'lishi mumkin.",
+        "opted_out": "Nomzod bunday xatlarni olmaslikni so'radi."
+      },
+      "reason": {
+        "suppressed": "Bu manzil bunday xatlarni olmaslikni so'ragan, xat qaytgan yoki spam deb belgilangan.",
+        "bad_email": "Email domeni xat qabul qilmaydi.",
+        "daily_limit": "Bugungi nomzod emaillari limiti tugadi. Ertaga qayta urinib ko'ring.",
+        "duplicate": "Bu manzilga shu vakansiya bo'yicha xat allaqachon yuborilgan.",
+        "email_not_configured": "Serverda email yuborish sozlanmagan.",
+        "other": "Email provayderi xatni qabul qilmadi. Keyinroq qayta urinib ko'ring."
+      }
     }
   },
   "appStats": {

@@ -41,7 +41,7 @@ from app.crud import application as application_crud
 from app.dependencies.audit import get_audit_context
 from app.dependencies.auth import AccessScope, get_access_scope
 from app.models.job import Job
-from app.models.application import HiringStatus, InterviewStatus, Application
+from app.models.application import SOURCE_HR_UPLOAD, HiringStatus, InterviewStatus, Application
 from app.schemas.application_analysis import ApplicationAnalysisResponse
 from app.schemas.application import (
     AutoAnalyzeAvailableResponse,
@@ -56,6 +56,7 @@ from app.schemas.application import (
 from app.schemas.cv_upload import CVConfirmRequest, CVDraftResponse, CVDuplicate
 from app.services import application_analysis as analysis_service
 from app.services import cv_upload
+from app.services import candidate_notifications as candidate_notification_service
 from app.services import audit
 from app.services import notifications
 from app.services import candidate_comparison as comparison_service
@@ -163,6 +164,7 @@ def _build_detail_response(application: Application, base_url: str = "") -> Appl
         candidate_at=application.candidate_at,
         source=application.source,
         candidate_notified_at=application.candidate_notified_at,
+        candidate_notification=application.candidate_notification,
         created_at=application.created_at,
         submitted_at=application.submitted_at,
         company_name=application.job.company_name,
@@ -430,8 +432,10 @@ def create_application_from_cv(
     """Save a reviewed CV draft as an application (``source = hr_upload``).
 
     The token must come from this user's upload for this job, within the
-    hour, and works once. The candidate is not contacted; the application
-    is not analysed automatically (a full check is HR's separate click).
+    hour, and works once. With ``notify_candidate`` (default) and an email,
+    the candidate gets the "review started" email (see
+    ``services.candidate_notifications``). The application is not analysed
+    automatically (a full check is HR's separate click).
     """
     job = _get_owned_job(db, payload.job_id, scope)
     try:
@@ -458,6 +462,52 @@ def create_application_from_cv(
         details={"job_id": job.id, "source": application.source},
         context=audit_ctx,
     )
+    if payload.notify_candidate:
+        _notify_candidate(db, application, owner_id=job.owner_id)
+    return _build_detail_response(application)
+
+
+def _notify_candidate(db: Session, application: Application, *, owner_id: int) -> None:
+    address = candidate_notification_service.normalize_email(application.email)
+    if not address:
+        return
+    # DNS first, outside the transaction that holds the per-HR lock.
+    domain_status = cv_upload.check_email_domain(address)
+    result = candidate_notification_service.queue_review_started(
+        db, application, owner_id=owner_id, domain_status=domain_status
+    )
+    candidate_notification_service.publish(db, result)
+    db.refresh(application)
+
+
+@router.post("/{application_id}/notify-candidate", response_model=ApplicationDetailResponse)
+def notify_candidate(
+    application_id: int,
+    db: Session = Depends(get_db),
+    scope: AccessScope = Depends(get_access_scope),
+) -> ApplicationDetailResponse:
+    """Send the "review started" email for an HR upload not notified yet.
+
+    For an upload saved without notifying, or whose email failed or was
+    skipped (e.g. the daily limit). An email already sent, refused by the
+    candidate or bounced is never sent again (409).
+    """
+    application = _get_owned_application(db, application_id, scope)
+    if application.source != SOURCE_HR_UPLOAD:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only applications HR uploaded can be notified this way.",
+        )
+    if not candidate_notification_service.normalize_email(application.email):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="The application has no email address."
+        )
+    if not candidate_notification_service.can_notify(application):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The candidate was already notified or does not want these emails.",
+        )
+    _notify_candidate(db, application, owner_id=application.job.owner_id)
     return _build_detail_response(application)
 
 

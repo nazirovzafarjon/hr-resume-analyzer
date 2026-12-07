@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Sparkles, UserPlus, Trash2, CheckCircle2, AlertCircle, RefreshCw, Languages } from "lucide-react";
+import { ArrowLeft, Sparkles, UserPlus, Trash2, CheckCircle2, AlertCircle, RefreshCw, Languages, Mail } from "lucide-react";
 import { useTranslatedAnalysis } from "../../hooks/useTranslatedAnalysis";
 import {
   getWorker,
@@ -8,9 +8,11 @@ import {
   analyzeWorker,
   convertToCandidate,
   deleteWorker,
+  notifyCandidate,
 } from "../../services/applicationsService";
 import { formatDate } from "../../utils/date";
-import { ApiError } from "../../utils/apiError";
+import { ApiError, getErrorMessage } from "../../utils/apiError";
+import { canNotifyCandidate } from "../../utils/cvUpload";
 import PageHeader from "../../components/ui/PageHeader";
 import BackButton from "../../components/ui/BackButton";
 import PageMeta from "../../components/seo/PageMeta";
@@ -52,6 +54,7 @@ export default function ApplicationDetailsPage() {
   const id = Number(params.id);
 
   const [application, setApplication] = useState<CandidateDetail | null>(null);
+  const [notifying, setNotifying] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
@@ -179,6 +182,25 @@ export default function ApplicationDetailsPage() {
 
   /** True while a run is being requested or is queued/running on a worker. */
   const analysisBusy = analyzing || analysisStatus === "analyzing";
+
+  const handleNotifyCandidate = async () => {
+    if (!application) return;
+    setNotifying(true);
+    try {
+      const updated = await notifyCandidate(application.id);
+      setApplication(updated);
+      const status = updated.candidate_notification?.status;
+      if (status === "sent" || status === "queued" || status === "sending" || status === "delivered") {
+        notify.success(t("applications.notification.notifySent"));
+      } else {
+        notify.error(t("applications.notification.notifyNotSent"), t(`applications.notification.status.${status ?? "failed"}`));
+      }
+    } catch (err: unknown) {
+      notify.error(t("applications.notification.notifyNotSent"), getErrorMessage(err));
+    } finally {
+      setNotifying(false);
+    }
+  };
 
   const handleStatusChange = async (newStatus: string) => {
     if (!application) return;
@@ -314,7 +336,19 @@ export default function ApplicationDetailsPage() {
           <ApplicationSourceBadges
             source={application.source}
             candidate_notified_at={application.candidate_notified_at}
+            candidate_notification={application.candidate_notification}
           />
+          {canNotifyCandidate(application) && (
+            <Button
+              variant="secondary"
+              onClick={handleNotifyCandidate}
+              loading={notifying}
+              icon={<Mail size={16} />}
+              title={t("applications.notification.notifyHint")}
+            >
+              {t("applications.notification.notify")}
+            </Button>
+          )}
           {application.is_candidate ? (
             <Button variant="primary" to={`/candidates/${application.id}`}>
               {t("candidates.viewProfile") || "View Candidate Profile →"}

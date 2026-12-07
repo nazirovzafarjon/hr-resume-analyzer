@@ -67,6 +67,8 @@ class CVConfirmRequest(BaseModel):
     email: EmailStr | None = Field(default=None, max_length=255)
     phone: str = Field(default="", max_length=32)
     years_of_experience: float | None = Field(default=None, ge=0, le=60)
+    #: Email the candidate that HR started reviewing the CV (needs an email).
+    notify_candidate: bool = True
 
     @field_validator("name")
     @classmethod

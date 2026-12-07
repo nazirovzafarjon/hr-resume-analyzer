@@ -85,6 +85,8 @@ export type Candidate = {
   source?: ApplicationSource;
   /** When the candidate was told about an HR-created application; null = not told. */
   candidate_notified_at?: string | null;
+  /** The "review started" email of an HR upload; null = none attempted. */
+  candidate_notification?: CandidateNotificationInfo | null;
   created_at: string;
   submitted_at: string;
   company_name: string;
@@ -92,6 +94,30 @@ export type Candidate = {
 };
 
 /** form = public form / Telegram, manual = HR typed it, hr_upload = HR uploaded a CV. */
+/** Where the candidate email of an HR upload stands (backend `NotificationStatus`). */
+export type CandidateNotificationStatus =
+  | "queued"
+  | "sending"
+  | "sent"
+  | "delivered"
+  | "bounced"
+  | "complained"
+  | "failed"
+  | "skipped"
+  | "not_me"
+  | "opted_out";
+
+export type CandidateNotificationInfo = {
+  status: CandidateNotificationStatus;
+  /** Why it was skipped or failed: suppressed, bad_email, daily_limit, duplicate, email_not_configured, provider_*. */
+  reason?: string | null;
+  email: string;
+  language: string;
+  queued_at?: string | null;
+  sent_at?: string | null;
+  updated_at?: string | null;
+};
+
 export type ApplicationSource = "form" | "manual" | "hr_upload";
 
 export type CandidateDetail = Candidate & {

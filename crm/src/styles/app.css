@@ -4170,10 +4170,33 @@
   background-color: var(--color-warning-bg);
 }
 
-.cv-upload-note {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
+.cv-upload-notify .toggle-row {
+  padding-bottom: 0;
+}
+
+.cv-upload-notify .field-hint {
   margin: 0;
-  color: var(--color-warning-text);
+}
+
+/* Track / email-settings pages opened from a candidate email. */
+.track-summary {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-md);
+}
+
+.track-summary dt {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.track-summary dd {
+  margin: 0 0 var(--space-xs);
+  font-weight: 600;
+}
+
+.track-actions {
+  display: grid;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
 }

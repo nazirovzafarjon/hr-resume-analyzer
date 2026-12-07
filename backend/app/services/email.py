@@ -315,16 +315,18 @@ def email_logo_url() -> str:
     return f"{settings.FRONTEND_BASE_URL.strip().rstrip('/')}/email-logo.png"
 
 
-def _render_email(heading: str, content: str) -> str:
+def _render_email(heading: str, content: str, *, lang: str = "en") -> str:
     """Wraps ``content`` in the shared email layout: brand header and card.
 
     ``heading`` and ``content`` are trusted template text; callers escape
-    every interpolated value before passing it in.
+    every interpolated value before passing it in. ``lang`` is the
+    ``<html lang>`` value (a fixed code, never user input).
     """
     logo = html.escape(email_logo_url(), quote=True)
+    lang = html.escape(lang, quote=True)
     return f"""\
 <!doctype html>
-<html lang="en">
+<html lang="{lang}">
   <head><meta charset="utf-8" /></head>
   <body style="margin:0;padding:0;background-color:#f4f4f5">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
