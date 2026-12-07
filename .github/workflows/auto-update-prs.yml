@@ -1,0 +1,122 @@
+name: Auto-update PR branches
+
+# The "Protect main" ruleset requires a pull request to be up to date with
+# main before it merges. So when one PR lands, every other open PR falls
+# BEHIND, and its auto-merge waits forever even with green CI. This job
+# brings those PRs up to date, which re-runs their CI on the real combination
+# with main and lets auto-merge land them one after another.
+#
+# Only PRs that someone already marked "merge when ready" (auto-merge on),
+# that are not drafts and whose branch lives in this repository are touched.
+# Dependabot PRs are asked to rebase themselves (`@dependabot rebase`) so
+# Dependabot keeps owning them.
+#
+# Needs the PR_UPDATER_TOKEN secret: a fine-grained personal access token
+# limited to this repository with "Contents" and "Pull requests" set to
+# read and write. It cannot be GITHUB_TOKEN: commits pushed with
+# GITHUB_TOKEN start no workflow runs, so the required checks would never
+# run on the updated branch and auto-merge would still wait.
+# The secret lives in the "pr-updater" environment, which only main may
+# deploy to, not in the repository secrets: a workflow pushed on any other
+# branch cannot read it.
+#
+# Safe by construction: it runs only on main's own events (never on
+# pull_request or pull_request_target), checks out no code and uses no
+# third-party actions, so nothing from a pull request runs next to the token.
+
+on:
+  push:
+    branches: [main]
+  # Safety net: catches a PR whose auto-merge was switched on while it was
+  # already behind, or an update that failed on a transient API error.
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+
+# GITHUB_TOKEN is not used at all.
+permissions: {}
+
+# Only the newest state of main matters: a newer run redoes the whole list.
+concurrency:
+  group: auto-update-prs
+  cancel-in-progress: true
+
+jobs:
+  update-behind-prs:
+    name: Update auto-merge PRs that are behind main
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds PR_UPDATER_TOKEN; its deployment branch policy allows main only.
+    environment: pr-updater
+    steps:
+      - name: Update PR branches that are behind main
+        env:
+          GH_TOKEN: ${{ secrets.PR_UPDATER_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          BASE: main
+        run: |
+          set -euo pipefail
+
+          if [ -z "${GH_TOKEN}" ]; then
+            echo "::warning title=PR_UPDATER_TOKEN is not set::PRs that fall behind main are not updated automatically. Add a fine-grained token (this repository only; Contents and Pull requests: read and write) as the PR_UPDATER_TOKEN Actions secret."
+            exit 0
+          fi
+
+          # A bad or expired token is a real failure: make the run red so it
+          # gets noticed, instead of silently updating nothing.
+          if [ "$(gh api "repos/${GH_REPO}" --jq '.permissions.push')" != "true" ]; then
+            echo "::error title=PR_UPDATER_TOKEN cannot push::The token has no write access to ${GH_REPO} (expired, revoked or missing the Contents and Pull requests permissions)."
+            exit 1
+          fi
+
+          prs="$(gh pr list --base "${BASE}" --state open --limit 100 \
+            --json number,headRefOid,isDraft,isCrossRepository,autoMergeRequest,author \
+            --jq '.[]
+              | select(.autoMergeRequest != null and (.isDraft | not) and (.isCrossRepository | not))
+              | [.number, .headRefOid, .author.login] | @tsv')"
+
+          if [ -z "${prs}" ]; then
+            echo "No open PR into ${BASE} has auto-merge on."
+            exit 0
+          fi
+
+          # The list comes in on fd 3 so no gh call inside the loop can
+          # swallow it from stdin.
+          while IFS=$'\t' read -r -u 3 number head author; do
+            if ! behind="$(gh api "repos/${GH_REPO}/compare/${BASE}...${head}?per_page=1" --jq '.behind_by')"; then
+              echo "::warning::#${number}: could not compare it with ${BASE}; the next run retries."
+              continue
+            fi
+            if [ "${behind}" = "0" ]; then
+              echo "#${number}: up to date with ${BASE}."
+              continue
+            fi
+
+            if [ "${author}" = "app/dependabot" ]; then
+              # Ask once per head commit: skip if a rebase request is already
+              # newer than the branch's last commit.
+              if ! head_date="$(gh api "repos/${GH_REPO}/commits/${head}" --jq '.commit.committer.date')" \
+                || ! asked_at="$(gh pr view "${number}" --json comments \
+                       --jq '[.comments[] | select(.body == "@dependabot rebase")] | last | .createdAt // ""')"; then
+                echo "::warning::#${number}: could not read its history; the next run retries."
+                continue
+              fi
+              if [ -n "${asked_at}" ] && [[ "${asked_at}" > "${head_date}" ]]; then
+                echo "#${number}: ${behind} commit(s) behind, Dependabot rebase already requested."
+              elif gh pr comment "${number}" --body "@dependabot rebase" > /dev/null; then
+                echo "#${number}: ${behind} commit(s) behind, asked Dependabot to rebase."
+              else
+                echo "::warning::#${number}: could not ask Dependabot to rebase."
+              fi
+              continue
+            fi
+
+            # expected_head_sha: never merge main into a branch that moved
+            # since it was read (someone pushed in between).
+            if gh api --method PUT "repos/${GH_REPO}/pulls/${number}/update-branch" \
+                 -f expected_head_sha="${head}" --silent; then
+              echo "#${number}: ${behind} commit(s) behind, merged ${BASE} into it."
+            else
+              echo "::warning::#${number}: could not be updated (a merge conflict, or the branch moved); merge ${BASE} into it by hand."
+            fi
+          done 3<<< "${prs}"
