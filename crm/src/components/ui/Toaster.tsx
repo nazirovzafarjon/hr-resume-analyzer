@@ -56,11 +56,23 @@ function ToastItem({ toast }: { toast: Toast }) {
       onBlur={handleBlur}
     >
       <span className="toast-icon" aria-hidden="true">
-        <Icon size={18} />
+        {toast.icon ?? <Icon size={18} />}
       </span>
       <div className="toast-content">
         <p className="toast-title">{toast.title}</p>
         {toast.message && <p className="toast-message">{toast.message}</p>}
+        {toast.action && (
+          <button
+            type="button"
+            className="toast-action-button"
+            onClick={() => {
+              toast.action?.onClick();
+              dismiss(toast.id);
+            }}
+          >
+            {toast.action.label}
+          </button>
+        )}
       </div>
       <button
         type="button"
@@ -86,7 +98,8 @@ function ToastItem({ toast }: { toast: Toast }) {
  * providers, so every page can push notifications without owning UI.
  *
  * Errors are announced assertively (role="alert"), everything else politely
- * (role="status"), and each toast can be dismissed with the keyboard.
+ * (role="status"), and each toast can be dismissed with the keyboard. A toast
+ * may carry one action button ("View"), which closes it after running.
  */
 export default function Toaster() {
   const { toasts } = useToast();

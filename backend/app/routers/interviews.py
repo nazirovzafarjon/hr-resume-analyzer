@@ -27,6 +27,7 @@ from app.schemas.interview import (
     InterviewUpdate,
 )
 from app.services import audit
+from app.services import notifications
 from app.services.audit import AuditAction, AuditContext, AuditResource
 
 router = APIRouter()
@@ -184,6 +185,8 @@ def delete_interview(
     """Delete an interview in the caller's scope."""
     interview = _get_owned_interview(db, interview_id, scope)
     candidate_id = interview.candidate_id
+    hr_id = interview.hr_id
+    snapshot = notifications.snapshot_interview(interview)
     interview_crud.delete_interview(db, interview)
     audit.record(
         db,
@@ -193,5 +196,8 @@ def delete_interview(
         actor=scope.user,
         details={"candidate_id": candidate_id},
         context=audit_ctx,
+    )
+    notifications.notify_interview_deleted(
+        db, hr_id=hr_id, actor=scope.user, application_id=candidate_id, interview_data=snapshot
     )
     return None

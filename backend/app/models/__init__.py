@@ -24,6 +24,7 @@ from app.models.email_verification import EmailVerification
 from app.models.interview import Interview
 from app.models.job import Job
 from app.models.job_draft import JobDraft
+from app.models.notification import Notification
 from app.models.platform_settings import PlatformSettings
 from app.models.system_error import SystemErrorLog
 from app.models.support import (
@@ -49,6 +50,7 @@ __all__ = [
     "User",
     "Job",
     "JobDraft",
+    "Notification",
     "Application",
     "ApplicationStatusHistory",
     "CandidateAccount",

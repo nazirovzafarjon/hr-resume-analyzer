@@ -19,7 +19,8 @@ vi.mock("../../services/authService", () => ({
 vi.mock("../../services/notificationsService", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../services/notificationsService")>()),
   fetchNotificationSummary: vi.fn(),
-  markNotificationsSeen: vi.fn(),
+  markNotificationRead: vi.fn(),
+  markAllNotificationsRead: vi.fn(),
 }));
 
 import { getCurrentUser } from "../../services/settingsService";
@@ -34,7 +35,7 @@ beforeEach(() => {
     new_applications_count: 0,
     upcoming_interviews_count: 0,
     unread_count: 3,
-    as_of: "2026-12-01T10:00:00Z",
+    has_more: false,
     notifications: [],
   });
 });

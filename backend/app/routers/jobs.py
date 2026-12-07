@@ -35,6 +35,7 @@ from app.services.ai import monitoring as ai_monitoring
 from app.services.ai import provider as ai_provider_service
 from app.services import application_form as application_form_service
 from app.services import audit
+from app.services import notifications
 from app.services.audit import AuditAction, AuditContext, AuditResource
 from app.services.ai.job_analyzer import (
     AIServiceError,
@@ -171,6 +172,8 @@ def delete_job(
     """Delete a job in the caller's scope."""
     job = _get_owned_job(db, job_id, scope)
     details = {"position": job.position, "company": job.company_name}
+    owner_id = job.owner_id
+    snapshot = notifications.snapshot_job(job)
     job_crud.delete_job(db, job_id)
     audit.record(
         db,
@@ -181,6 +184,7 @@ def delete_job(
         details=details,
         context=audit_ctx,
     )
+    notifications.notify_job_deleted(db, owner_id=owner_id, actor=scope.user, job_data=snapshot)
     return None
 
 

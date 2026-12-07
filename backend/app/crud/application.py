@@ -78,9 +78,12 @@ def create_application(
     candidate_event = _record_status(db, application)
     owner_event = None
     if notify_owner:
+        from app.services import notifications
         from app.services.telegram import notifier
 
         owner_event = notifier.queue_new_application(db, application)
+        # The owner's in-app notification commits together with the application.
+        notifications.stage_application_received(db, application)
     db.commit()
     db.refresh(application)
     _publish_notification(db, candidate_event, owner_event)

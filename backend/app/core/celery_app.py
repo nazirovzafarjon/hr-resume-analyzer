@@ -132,6 +132,18 @@ celery_app.conf.beat_schedule = {
         "schedule": 300.0,
         "options": {"queue": "notifications"},
     },
+    # CRM inbox: "interview soon" notifications (independent of Telegram).
+    "scan-upcoming-interview-notifications-every-5m": {
+        "task": "app.tasks.notifications.scan_upcoming_interviews_task",
+        "schedule": 300.0,
+        "options": {"queue": "notifications"},
+    },
+    # CRM inbox retention (90 days).
+    "purge-old-notifications-daily": {
+        "task": "app.tasks.notifications.purge_notifications_task",
+        "schedule": 86400.0,
+        "options": {"queue": "notifications"},
+    },
 }
 
 
