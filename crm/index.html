@@ -51,8 +51,10 @@
   <body>
     <!--
       Boot splash: the logo while the bundle (and, inside Telegram, the Mini
-      App SDK) loads. React replaces everything inside #root on its first
-      render. It fades in late so a fast load never flashes it.
+      App SDK) loads, with the same "AI reading the CV" beam as the in-app
+      loader (components/ui/BrandLoader.tsx), so the hand-over is seamless.
+      React replaces everything inside #root on its first render. It fades in
+      late so a fast load never flashes it.
     -->
     <style>
       .boot-splash {
@@ -64,12 +66,40 @@
         animation: boot-splash-in 0.3s ease-out 0.25s both;
       }
       .boot-splash svg { width: 40px; height: 48px; }
+      .boot-splash-page { fill: #f97316; fill-opacity: 0.24; }
+      [data-theme="dark"] .boot-splash-page { fill-opacity: 0.32; }
+      .boot-splash-beam { animation: boot-splash-scan 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
       @keyframes boot-splash-in { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes boot-splash-scan {
+        0% { transform: translateY(0); }
+        72%, 100% { transform: translateY(72px); }
+      }
+      /* A loader is state, not decoration: under reduced motion it keeps
+         scanning, calmer (!important outranks the app's global reset). */
+      @media (prefers-reduced-motion: reduce) {
+        .boot-splash-beam {
+          animation-duration: 2.4s !important;
+          animation-iteration-count: infinite !important;
+        }
+      }
     </style>
     <div id="root">
       <div class="boot-splash" aria-hidden="true">
         <svg viewBox="12 8 40 48">
-          <path fill="#f97316" fill-rule="evenodd" d="M18 10H41L50 19V50C50 52.21 48.21 54 46 54H18C15.79 54 14 52.21 14 50V14C14 11.79 15.79 10 18 10ZM19 21H28L32 29L36 21H45L36.5 38V49H27.5V38Z" />
+          <defs>
+            <clipPath id="boot-splash-clip">
+              <path clip-rule="evenodd" d="M18 10H41L50 19V50C50 52.21 48.21 54 46 54H18C15.79 54 14 52.21 14 50V14C14 11.79 15.79 10 18 10ZM19 21H28L32 29L36 21H45L36.5 38V49H27.5V38Z" />
+            </clipPath>
+            <linearGradient id="boot-splash-beam" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#f97316" stop-opacity="0" />
+              <stop offset="0.86" stop-color="#f97316" />
+              <stop offset="1" stop-color="#ffedd5" />
+            </linearGradient>
+          </defs>
+          <path class="boot-splash-page" fill-rule="evenodd" d="M18 10H41L50 19V50C50 52.21 48.21 54 46 54H18C15.79 54 14 52.21 14 50V14C14 11.79 15.79 10 18 10ZM19 21H28L32 29L36 21H45L36.5 38V49H27.5V38Z" />
+          <g clip-path="url(#boot-splash-clip)">
+            <rect class="boot-splash-beam" x="12" y="-16" width="40" height="24" fill="url(#boot-splash-beam)" />
+          </g>
           <path fill="#c2410c" d="M41 10V19H50Z" />
         </svg>
       </div>

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiRequest } from "./apiClient";
 import { getRefreshToken, getToken, saveTokens } from "../auth/tokenStorage";
+import { getActivityCount } from "../utils/activity";
 
 type Reply = [number, unknown];
 type Step = Reply | "network-error" | (() => Reply);
@@ -87,5 +88,52 @@ describe("token refresh in the API client", () => {
     expect(calls.map((call) => call.url).some((url) => url.endsWith("/auth/refresh"))).toBe(false);
     expect(calls[1].auth).toBe("Bearer tab2-access");
     expect(getRefreshToken()).toBe("tab2-refresh");
+  });
+});
+
+describe("global loading activity", () => {
+  /** A fetch that stays pending until the test settles it. */
+  function pendingFetch() {
+    let settle: (reply: Response | Error) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve, reject) => {
+            settle = (reply) => (reply instanceof Error ? reject(reply) : resolve(reply));
+          }),
+      ),
+    );
+    return (reply: Response | Error) => settle(reply);
+  }
+
+  it("reports a request as in flight until its body has been read", async () => {
+    const settle = pendingFetch();
+    const request = apiRequest("/jobs");
+    expect(getActivityCount()).toBe(1);
+
+    settle(new Response(JSON.stringify([]), { status: 200 }));
+    await request;
+    expect(getActivityCount()).toBe(0);
+  });
+
+  it("ends the activity when the request fails", async () => {
+    const settle = pendingFetch();
+    const request = apiRequest("/jobs");
+    expect(getActivityCount()).toBe(1);
+
+    settle(new TypeError("Failed to fetch"));
+    await expect(request).rejects.toMatchObject({ status: 0 });
+    expect(getActivityCount()).toBe(0);
+  });
+
+  it("does not report background requests (polling, badges)", async () => {
+    const settle = pendingFetch();
+    const request = apiRequest("/notifications/summary", { background: true });
+    expect(getActivityCount()).toBe(0);
+
+    settle(new Response(JSON.stringify({}), { status: 200 }));
+    await request;
+    expect(getActivityCount()).toBe(0);
   });
 });

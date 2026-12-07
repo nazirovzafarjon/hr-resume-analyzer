@@ -90,6 +90,15 @@
     "saveFailed": "O'zgarishlarni saqlab bo'lmadi",
     "dismiss": "Bildirishnomani yopish"
   },
+  "loader": {
+    "loading": "Yuklanmoqda…",
+    "slow": "Odatdagidan uzoqroq davom etyapti. Biroz kuting — ish davom etmoqda."
+  },
+  "network": {
+    "offlineTitle": "Internet aloqasi yo'q.",
+    "offlineMessage": "Aloqa tiklanishi bilan avtomatik ulanamiz; ungacha o'zgarishlarni saqlab bo'lmaydi.",
+    "backOnline": "Internet aloqasi tiklandi"
+  },
   "statusMeta": {
     "application": {
       "new": "Yangi",

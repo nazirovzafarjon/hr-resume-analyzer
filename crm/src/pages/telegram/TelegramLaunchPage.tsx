@@ -3,9 +3,8 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import AuthButton from "../../components/auth/AuthButton";
 import AuthCard from "../../components/auth/AuthCard";
 import AuthLayout from "../../components/auth/AuthLayout";
-import BrandMark from "../../components/brand/BrandMark";
 import PageMeta from "../../components/seo/PageMeta";
-import Spinner from "../../components/ui/Spinner";
+import BrandLoader from "../../components/ui/BrandLoader";
 import { useAuth } from "../../context/AuthContext";
 import { useCandidateAuth } from "../../context/CandidateAuthContext";
 import { useLanguage } from "../../contexts/LanguageContext";
@@ -82,8 +81,7 @@ export default function TelegramLaunchPage() {
     return (
       <div className="telegram-launch" role="status" aria-live="polite">
         <PageMeta title={t("telegramApp.signingIn")} noindex />
-        <BrandMark className="telegram-launch-mark" />
-        <Spinner />
+        <BrandLoader decorative className="telegram-launch-mark" />
         <p className="telegram-launch-text">{t("telegramApp.signingIn")}</p>
       </div>
     );

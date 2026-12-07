@@ -77,9 +77,15 @@ export async function fetchApplications(params?: WorkerFilterParams): Promise<Ca
   return fetchWorkers(params);
 }
 
-/** Fetch full detail for a single application (includes form answers, AI analysis, interviews). */
-export async function getWorker(id: number): Promise<CandidateDetail> {
-  return apiRequest<CandidateDetail>(`/applications/${id}`, { auth: true });
+/**
+ * Fetch full detail for a single application (includes form answers, AI
+ * analysis, interviews). `background` is for the analysis status poll.
+ */
+export async function getWorker(
+  id: number,
+  { background = false }: { background?: boolean } = {},
+): Promise<CandidateDetail> {
+  return apiRequest<CandidateDetail>(`/applications/${id}`, { auth: true, background });
 }
 
 /** Update HR-owned statuses on an application. */
@@ -216,7 +222,8 @@ export async function getAutoAnalyzeProgress(
 ): Promise<AutoAnalyzeProgressResponse> {
   return apiRequest<AutoAnalyzeProgressResponse>(
     `/applications/auto-analyze/${batchId}`,
-    { auth: true },
+    // Polled every few seconds; the modal shows its own progress bar.
+    { auth: true, background: true },
   );
 }
 
