@@ -12,6 +12,11 @@ type Options = {
   session: SessionKind;
   enabled: boolean;
   onEvent: (event: SupportEvent) => void;
+  /**
+   * Called on a "your notification inbox changed" frame. Only the HR stream
+   * sends them (they share its connection, so a tab keeps one live stream).
+   */
+  onNotification?: () => void;
   /** Called every time the stream (re)connects: reload anything missed meanwhile. */
   onOpen?: () => void;
   /**
@@ -30,10 +35,18 @@ type Options = {
  * restart, the server's periodic recycle, network loss). `connected` is false
  * while it is down, so callers can fall back to polling.
  */
-export function useSupportStream({ path, session, enabled, onEvent, onOpen, onUnauthorized }: Options) {
+export function useSupportStream({
+  path,
+  session,
+  enabled,
+  onEvent,
+  onNotification,
+  onOpen,
+  onUnauthorized,
+}: Options) {
   const [connected, setConnected] = useState(false);
-  const handlers = useRef({ onEvent, onOpen, onUnauthorized });
-  handlers.current = { onEvent, onOpen, onUnauthorized };
+  const handlers = useRef({ onEvent, onNotification, onOpen, onUnauthorized });
+  handlers.current = { onEvent, onNotification, onOpen, onUnauthorized };
 
   useEffect(() => {
     if (!enabled || typeof fetch === "undefined" || typeof TextDecoder === "undefined") return;
@@ -59,6 +72,9 @@ export function useSupportStream({ path, session, enabled, onEvent, onOpen, onUn
         } catch {
           /* A malformed frame is ignored; the next refresh catches up. */
         }
+      } else if (event === "notification") {
+        // Content-free ping: the inbox is reloaded through the REST API.
+        handlers.current.onNotification?.();
       } else if (event === "unavailable") {
         // The server cannot reach Redis: back off and rely on polling.
         retryMs = MAX_RETRY_MS;

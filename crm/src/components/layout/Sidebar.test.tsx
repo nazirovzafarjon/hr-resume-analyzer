@@ -29,7 +29,7 @@ function summary(overrides: Partial<NotificationSummary> = {}): NotificationSumm
     new_applications_count: 0,
     upcoming_interviews_count: 0,
     unread_count: 0,
-    as_of: "2026-12-01T10:00:00Z",
+    has_more: false,
     notifications: [],
     ...overrides,
   };

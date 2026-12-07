@@ -139,24 +139,134 @@
     "bell": "Билдиришномалар",
     "bellUnread": "Билдиришномалар: {count} та ўқилмаган",
     "title": "Билдиришномалар",
-    "empty": "Ҳозирча билдиришнома йўқ",
-    "emptyHint": "Янги аризалар, тугаган AI таҳлиллари ва яқинлашаётган суҳбатлар шу ерда чиқади.",
-    "loading": "Билдиришномалар юкланмоқда…",
-    "loadError": "Билдиришномаларни юклаб бўлмади. Бироздан кейин яна уриниб кўрамиз.",
+    "newCount": "{count} та янги",
+    "markAllRead": "Ҳаммасини ўқилди қилиш",
+    "markRead": "Ўқилди деб белгилаш",
     "unread": "Ўқилмаган",
+    "byActor": "{name} томонидан",
+    "tabs": {
+      "all": "Ҳаммаси",
+      "unread": "Ўқилмаган"
+    },
+    "groups": {
+      "today": "Бугун",
+      "yesterday": "Кеча",
+      "earlier": "Аввалроқ"
+    },
+    "empty": "Ҳозирча билдиришнома йўқ",
+    "emptyHint": "Вакансиялар, аризалар ва суҳбатлардаги ҳар бир ўзгариш шу ерда чиқади.",
+    "emptyUnread": "Ҳаммаси ўқилган",
+    "emptyUnreadHint": "Ўқилмаган билдиришнома йўқ.",
+    "loading": "Билдиришномалар юкланмоқда…",
+    "loadError": "Билдиришномаларни юклаб бўлмади.",
+    "retry": "Қайта уриниш",
+    "loadMore": "Аввалгиларини кўрсатиш",
+    "loadingMore": "Юкланмоқда…",
+    "loadMoreError": "Аввалги билдиришномаларни юклаб бўлмади.",
+    "popup": {
+      "view": "Кўриш",
+      "open": "Очиш",
+      "many": "{count} та янги билдиришнома"
+    },
+    "fields": {
+      "application_status": "Ариза",
+      "hiring_status": "Ишга олиш қарори",
+      "interview_status": "Суҳбат"
+    },
     "types": {
-      "new_application": {
+      "application_received": {
         "title": "Янги ариза",
         "body": "{name} — {position} лавозимига ариза топширди"
+      },
+      "application_created": {
+        "title": "Ариза қўшилди",
+        "body": "{name} · {position}"
+      },
+      "application_status_changed": {
+        "title": "Ҳолат янгиланди",
+        "body": "{name} · {field}: {status}"
+      },
+      "application_updated": {
+        "title": "Ариза янгиланди",
+        "body": "{name} · {position}"
+      },
+      "application_deleted": {
+        "title": "Ариза ўчирилди",
+        "body": "{name} · {position}"
+      },
+      "candidate_converted": {
+        "title": "Номзодларга ўтказилди",
+        "body": "{name} · {position}"
       },
       "ai_analysis_completed": {
         "title": "AI таҳлили тайёр",
         "body": "{name} · {position}",
-        "score": "Балл: {score}/100"
+        "bodyScore": "{name}: {score}/100 балл"
+      },
+      "ai_analysis_failed": {
+        "title": "AI таҳлили бажарилмади",
+        "body": "{name} · {position}. Қайта ишга туширишингиз мумкин."
+      },
+      "ai_batch_started": {
+        "title": "AI таҳлили бошланди",
+        "body": "Навбатда {total} та ариза"
+      },
+      "ai_batch_completed": {
+        "title": "AI таҳлили якунланди",
+        "body": "{total} та аризадан {succeeded} таси таҳлил қилинди",
+        "failed": "{failed} таси бажарилмади"
+      },
+      "job_created": {
+        "title": "Вакансия яратилди",
+        "body": "{position} · {company}"
+      },
+      "job_updated": {
+        "title": "Вакансия янгиланди",
+        "body": "{position} · {company}"
+      },
+      "job_deleted": {
+        "title": "Вакансия ўчирилди",
+        "body": "{position} · {company}"
+      },
+      "interview_scheduled": {
+        "title": "Суҳбат белгиланди",
+        "body": "{name} · {when}"
+      },
+      "interview_rescheduled": {
+        "title": "Суҳбат вақти ўзгарди",
+        "body": "{name} · {when}"
+      },
+      "interview_updated": {
+        "title": "Суҳбат янгиланди",
+        "body": "{name} · {when}"
+      },
+      "interview_completed": {
+        "title": "Суҳбат якунланди",
+        "body": "{name} · {position}"
+      },
+      "interview_cancelled": {
+        "title": "Суҳбат бекор қилинди",
+        "body": "{name} · {when}"
+      },
+      "interview_deleted": {
+        "title": "Суҳбат ўчирилди",
+        "body": "{name} · {when}"
       },
       "interview_upcoming": {
         "title": "Суҳбат яқинлашмоқда",
         "body": "{name} · {when}"
+      },
+      "password_changed": {
+        "title": "Парол ўзгартирилди",
+        "body": "Агар бу сиз бўлмасангиз, паролни дарҳол тикланг."
+      },
+      "telegram_linked": {
+        "title": "Telegram уланди",
+        "body": "Янгиликлар энди ботга ҳам келади."
+      },
+      "telegram_unlinked": {
+        "title": "Telegram узилди",
+        "body": "Бот энди сизга хабар юбормайди."
       }
     },
     "time": {
@@ -167,7 +277,9 @@
     },
     "when": {
       "today": "Бугун, {time}",
-      "tomorrow": "Эртага, {time}"
+      "tomorrow": "Эртага, {time}",
+      "yesterday": "Кеча, {time}",
+      "date": "{date}, {time}"
     }
   }
 }

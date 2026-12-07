@@ -139,24 +139,134 @@
     "bell": "Notifications",
     "bellUnread": "Notifications: {count} unread",
     "title": "Notifications",
-    "empty": "No notifications yet",
-    "emptyHint": "New applications, finished AI analyses and upcoming interviews will appear here.",
-    "loading": "Loading notifications…",
-    "loadError": "Couldn't load notifications. We'll try again shortly.",
+    "newCount": "{count} new",
+    "markAllRead": "Mark all as read",
+    "markRead": "Mark as read",
     "unread": "Unread",
+    "byActor": "by {name}",
+    "tabs": {
+      "all": "All",
+      "unread": "Unread"
+    },
+    "groups": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "earlier": "Earlier"
+    },
+    "empty": "No notifications yet",
+    "emptyHint": "Every change to your vacancies, applications and interviews will show up here.",
+    "emptyUnread": "You're all caught up",
+    "emptyUnreadHint": "There are no unread notifications.",
+    "loading": "Loading notifications…",
+    "loadError": "Couldn't load notifications.",
+    "retry": "Try again",
+    "loadMore": "Show older",
+    "loadingMore": "Loading…",
+    "loadMoreError": "Couldn't load older notifications.",
+    "popup": {
+      "view": "View",
+      "open": "Open",
+      "many": "{count} new notifications"
+    },
+    "fields": {
+      "application_status": "Application",
+      "hiring_status": "Hiring decision",
+      "interview_status": "Interview"
+    },
     "types": {
-      "new_application": {
+      "application_received": {
         "title": "New application",
         "body": "{name} applied for {position}"
+      },
+      "application_created": {
+        "title": "Application added",
+        "body": "{name} · {position}"
+      },
+      "application_status_changed": {
+        "title": "Status updated",
+        "body": "{name} · {field}: {status}"
+      },
+      "application_updated": {
+        "title": "Application updated",
+        "body": "{name} · {position}"
+      },
+      "application_deleted": {
+        "title": "Application deleted",
+        "body": "{name} · {position}"
+      },
+      "candidate_converted": {
+        "title": "Moved to candidates",
+        "body": "{name} · {position}"
       },
       "ai_analysis_completed": {
         "title": "AI analysis ready",
         "body": "{name} · {position}",
-        "score": "Score {score}/100"
+        "bodyScore": "{name} scored {score}/100"
+      },
+      "ai_analysis_failed": {
+        "title": "AI analysis failed",
+        "body": "{name} · {position}. You can run it again."
+      },
+      "ai_batch_started": {
+        "title": "AI analysis started",
+        "body": "{total} applications in the queue"
+      },
+      "ai_batch_completed": {
+        "title": "AI analysis finished",
+        "body": "{succeeded} of {total} applications analysed",
+        "failed": "{failed} failed"
+      },
+      "job_created": {
+        "title": "Vacancy created",
+        "body": "{position} · {company}"
+      },
+      "job_updated": {
+        "title": "Vacancy updated",
+        "body": "{position} · {company}"
+      },
+      "job_deleted": {
+        "title": "Vacancy deleted",
+        "body": "{position} · {company}"
+      },
+      "interview_scheduled": {
+        "title": "Interview scheduled",
+        "body": "{name} · {when}"
+      },
+      "interview_rescheduled": {
+        "title": "Interview rescheduled",
+        "body": "{name} · {when}"
+      },
+      "interview_updated": {
+        "title": "Interview updated",
+        "body": "{name} · {when}"
+      },
+      "interview_completed": {
+        "title": "Interview completed",
+        "body": "{name} · {position}"
+      },
+      "interview_cancelled": {
+        "title": "Interview cancelled",
+        "body": "{name} · {when}"
+      },
+      "interview_deleted": {
+        "title": "Interview deleted",
+        "body": "{name} · {when}"
       },
       "interview_upcoming": {
         "title": "Interview soon",
         "body": "{name} · {when}"
+      },
+      "password_changed": {
+        "title": "Password changed",
+        "body": "If this wasn't you, reset your password right away."
+      },
+      "telegram_linked": {
+        "title": "Telegram connected",
+        "body": "Updates will reach you in the bot too."
+      },
+      "telegram_unlinked": {
+        "title": "Telegram disconnected",
+        "body": "The bot will no longer send you updates."
       }
     },
     "time": {
@@ -167,7 +277,9 @@
     },
     "when": {
       "today": "Today, {time}",
-      "tomorrow": "Tomorrow, {time}"
+      "tomorrow": "Tomorrow, {time}",
+      "yesterday": "Yesterday, {time}",
+      "date": "{date}, {time}"
     }
   }
 }

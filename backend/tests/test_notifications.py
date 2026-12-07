@@ -314,18 +314,21 @@ class TestApplicationEvents:
             json={"hiring_status": "hire"},
             headers=user["headers"],
         )
-        assert _latest(client, user["headers"])["data"] == {
-            **_latest(client, user["headers"])["data"],
-            "field": "hiring_status",
-            "status": "hire",
-        }
+        assert response.status_code == 200
+        hiring = _latest(client, user["headers"])
+        assert hiring["type"] == "application_status_changed"
+        assert hiring["data"]["field"] == "hiring_status"
+        assert hiring["data"]["status"] == "hire"
 
         response = client.patch(
             f"/api/applications/{application['id']}", json={"name": "Malika K."}, headers=user["headers"]
         )
+        assert response.status_code == 200
         assert _latest(client, user["headers"])["type"] == "application_updated"
 
-        response = client.post(f"/api/applications/{application['id']}/convert", headers=user["headers"])
+        response = client.post(
+            f"/api/applications/{application['id']}/convert-to-candidate", headers=user["headers"]
+        )
         assert response.status_code == 200, response.text
         assert _latest(client, user["headers"])["type"] == "candidate_converted"
 

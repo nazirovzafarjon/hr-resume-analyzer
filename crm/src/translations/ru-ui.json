@@ -139,24 +139,134 @@
     "bell": "Уведомления",
     "bellUnread": "Уведомления: непрочитанных — {count}",
     "title": "Уведомления",
-    "empty": "Пока нет уведомлений",
-    "emptyHint": "Здесь появятся новые заявки, готовые AI-анализы и ближайшие собеседования.",
-    "loading": "Загружаем уведомления…",
-    "loadError": "Не удалось загрузить уведомления. Попробуем ещё раз чуть позже.",
+    "newCount": "Новых: {count}",
+    "markAllRead": "Прочитать все",
+    "markRead": "Отметить как прочитанное",
     "unread": "Не прочитано",
+    "byActor": "выполнил(а): {name}",
+    "tabs": {
+      "all": "Все",
+      "unread": "Непрочитанные"
+    },
+    "groups": {
+      "today": "Сегодня",
+      "yesterday": "Вчера",
+      "earlier": "Ранее"
+    },
+    "empty": "Пока нет уведомлений",
+    "emptyHint": "Здесь появится каждое изменение по вашим вакансиям, заявкам и собеседованиям.",
+    "emptyUnread": "Всё прочитано",
+    "emptyUnreadHint": "Непрочитанных уведомлений нет.",
+    "loading": "Загружаем уведомления…",
+    "loadError": "Не удалось загрузить уведомления.",
+    "retry": "Повторить",
+    "loadMore": "Показать более ранние",
+    "loadingMore": "Загрузка…",
+    "loadMoreError": "Не удалось загрузить более ранние уведомления.",
+    "popup": {
+      "view": "Открыть",
+      "open": "Показать",
+      "many": "Новых уведомлений: {count}"
+    },
+    "fields": {
+      "application_status": "Заявка",
+      "hiring_status": "Решение о найме",
+      "interview_status": "Собеседование"
+    },
     "types": {
-      "new_application": {
+      "application_received": {
         "title": "Новая заявка",
         "body": "{name} — заявка на вакансию «{position}»"
+      },
+      "application_created": {
+        "title": "Заявка добавлена",
+        "body": "{name} · {position}"
+      },
+      "application_status_changed": {
+        "title": "Статус обновлён",
+        "body": "{name} · {field}: {status}"
+      },
+      "application_updated": {
+        "title": "Заявка обновлена",
+        "body": "{name} · {position}"
+      },
+      "application_deleted": {
+        "title": "Заявка удалена",
+        "body": "{name} · {position}"
+      },
+      "candidate_converted": {
+        "title": "Переведено в кандидаты",
+        "body": "{name} · {position}"
       },
       "ai_analysis_completed": {
         "title": "AI-анализ готов",
         "body": "{name} · {position}",
-        "score": "Оценка: {score}/100"
+        "bodyScore": "{name}: оценка {score}/100"
+      },
+      "ai_analysis_failed": {
+        "title": "AI-анализ не выполнен",
+        "body": "{name} · {position}. Его можно запустить снова."
+      },
+      "ai_batch_started": {
+        "title": "AI-анализ запущен",
+        "body": "Заявок в очереди: {total}"
+      },
+      "ai_batch_completed": {
+        "title": "AI-анализ завершён",
+        "body": "Проанализировано {succeeded} из {total}",
+        "failed": "с ошибкой: {failed}"
+      },
+      "job_created": {
+        "title": "Вакансия создана",
+        "body": "{position} · {company}"
+      },
+      "job_updated": {
+        "title": "Вакансия обновлена",
+        "body": "{position} · {company}"
+      },
+      "job_deleted": {
+        "title": "Вакансия удалена",
+        "body": "{position} · {company}"
+      },
+      "interview_scheduled": {
+        "title": "Собеседование назначено",
+        "body": "{name} · {when}"
+      },
+      "interview_rescheduled": {
+        "title": "Собеседование перенесено",
+        "body": "{name} · {when}"
+      },
+      "interview_updated": {
+        "title": "Собеседование обновлено",
+        "body": "{name} · {when}"
+      },
+      "interview_completed": {
+        "title": "Собеседование завершено",
+        "body": "{name} · {position}"
+      },
+      "interview_cancelled": {
+        "title": "Собеседование отменено",
+        "body": "{name} · {when}"
+      },
+      "interview_deleted": {
+        "title": "Собеседование удалено",
+        "body": "{name} · {when}"
       },
       "interview_upcoming": {
         "title": "Скоро собеседование",
         "body": "{name} · {when}"
+      },
+      "password_changed": {
+        "title": "Пароль изменён",
+        "body": "Если это были не вы, сразу сбросьте пароль."
+      },
+      "telegram_linked": {
+        "title": "Telegram подключён",
+        "body": "Обновления будут приходить и в бот."
+      },
+      "telegram_unlinked": {
+        "title": "Telegram отключён",
+        "body": "Бот больше не будет присылать обновления."
       }
     },
     "time": {
@@ -167,7 +277,9 @@
     },
     "when": {
       "today": "Сегодня, {time}",
-      "tomorrow": "Завтра, {time}"
+      "tomorrow": "Завтра, {time}",
+      "yesterday": "Вчера, {time}",
+      "date": "{date}, {time}"
     }
   }
 }

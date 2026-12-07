@@ -2,24 +2,33 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { clearToken, saveTokens } from "../auth/tokenStorage";
 import { fakeJwt } from "../test/utils";
-import type { NotificationSummary } from "../types/notification";
+import type { NotificationItem, NotificationSummary } from "../types/notification";
 
 vi.mock("../services/notificationsService", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../services/notificationsService")>()),
   fetchNotificationSummary: vi.fn(),
-  markNotificationsSeen: vi.fn(),
+  markNotificationRead: vi.fn(),
+  markAllNotificationsRead: vi.fn(),
 }));
 
-import { fetchNotificationSummary, markNotificationsSeen } from "../services/notificationsService";
+import {
+  fetchNotificationSummary,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from "../services/notificationsService";
 import {
   NOTIFICATIONS_POLL_MS,
-  openNotifications,
+  markAllNotificationsAsRead,
+  markNotificationAsRead,
+  refreshNotifications,
   resetNotifications,
+  subscribeNotificationArrivals,
   useNotifications,
 } from "./useNotifications";
 
 const fetchSummary = vi.mocked(fetchNotificationSummary);
-const markSeen = vi.mocked(markNotificationsSeen);
+const markRead = vi.mocked(markNotificationRead);
+const markAll = vi.mocked(markAllNotificationsRead);
 let setIntervalSpy: ReturnType<typeof vi.spyOn>;
 let clearIntervalSpy: ReturnType<typeof vi.spyOn>;
 
@@ -33,8 +42,24 @@ function summary(overrides: Partial<NotificationSummary> = {}): NotificationSumm
     new_applications_count: 3,
     upcoming_interviews_count: 1,
     unread_count: 2,
-    as_of: "2026-12-01T10:00:00Z",
     notifications: [],
+    has_more: false,
+    ...overrides,
+  };
+}
+
+function event(id: number, overrides: Partial<NotificationItem> = {}): NotificationItem {
+  return {
+    id,
+    type: "application_received",
+    created_at: "2026-12-07T10:00:00Z",
+    is_read: false,
+    is_own: false,
+    actor_name: null,
+    job_id: 1,
+    application_id: id,
+    interview_id: null,
+    data: { candidate_name: `Candidate ${id}`, position: "QA" },
     ...overrides,
   };
 }
@@ -67,7 +92,8 @@ beforeEach(() => {
   clearIntervalSpy = vi.spyOn(globalThis, "clearInterval");
   resetNotifications();
   fetchSummary.mockReset();
-  markSeen.mockReset();
+  markRead.mockReset();
+  markAll.mockReset();
   fetchSummary.mockResolvedValue(summary());
   saveTokens(fakeJwt({ role: "user" }), "refresh");
   setVisibility("visible");
@@ -123,7 +149,7 @@ describe("notification polling", () => {
     expect(liveTimers()).toBe(0);
   });
 
-  it("never overlaps a slow request", async () => {
+  it("never overlaps a slow request, and catches up once after it", async () => {
     const slow = deferred<NotificationSummary>();
     fetchSummary.mockReturnValueOnce(slow.promise);
     renderHook(() => useNotifications());
@@ -132,7 +158,7 @@ describe("notification polling", () => {
 
     slow.resolve(summary());
     await flush();
-    await act(() => vi.advanceTimersByTimeAsync(NOTIFICATIONS_POLL_MS));
+    // Two skipped ticks become a single follow-up request.
     expect(fetchSummary).toHaveBeenCalledTimes(2);
   });
 
@@ -182,71 +208,125 @@ describe("notification polling", () => {
   });
 });
 
-describe("opening the bell", () => {
-  it("loads the latest events, then marks exactly those as read", async () => {
-    const shown = summary({ unread_count: 2, as_of: "2026-12-01T10:05:00Z" });
-    fetchSummary.mockResolvedValue(shown);
-    markSeen.mockResolvedValue(summary({ unread_count: 0, as_of: "2026-12-01T10:05:01Z" }));
+describe("live refresh", () => {
+  it("a ping during a running request is not lost", async () => {
+    const slow = deferred<NotificationSummary>();
+    fetchSummary.mockReturnValueOnce(slow.promise);
     const { result } = renderHook(() => useNotifications());
     await flush();
 
-    const onShown = vi.fn();
-    let marked: boolean | undefined;
-    await act(async () => {
-      marked = await openNotifications(onShown);
-    });
-    expect(marked).toBe(true);
-    expect(fetchSummary).toHaveBeenCalledTimes(2); // fresh list on open
-    expect(onShown).toHaveBeenCalledWith(shown);
-    expect(markSeen).toHaveBeenCalledWith("2026-12-01T10:05:00Z");
-    expect(result.current.summary?.unread_count).toBe(0);
+    fetchSummary.mockResolvedValue(summary({ unread_count: 5 }));
+    void refreshNotifications();
+    void refreshNotifications();
+    slow.resolve(summary({ unread_count: 2 }));
+    await flush();
+    expect(fetchSummary).toHaveBeenCalledTimes(2);
+    expect(result.current.summary?.unread_count).toBe(5);
+  });
+});
+
+describe("arrivals", () => {
+  it("announces new unread events from others, never the first load", async () => {
+    const arrived: number[][] = [];
+    const unsubscribe = subscribeNotificationArrivals((items) => arrived.push(items.map((i) => i.id)));
+    fetchSummary.mockResolvedValue(summary({ notifications: [event(3)] }));
+    renderHook(() => useNotifications());
+    await flush();
+    expect(arrived).toEqual([]);
+
+    fetchSummary.mockResolvedValue(
+      summary({
+        notifications: [
+          event(7),
+          event(6, { is_own: true }),
+          event(5, { is_read: true }),
+          event(4),
+          event(3),
+        ],
+      }),
+    );
+    await act(() => refreshNotifications());
+    expect(arrived).toEqual([[7, 4]]);
+
+    // The same list again announces nothing.
+    await act(() => refreshNotifications());
+    expect(arrived).toEqual([[7, 4]]);
+    unsubscribe();
   });
 
-  it("keeps the unread count when marking fails", async () => {
-    markSeen.mockRejectedValue(new Error("500"));
-    const { result } = renderHook(() => useNotifications());
+  it("starts over after a reset", async () => {
+    const arrived: number[][] = [];
+    subscribeNotificationArrivals((items) => arrived.push(items.map((i) => i.id)));
+    fetchSummary.mockResolvedValue(summary({ notifications: [event(3)] }));
+    renderHook(() => useNotifications());
     await flush();
 
-    let marked: boolean | undefined;
-    await act(async () => {
-      marked = await openNotifications();
-    });
-    expect(marked).toBe(false);
-    expect(result.current.summary?.unread_count).toBe(2);
+    act(() => resetNotifications());
+    fetchSummary.mockResolvedValue(summary({ notifications: [event(9), event(3)] }));
+    await act(() => refreshNotifications());
+    // A new session's first answer is a baseline, not a burst of pop-ups.
+    expect(arrived).toEqual([]);
   });
+});
 
-  it("marks nothing when the list could not be loaded", async () => {
-    const { result } = renderHook(() => useNotifications());
-    await flush();
-    fetchSummary.mockRejectedValue(new Error("offline"));
-
-    let marked: boolean | undefined;
-    await act(async () => {
-      marked = await openNotifications();
-    });
-    expect(marked).toBe(false);
-    expect(markSeen).not.toHaveBeenCalled();
-    expect(result.current.summary?.unread_count).toBe(2);
-  });
-
-  it("is not overwritten by a poll that started before it", async () => {
-    const slowPoll = deferred<NotificationSummary>();
+describe("read state", () => {
+  it("marks one read at once, then takes the server's answer", async () => {
+    fetchSummary.mockResolvedValue(summary({ unread_count: 2, notifications: [event(2), event(1)] }));
     const { result } = renderHook(() => useNotifications());
     await flush();
 
-    fetchSummary.mockReturnValueOnce(slowPoll.promise);
-    await act(() => vi.advanceTimersByTimeAsync(NOTIFICATIONS_POLL_MS)); // poll in flight
-    markSeen.mockResolvedValue(summary({ unread_count: 0 }));
-    fetchSummary.mockResolvedValue(summary({ unread_count: 2 }));
-
-    let opening: Promise<boolean> | undefined;
+    const answer = deferred<NotificationSummary>();
+    markRead.mockReturnValueOnce(answer.promise);
+    let done: Promise<boolean> | undefined;
     act(() => {
-      opening = openNotifications();
+      done = markNotificationAsRead(2);
     });
-    slowPoll.resolve(summary({ unread_count: 5 }));
+    await flush();
+    expect(result.current.summary?.unread_count).toBe(1);
+    expect(result.current.summary?.notifications[0]?.is_read).toBe(true);
+
+    answer.resolve(summary({ unread_count: 1, notifications: [event(2, { is_read: true }), event(1)] }));
+    await flush();
+    expect(await done).toBe(true);
+    expect(markRead).toHaveBeenCalledWith(2);
+  });
+
+  it("reloads the truth when marking fails", async () => {
+    fetchSummary.mockResolvedValue(summary({ unread_count: 2, notifications: [event(2), event(1)] }));
+    const { result } = renderHook(() => useNotifications());
+    await flush();
+    markRead.mockRejectedValue(new Error("500"));
+
+    let ok: boolean | undefined;
     await act(async () => {
-      await opening;
+      ok = await markNotificationAsRead(2);
     });
-    expect(result.current.summary?.unread_count).toBe(0);
+    await flush();
+    expect(ok).toBe(false);
+    expect(result.current.summary?.unread_count).toBe(2);
+    expect(result.current.summary?.notifications[0]?.is_read).toBe(false);
+  });
+
+  it("marks all up to the newest shown, leaving newer ones unread", async () => {
+    fetchSummary.mockResolvedValue(summary({ unread_count: 3, notifications: [event(3), event(2), event(1)] }));
+    const { result } = renderHook(() => useNotifications());
+    await flush();
+    markAll.mockReturnValueOnce(new Promise(() => undefined));
+
+    act(() => {
+      void markAllNotificationsAsRead(2);
+    });
+    await flush();
+    expect(markAll).toHaveBeenCalledWith(2);
+    expect(result.current.summary?.unread_count).toBe(1);
+    expect(result.current.summary?.notifications.map((item) => item.is_read)).toEqual([false, true, true]);
+  });
+
+  it("does nothing when signed out", async () => {
+    clearToken();
+    expect(await markNotificationAsRead(1)).toBe(false);
+    expect(await markAllNotificationsAsRead(1)).toBe(false);
+    expect(markRead).not.toHaveBeenCalled();
+    expect(markAll).not.toHaveBeenCalled();
   });
 });
