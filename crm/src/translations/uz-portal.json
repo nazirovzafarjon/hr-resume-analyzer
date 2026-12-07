@@ -219,6 +219,34 @@
       "trackMessage": "Ariza jarayoni, suhbatlar va rezyume bo'yicha fikrni nomzod portalingizda kuzating.",
       "guestAfter": "Keyingi arizangizni kuzatmoqchimisiz? Bepul nomzod hisobini yarating va unga kirgan holda ariza topshiring.",
       "track": "Arizamni kuzatish"
+    },
+    "track": {
+      "title": "Ariza holati",
+      "subtitle": "HR jamoasi CV ingizni YolLab orqali ko'rib chiqmoqda.",
+      "position": "Vakansiya",
+      "company": "Kompaniya",
+      "companyHidden": "Ko'rsatilmagan",
+      "status": "Holat",
+      "submitted": "Qo'shilgan sana",
+      "signUpNote": "Ro'yxatdan o'tsangiz, muhim yangiliklar Telegram bot va saytga keladi; aks holda emailga yozamiz.",
+      "register": "Ro'yxatdan o'tish",
+      "signIn": "Kirish",
+      "claim": "Kabinetimga qo'shish",
+      "claimHint": "Hisobingiz emaili xat kelgan manzil bilan bir xil bo'lishi kerak.",
+      "linked": "Bu ariza YolLab kabinetiga ulangan.",
+      "openPortal": "Kabinetda ochish",
+      "emailsStopped": "Bu emailga boshqa xabar yubormaymiz.",
+      "invalid": "Havola eskirgan yoki noto'g'ri."
+    },
+    "emailSettings": {
+      "title": "Email xabarlari",
+      "subtitle": "YolLab sizga HR jamoasi CV ingizni ko'rib chiqayotgani haqida yozgan edi.",
+      "notMe": "Bu men emasman",
+      "notMeHint": "HRga emailni noto'g'ri yozganini bildiramiz va bu manzilga boshqa yozmaymiz.",
+      "unsubscribe": "Xabar olishni to'xtatish",
+      "unsubscribeHint": "HR yuklagan CV lar haqida boshqa xat kelmaydi. Ro'yxatdan o'tish va parolni tiklash xatlari bunga kirmaydi.",
+      "notMeDone": "Rahmat. Bu manzilga boshqa yozmaymiz va HR emailni tuzatishi uchun belgilab qo'ydik.",
+      "unsubscribed": "Bo'ldi, bunday xatlar endi kelmaydi."
     }
   }
 }

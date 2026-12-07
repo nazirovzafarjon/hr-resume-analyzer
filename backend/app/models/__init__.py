@@ -19,6 +19,7 @@ from app.models.application_form import ApplicationForm, ApplicationResponse
 from app.models.application_status_history import ApplicationStatusHistory
 from app.models.audit_log import AuditLog
 from app.models.candidate_account import CandidateAccount
+from app.models.candidate_notification import CandidateEmailOptOut, CandidateNotification
 from app.models.contact_message import ContactMessage
 from app.models.email_verification import EmailVerification
 from app.models.interview import Interview
@@ -54,6 +55,8 @@ __all__ = [
     "Application",
     "ApplicationStatusHistory",
     "CandidateAccount",
+    "CandidateNotification",
+    "CandidateEmailOptOut",
     "Interview",
     "ApplicationForm",
     "ApplicationResponse",

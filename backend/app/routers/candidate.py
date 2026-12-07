@@ -43,6 +43,7 @@ from app.crud import candidate_account as candidate_crud
 from app.dependencies.candidate_auth import get_current_candidate
 from app.models.candidate_account import CandidateAccount
 from app.schemas.auth import GoogleAuthRequest, VerifyEmailTokenRequest
+from app.schemas.candidate_notification import CandidateClaimResponse, CandidateLinkRequest
 from app.schemas.candidate import (
     CandidateApplicationDetail,
     CandidateApplicationSummary,
@@ -61,6 +62,7 @@ from app.schemas.candidate import (
     CandidateTokens,
 )
 from app.services import candidate_auth
+from app.services import candidate_notifications
 from app.services import candidate_portal
 from app.services import profile as profile_service
 from app.services import resume_file as resume_file_service
@@ -318,6 +320,28 @@ def list_applications(
     return candidate_portal.list_applications(db, candidate)
 
 
+@router.post("/applications/claim", response_model=CandidateClaimResponse)
+def claim_application(
+    payload: CandidateLinkRequest,
+    db: Session = Depends(get_db),
+    candidate: CandidateAccount = Depends(get_current_candidate),
+) -> CandidateClaimResponse:
+    """Link an application HR created to this account, from the email's track link.
+
+    Needs a verified account email equal to the address the email went to;
+    afterwards the application's news reaches the portal and the Telegram bot.
+    """
+    try:
+        application = candidate_notifications.claim(db, candidate, payload.token)
+    except candidate_notifications.CandidateLinkError:
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE, detail=candidate_notifications.CandidateLinkError.message
+        ) from None
+    except candidate_notifications.ClaimError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from None
+    return CandidateClaimResponse(application_id=application.id)
+
+
 def _own_application(db: Session, candidate: CandidateAccount, application_id: int):
     application = candidate_portal.get_application(db, candidate, application_id)
     if application is None:
@@ -343,6 +367,8 @@ def get_application_resume(
 ) -> FileResponse:
     """Download the CV the candidate submitted with their own application."""
     application = _own_application(db, candidate, application_id)
+    if not candidate_portal.candidate_may_download_resume(application):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resume not available")
     try:
         resume = resume_file_service.get_resume_file(application)
     except resume_file_service.ResumeUnavailableError as exc:

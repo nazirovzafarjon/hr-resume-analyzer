@@ -219,6 +219,34 @@
       "trackMessage": "Follow its progress, interviews and resume feedback in your Candidate Portal.",
       "guestAfter": "Want to track your next application? Create a free candidate account and apply while signed in.",
       "track": "Track my application"
+    },
+    "track": {
+      "title": "Application status",
+      "subtitle": "An HR team is reviewing your CV through YolLab.",
+      "position": "Vacancy",
+      "company": "Company",
+      "companyHidden": "Not shown",
+      "status": "Status",
+      "submitted": "Added on",
+      "signUpNote": "If you sign up, important updates come to the Telegram bot and the website; otherwise we'll write to your email.",
+      "register": "Sign up",
+      "signIn": "Sign in",
+      "claim": "Add to my account",
+      "claimHint": "Your account email must be the address the email came to.",
+      "linked": "This application is linked to a YolLab account.",
+      "openPortal": "Open in my account",
+      "emailsStopped": "We won't send more emails to this address.",
+      "invalid": "This link has expired or is not valid."
+    },
+    "emailSettings": {
+      "title": "Email notifications",
+      "subtitle": "YolLab wrote to you that an HR team is reviewing your CV.",
+      "notMe": "This is not me",
+      "notMeHint": "We'll tell HR the address is wrong and won't write to it again.",
+      "unsubscribe": "Stop these emails",
+      "unsubscribeHint": "No more emails about CVs HR uploads. Sign-up and password emails still come.",
+      "notMeDone": "Thank you. We won't write to this address again and have flagged it for HR to fix.",
+      "unsubscribed": "Done, these emails won't come anymore."
     }
   }
 }

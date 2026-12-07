@@ -150,6 +150,22 @@ def send_email_task(
         }
 
 
+@celery_app.task(name="app.tasks.notifications.send_candidate_notification_task", acks_late=True)
+def send_candidate_notification_task(notification_id: int) -> dict[str, Any]:
+    """Send one queued candidate email (``services.candidate_notifications``).
+
+    Only the row id travels through the broker. The row is claimed before
+    sending, so a re-delivered task never sends the email twice; provider
+    retries happen inside ``email._post_email``.
+    """
+    from app.core.database import SessionLocal
+    from app.services import candidate_notifications
+
+    with SessionLocal() as db:
+        status = candidate_notifications.deliver(db, int(notification_id))
+    return {"status": status}
+
+
 @celery_app.task(
     bind=True,
     name="app.tasks.notifications.send_telegram_task",

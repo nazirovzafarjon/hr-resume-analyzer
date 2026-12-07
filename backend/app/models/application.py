@@ -24,6 +24,7 @@ from app.core.database import Base
 
 if TYPE_CHECKING:
     from app.models.application_form import ApplicationResponse
+    from app.models.candidate_notification import CandidateNotification
     from app.models.application_status_history import ApplicationStatusHistory
     from app.models.candidate_account import CandidateAccount
     from app.models.interview import Interview
@@ -183,6 +184,15 @@ class Application(Base):
         return self.candidate_at is not None
 
     @property
+    def candidate_notification(self) -> "CandidateNotification | None":
+        """The "review started" email of an HR upload, if one was attempted."""
+        from app.models.candidate_notification import KIND_REVIEW_STARTED
+
+        return next(
+            (n for n in self.candidate_notifications or [] if n.kind == KIND_REVIEW_STARTED), None
+        )
+
+    @property
     def company_name(self) -> str:
         """Company name from the associated job."""
         return self.job.company_name if self.job else ""
@@ -208,4 +218,9 @@ class Application(Base):
     # (one-to-one; ``None`` for manually recorded candidates).
     application_response: Mapped["ApplicationResponse | None"] = relationship(
         back_populates="application", uselist=False, passive_deletes=True
+    )
+    # Emails sent to the candidate about an HR-created application (one per
+    # kind). Loaded with the application, so lists cost one extra query.
+    candidate_notifications: Mapped[list["CandidateNotification"]] = relationship(
+        back_populates="application", passive_deletes=True, lazy="selectin"
     )

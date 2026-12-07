@@ -80,6 +80,13 @@ TOKEN_PURPOSE_CANDIDATE_EMAIL_VERIFICATION = "candidate_email_verification"
 #: Reference to an HR-uploaded CV waiting for HR to confirm its draft. Binds
 #: the stored draft file to the HR user and job; never a session credential.
 TOKEN_PURPOSE_CV_DRAFT = "cv_draft"
+#: Link in the email that tells a candidate HR started reviewing an uploaded
+#: CV: shows that one application's status without signing in. ``sub`` is the
+#: candidate notification id; never a session credential.
+TOKEN_PURPOSE_CANDIDATE_TRACK = "candidate_track"
+#: "Not me / stop emails" link of the same email (and its List-Unsubscribe
+#: header). Separate from the track link so each does one thing only.
+TOKEN_PURPOSE_CANDIDATE_OPTOUT = "candidate_optout"
 
 # NOTE: HR email verification uses a short-lived 6-digit code stored hashed in
 # ``email_verifications`` (see app.services.email_verification), not a JWT.
@@ -316,6 +323,19 @@ def decode_cv_draft_token(token: str) -> dict[str, Any]:
         InvalidTokenError: If the token is invalid, expired or of the wrong purpose.
     """
     return decode_token_for_purpose(token, TOKEN_PURPOSE_CV_DRAFT)
+
+
+def create_candidate_email_token(
+    notification_id: int, *, purpose: str, email_hash: str, expires_delta: timedelta
+) -> str:
+    """Sign a link of a candidate notification email (track or opt-out).
+
+    ``eh`` binds the token to the address it was sent to: if the
+    notification's email changes, older links stop working.
+    """
+    if purpose not in (TOKEN_PURPOSE_CANDIDATE_TRACK, TOKEN_PURPOSE_CANDIDATE_OPTOUT):
+        raise ValueError(f"Not a candidate email purpose: {purpose}")
+    return _create_token(notification_id, expires_delta, purpose, extra_claims={"eh": email_hash})
 
 
 def token_email_verified(payload: dict[str, Any]) -> bool:

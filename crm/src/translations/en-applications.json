@@ -171,7 +171,6 @@
       "duplicateSameJob": "This email already applied to this vacancy on {date}.",
       "duplicateOtherJob": "This email also applied to {position} ({company}).",
       "openApplication": "Open",
-      "notNotifiedNote": "The candidate is not notified automatically.",
       "fullCheckHint": "The full AI check uses 1 more free CV check. Run it from the application page.",
       "save": "Save application",
       "saved": "Application saved",
@@ -183,12 +182,52 @@
         "fileSize": "The file is larger than 10 MB.",
         "nameRequired": "Enter the candidate's name.",
         "years": "Enter a number from 0 to 60."
-      }
+      },
+      "notifyCandidate": "Email the candidate",
+      "notifyHint": "After saving, the candidate gets an email that their CV is being reviewed (in the vacancy form's language). They can opt out.",
+      "notifyOffHint": "The candidate is not told. You can send the email later from the application page.",
+      "notifyNoEmail": "No email, so the candidate cannot be told."
     },
     "source": {
       "hrUpload": "Uploaded by HR",
       "notNotified": "Candidate not notified",
       "notNotifiedTitle": "The candidate was not told about this application."
+    },
+    "notification": {
+      "notify": "Notify candidate",
+      "notifyHint": "Emails the candidate that their CV is being reviewed.",
+      "notifySent": "Email sent to the candidate",
+      "notifyNotSent": "Email not sent",
+      "status": {
+        "queued": "Email queued",
+        "sending": "Email sending",
+        "sent": "Email sent",
+        "delivered": "Email delivered",
+        "bounced": "Email bounced",
+        "complained": "Marked as spam",
+        "failed": "Email not sent",
+        "skipped": "Email not sent",
+        "not_me": "Candidate: not me",
+        "opted_out": "Candidate opted out"
+      },
+      "title": {
+        "queued": "The email is waiting to be sent.",
+        "sending": "The email is being sent.",
+        "sent": "The email provider accepted the email.",
+        "delivered": "The email reached the candidate's inbox.",
+        "bounced": "This address does not receive mail. Check the email in the CV.",
+        "complained": "The recipient marked the email as spam. No more emails go to this address.",
+        "not_me": "The person at this address says they are not the candidate. The email in the CV is probably wrong.",
+        "opted_out": "The candidate asked not to get these emails."
+      },
+      "reason": {
+        "suppressed": "This address asked not to get these emails, bounced or marked them as spam.",
+        "bad_email": "The email's domain does not receive mail.",
+        "daily_limit": "Today's limit of candidate emails is used up. Try again tomorrow.",
+        "duplicate": "This address already got an email about this vacancy.",
+        "email_not_configured": "Email sending is not set up on the server.",
+        "other": "The email provider did not accept the email. Try again later."
+      }
     }
   },
   "appStats": {
