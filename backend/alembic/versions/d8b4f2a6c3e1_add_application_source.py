@@ -29,17 +29,29 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+def _columns() -> set[str]:
+    return {column["name"] for column in sa.inspect(op.get_bind()).get_columns("applications")}
+
+
 def upgrade() -> None:
-    op.add_column(
-        "applications",
-        sa.Column("source", sa.String(length=20), nullable=False, server_default="form"),
-    )
-    op.add_column(
-        "applications",
-        sa.Column("candidate_notified_at", sa.DateTime(timezone=True), nullable=True),
-    )
+    # Idempotent, like the other additive revisions: a schema that already
+    # has the columns (created from the models, then stamped) is left alone.
+    existing = _columns()
+    if "source" not in existing:
+        op.add_column(
+            "applications",
+            sa.Column("source", sa.String(length=20), nullable=False, server_default="form"),
+        )
+    if "candidate_notified_at" not in existing:
+        op.add_column(
+            "applications",
+            sa.Column("candidate_notified_at", sa.DateTime(timezone=True), nullable=True),
+        )
 
 
 def downgrade() -> None:
-    op.drop_column("applications", "candidate_notified_at")
-    op.drop_column("applications", "source")
+    existing = _columns()
+    if "candidate_notified_at" in existing:
+        op.drop_column("applications", "candidate_notified_at")
+    if "source" in existing:
+        op.drop_column("applications", "source")
