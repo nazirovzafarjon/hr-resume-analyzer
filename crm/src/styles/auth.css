@@ -540,6 +540,13 @@
   }
 }
 
+/* ----- Google sign-in hand-off: the brand loader while the code is exchanged ----- */
+.auth-callback-loader {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-lg) 0 var(--space-sm);
+}
+
 /* ----- Secondary navigation & links ----- */
 .auth-forgot {
   margin: 18px 0 0;
