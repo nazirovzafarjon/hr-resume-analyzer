@@ -18,6 +18,7 @@ import StatusBadge from "../../components/ui/StatusBadge";
 import ApplicationStatusBadge from "../../components/ui/ApplicationStatusBadge";
 import Select from "../../components/forms/Select";
 import ApplicationAnswers from "../../components/applications/ApplicationAnswers";
+import ProfileLinks from "../../components/applications/ProfileLinks";
 import ComparativeAnalysis from "../../components/applications/ComparativeAnalysis";
 import ResumeActions from "../../components/applications/ResumeActions";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
@@ -180,6 +181,7 @@ export default function CandidateDetailsPage() {
             {t("common.delete") || "Remove"}
           </Button>
         </div>
+        <ProfileLinks answers={candidate.responses} />
       </div>
 
       {actionError && (

@@ -23,6 +23,7 @@ import ApplicationStatusBadge, {
 import StatusBadge from "../../components/ui/StatusBadge";
 import Select from "../../components/forms/Select";
 import ApplicationAnswers from "../../components/applications/ApplicationAnswers";
+import ProfileLinks from "../../components/applications/ProfileLinks";
 import ResumeActions from "../../components/applications/ResumeActions";
 import ComparativeAnalysis from "../../components/applications/ComparativeAnalysis";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
@@ -327,6 +328,7 @@ export default function ApplicationDetailsPage() {
             {t("common.delete") || "Delete"}
           </Button>
         </div>
+        <ProfileLinks answers={application.responses} />
       </div>
 
       {actionError && (

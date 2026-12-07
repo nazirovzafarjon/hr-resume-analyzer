@@ -8,7 +8,9 @@ const KEYS = [
   "phone",
   "resume",
   "years_of_experience",
-  "portfolio_or_linkedin_url",
+  "github_url",
+  "linkedin_url",
+  "portfolio_url",
 ];
 
 describe("buildDefaultApplicationFields", () => {
@@ -19,7 +21,9 @@ describe("buildDefaultApplicationFields", () => {
       "Telefon raqami",
       "Rezyume",
       "Ish tajribasi (yil)",
-      "Portfolio yoki LinkedIn havolasi",
+      "GitHub profili",
+      "LinkedIn profili",
+      "Portfolio havolasi",
     ]);
     expect(buildDefaultApplicationFields("ru")[0].label).toBe("Полное имя");
     expect(buildDefaultApplicationFields("kiril")[0].label).toBe("Тўлиқ исм");
@@ -32,9 +36,11 @@ describe("buildDefaultApplicationFields", () => {
   it.each(FORM_LANGUAGES)("keeps the English keys and types in %s", (language) => {
     const fields = buildDefaultApplicationFields(language);
     expect(fields.map((f) => f.key)).toEqual(KEYS);
-    expect(fields.map((f) => f.type)).toEqual(["text", "email", "phone", "file", "number", "url"]);
+    expect(fields.map((f) => f.type)).toEqual([
+      "text", "email", "phone", "file", "number", "url", "url", "url",
+    ]);
     expect(fields.every((f) => f.label.trim().length > 0)).toBe(true);
-    expect(fields.map((f) => f.order)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(fields.map((f) => f.order)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     expect(new Set(fields.map((f) => f.id)).size).toBe(fields.length);
   });
 });
