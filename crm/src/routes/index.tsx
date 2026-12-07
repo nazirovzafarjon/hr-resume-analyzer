@@ -1,5 +1,5 @@
 import { Navigate, type RouteObject } from "react-router-dom";
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { landingPath, useAuth } from "../context/AuthContext";
 import RequireAuth from "../components/routing/RequireAuth";
 import RequireAdmin from "../components/routing/RequireAdmin";
@@ -8,7 +8,8 @@ import CandidateLayout from "../components/candidate/CandidateLayout";
 import { useCandidateAuth } from "../context/CandidateAuthContext";
 import AppLayout from "../components/layout/AppLayout";
 import GoogleAuthCallback from "../components/auth/GoogleAuthCallback";
-import Spinner from "../components/ui/Spinner";
+import BrandLoader from "../components/ui/BrandLoader";
+import { beginActivity } from "../utils/activity";
 import LoginPage from "../pages/auth/LoginPage";
 import RegisterPage from "../pages/auth/RegisterPage";
 const ForgotPasswordPage = lazy(() => import("../pages/auth/ForgotPasswordPage"));
@@ -58,15 +59,20 @@ const CandidateApplicationDetailPage = lazy(() => import("../pages/candidate/Can
 const CandidateInterviewsPage = lazy(() => import("../pages/candidate/CandidateInterviewsPage"));
 const CandidateProfilePage = lazy(() => import("../pages/candidate/CandidateProfilePage"));
 
+/** After this long a chunk download gets a "taking longer" line (slow 3G). */
+const SLOW_CHUNK_MS = 8000;
+
 /**
  * Pages are code-split per route (charts, the form builder and the analysis
  * views only download when first visited). While a chunk loads, the app shell
- * stays on screen and only the content area shows a spinner.
+ * stays on screen, the top progress bar runs, and the content area shows the
+ * brand loader (faded in late, so a cached chunk never flashes it).
  */
 function PageFallback() {
+  useEffect(() => beginActivity(), []);
   return (
     <div className="route-fallback">
-      <Spinner />
+      <BrandLoader delayed slowAfterMs={SLOW_CHUNK_MS} />
     </div>
   );
 }

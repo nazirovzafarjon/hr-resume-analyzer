@@ -31,7 +31,8 @@ function options(kind: TelegramKind) {
 
 /** GET — is the bot available and is this account linked? */
 export function getTelegramLink(kind: TelegramKind): Promise<TelegramLinkStatus> {
-  return apiRequest(`/telegram/${kind}/link`, options(kind));
+  // Background: the card shows its own state and polls this while a link is pending.
+  return apiRequest(`/telegram/${kind}/link`, { ...options(kind), background: true });
 }
 
 /** POST — a single-use `t.me/<bot>?start=<token>` link (valid a few minutes). */

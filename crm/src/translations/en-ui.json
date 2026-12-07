@@ -90,6 +90,15 @@
     "saveFailed": "Couldn't save your changes",
     "dismiss": "Dismiss notification"
   },
+  "loader": {
+    "loading": "Loading…",
+    "slow": "This is taking longer than usual. Hang on — we're still working on it."
+  },
+  "network": {
+    "offlineTitle": "You're offline.",
+    "offlineMessage": "We'll reconnect automatically; changes can't be saved until then.",
+    "backOnline": "You're back online"
+  },
   "statusMeta": {
     "application": {
       "new": "New",

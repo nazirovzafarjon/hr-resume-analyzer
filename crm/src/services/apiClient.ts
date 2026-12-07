@@ -1,4 +1,5 @@
 import { ApiError } from "../utils/apiError";
+import { beginActivity } from "../utils/activity";
 import {
   clearCandidateTokens,
   clearToken,
@@ -37,6 +38,12 @@ type RequestOptions = {
    * (e.g. the public application form, which guests may also submit).
    */
   optionalAuth?: boolean;
+  /**
+   * Background traffic (polling, badge counts, live widgets that show their
+   * own state): not reported to the global progress bar, which is for work
+   * the user is waiting on.
+   */
+  background?: boolean;
 };
 
 export type SessionKind = "hr" | "candidate";
@@ -183,6 +190,17 @@ export async function apiRequest<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<T> {
+  // Reported synchronously, before the first await, so the progress bar sees
+  // the request even when the caller fires several in the same tick.
+  const done = options.background ? null : beginActivity();
+  try {
+    return await sendRequest<T>(path, options);
+  } finally {
+    done?.();
+  }
+}
+
+async function sendRequest<T>(path: string, options: RequestOptions): Promise<T> {
   const store = SESSIONS[options.session ?? "hr"];
   const kind = options.session ?? "hr";
   const withAuth = options.auth || (options.optionalAuth && store.getToken() !== null);

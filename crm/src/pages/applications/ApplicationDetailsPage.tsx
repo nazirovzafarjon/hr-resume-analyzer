@@ -27,6 +27,7 @@ import ResumeActions from "../../components/applications/ResumeActions";
 import ComparativeAnalysis from "../../components/applications/ComparativeAnalysis";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import { Skeleton, SkeletonText } from "../../components/ui/Skeleton";
+import BrandLoader from "../../components/ui/BrandLoader";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { useNotify } from "../../contexts/ToastContext";
 import type {
@@ -145,7 +146,7 @@ export default function ApplicationDetailsPage() {
     };
     const tick = async () => {
       try {
-        const fresh = await getWorker(applicationId);
+        const fresh = await getWorker(applicationId, { background: true });
         if (cancelled) return;
         if (fresh.analysis_status === "analyzing") {
           schedule();
@@ -461,10 +462,14 @@ export default function ApplicationDetailsPage() {
         }
       >
         {application.analysis_status === "analyzing" || analyzing ? (
-          <div className="loading-state">
-            <Sparkles size={18} style={{ marginRight: "8px", verticalAlign: "middle", animation: "spin 2s linear infinite" }} />
-            {t("applications.analyzing") || "Analyzing resume against job requirements…"}
-            {pollTimedOut && <p className="muted-note">{t("applications.analysisStillRunning")}</p>}
+          <div className="loading-state loading-state--analysis" role="status">
+            <BrandLoader size="sm" decorative />
+            <div>
+              <p className="loading-state-title">
+                {t("applications.analyzing") || "Analyzing resume against job requirements…"}
+              </p>
+              {pollTimedOut && <p className="muted-note">{t("applications.analysisStillRunning")}</p>}
+            </div>
           </div>
         ) : !analysis ? (
           <EmptyState
