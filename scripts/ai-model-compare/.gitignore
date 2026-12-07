@@ -1,0 +1,3 @@
+# Real resumes are personal data: never commit them or the model output.
+samples/
+results/
