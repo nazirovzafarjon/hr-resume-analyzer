@@ -240,9 +240,11 @@ def check_and_complete_batch(db: Session, batch_id: int) -> bool:
         batch.current_application_id = None
         # One Telegram summary for the whole batch (same commit), never one
         # message per application.
+        from app.services import notifications
         from app.services.telegram import notifier
 
         event = notifier.queue_batch_result(db, batch)
+        notifications.stage_batch_completed(db, batch)
         db.commit()
         record_batch_finished(AnalysisBatchStatus.COMPLETED)
         notifier.publish(db, event)

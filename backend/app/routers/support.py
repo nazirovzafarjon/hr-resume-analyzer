@@ -151,7 +151,12 @@ async def hr_stream(
 ) -> StreamingResponse:
     def resolve(db: Session) -> list[str]:
         session = get_current_session(db=db, credentials=credentials)
-        return [get_hr_requester(session).channel]
+        # The HR user's notification inbox pings share this stream (one live
+        # connection per CRM tab); they are always the caller's own.
+        return [
+            get_hr_requester(session).channel,
+            realtime.notification_channel(session.user.id),
+        ]
 
     return _stream(request, await run_in_threadpool(_authenticate_stream, resolve))
 

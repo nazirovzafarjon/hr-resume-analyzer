@@ -23,6 +23,7 @@ from app.models.contact_message import ContactMessage
 from app.models.email_verification import EmailVerification
 from app.models.interview import Interview
 from app.models.job import Job
+from app.models.notification import Notification
 from app.models.platform_settings import PlatformSettings
 from app.models.system_error import SystemErrorLog
 from app.models.support import (
@@ -47,6 +48,7 @@ __all__ = [
     "PendingRegistration",
     "User",
     "Job",
+    "Notification",
     "Application",
     "ApplicationStatusHistory",
     "CandidateAccount",

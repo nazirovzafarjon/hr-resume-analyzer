@@ -24,6 +24,7 @@ from app.models.application import AnalysisStatus, Application
 from app.schemas import admin as schemas
 from app.schemas.application import ApplicantAnswer, ApplicationInterviewSummary
 from app.services import audit
+from app.services import notifications
 from app.services.application_analysis import stored_analysis
 from app.services.audit import AuditAction, AuditContext, AuditResource
 
@@ -167,16 +168,20 @@ def delete_job(db: Session, admin: User, job: Job, context: AuditContext | None 
         "owner_id": job.owner_id,
         "by_admin": True,
     }
-    job_crud.delete_job(db, job.id)
+    job_id, owner_id = job.id, job.owner_id
+    snapshot = notifications.snapshot_job(job)
+    job_crud.delete_job(db, job_id)
     audit.record(
         db,
         AuditAction.DELETE_JOB,
         resource_type=AuditResource.JOB,
-        resource_id=job.id,
+        resource_id=job_id,
         actor=admin,
         details=details,
         context=context,
     )
+    # The owner hears that an administrator removed their vacancy.
+    notifications.notify_job_deleted(db, owner_id=owner_id, actor=admin, job_data=snapshot)
 
 
 # ---------------------------------------------------------------------------

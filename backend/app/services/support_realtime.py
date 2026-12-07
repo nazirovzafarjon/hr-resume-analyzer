@@ -14,7 +14,11 @@ Channels:
 
 * ``support:admin``            every support event (admins only),
 * ``support:hr:<user id>``     events for one HR user's conversations,
-* ``support:candidate:<id>``   events for one candidate's conversations.
+* ``support:candidate:<id>``   events for one candidate's conversations,
+* ``notifications:user:<id>``  "your notification inbox changed" for one HR
+  user (``app.services.notifications``). It rides on the HR support stream,
+  so a CRM tab keeps one live connection, not two; those frames are named
+  ``notification`` instead of ``support`` and carry no content either.
 
 Publishing is best effort: if Redis is down the change is still saved, and the
 browser picks it up on its periodic refresh.
@@ -37,6 +41,7 @@ from app.core.redis import get_redis_client
 logger = logging.getLogger(__name__)
 
 ADMIN_CHANNEL = "support:admin"
+NOTIFICATION_CHANNEL_PREFIX = "notifications:user:"
 
 #: Seconds between keep-alive comments, so proxies do not drop an idle stream.
 HEARTBEAT_SECONDS = 20.0
@@ -54,6 +59,28 @@ STREAM_HEADERS = {
 
 def requester_channel(kind: str, requester_id: int) -> str:
     return f"support:{kind}:{requester_id}"
+
+
+def notification_channel(user_id: int) -> str:
+    return f"{NOTIFICATION_CHANNEL_PREFIX}{user_id}"
+
+
+def publish_notification(user_ids: Iterable[int]) -> None:
+    """Tell these HR users' open streams that their inbox changed. Never raises."""
+    payload = json.dumps({"type": "notification"})
+    try:
+        client = get_redis_client()
+        for user_id in user_ids:
+            client.publish(notification_channel(user_id), payload)
+    except Exception as exc:  # noqa: BLE001 -- live updates must never break a save
+        logger.warning("Notification ping not published: %s", exc)
+
+
+def _event_name(channel: str | None) -> str:
+    """SSE event name of a message, from the channel it came in on."""
+    if channel and channel.startswith(NOTIFICATION_CHANNEL_PREFIX):
+        return "notification"
+    return "support"
 
 
 def publish(event_type: str, conversation_id: int, channels: Iterable[str]) -> None:
@@ -94,7 +121,7 @@ async def event_stream(request: Request, channels: list[str]) -> AsyncIterator[s
                 logger.warning("Support stream lost Redis: %s", exc)
                 return
             if message and message.get("type") == "message":
-                yield f"event: support\ndata: {message['data']}\n\n"
+                yield f"event: {_event_name(message.get('channel'))}\ndata: {message['data']}\n\n"
             elif message is None:
                 # get_message may return at once with nothing; avoid a busy loop.
                 await asyncio.sleep(0.05)

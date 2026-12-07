@@ -47,6 +47,7 @@ from app.schemas.application import (
 )
 from app.services import application_analysis as analysis_service
 from app.services import audit
+from app.services import notifications
 from app.services import candidate_comparison as comparison_service
 from app.services.audit import AuditAction, AuditContext, AuditResource
 from app.services.ai import batch as auto_analyze_service
@@ -305,6 +306,8 @@ def delete_application(
     """Delete an application/candidate in the caller's scope."""
     application = _get_owned_application(db, application_id, scope)
     job_id = application.job_id
+    owner_id = application.job.owner_id
+    snapshot = notifications.snapshot_application(application)
     application_crud.delete_application(db, application.id)
     audit.record(
         db,
@@ -314,6 +317,9 @@ def delete_application(
         actor=scope.user,
         details={"job_id": job_id},
         context=audit_ctx,
+    )
+    notifications.notify_application_deleted(
+        db, owner_id=owner_id, actor=scope.user, job_id=job_id, application_data=snapshot
     )
     return None
 

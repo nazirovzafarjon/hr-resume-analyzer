@@ -11,6 +11,9 @@ Design decisions
   or document content and truncates long values. Callers should only pass
   identifiers, field *names*, statuses and counts in the first place.
 * **Append-only.** There is no update/delete path (see ``crud.audit_log``).
+* **Feeds the notification inbox.** After an action is stored, it is handed
+  to ``app.services.notifications``, which turns the ones HR users should
+  hear about into a notification for the record's owner (best effort too).
 * **HTTP-free services.** Request metadata (IP, user agent) travels in an
   :class:`AuditContext` built by a FastAPI dependency, so services can audit
   without importing anything from the web layer.
@@ -180,6 +183,14 @@ def record(
             db.rollback()
         except Exception:  # noqa: BLE001
             pass
+    # The owner's in-app notification for this action, if it has one. Runs on
+    # the raw details (not the stored, sanitized copy) and never raises.
+    # Imported here: the notification service imports models that import this.
+    from app.services import notifications
+
+    notifications.project_audit_entry(
+        db, action, resource_id=resource_id, actor=actor, details=details
+    )
 
 
 def changed_fields(payload: Any) -> list[str]:

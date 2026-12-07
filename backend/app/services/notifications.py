@@ -1,68 +1,96 @@
-"""In-app notifications for the HR panel: sidebar badges and the header bell.
+"""In-app notifications for the HR panel: the header inbox and sidebar badges.
 
-There is no notification table. Every event is derived on read from rows the
-product already keeps, so nothing extra is written when something happens and
-the bell can never drift from the real data:
+Every action that changes something an HR user owns ends as one row in their
+inbox (``notifications``), whoever did it: the user in the CRM or the Telegram
+bot, an administrator, a candidate applying, or the system finishing an AI
+analysis or reminding about an interview.
 
-* ``new_application``: an application created for a job in scope
-  (``applications.created_at``, set by the server, never by the client);
-* ``ai_analysis_completed``: a successful AI screening of one of those
-  applications (``ai_analysis_runs``: one row per finished attempt);
-* ``interview_upcoming``: an upcoming interview that starts within 24 hours.
-  It happens when the interview enters that window, or when it was scheduled
-  if that was later.
+Where events come from
+----------------------
+* **Audited actions** (``project_audit_entry``): ``audit.record`` hands every
+  action it stored to this module, and the ones listed in ``_AUDIT_HANDLERS``
+  become notifications for the owner of the record (job, application or
+  interview) or the account. One hook covers the CRM routers and the bot alike.
+* **Deletions** (``notify_*_deleted``): the record is gone after the commit,
+  so the caller passes the owner and the snapshot it captured before.
+* **System events**, staged inside the transaction that causes them, so the
+  notification exists exactly when the change commits: a new application from
+  outside (``stage_application_received``), a finished manual AI analysis
+  (``stage_analysis_result``), a finished auto-analyze batch
+  (``stage_batch_completed``). Upcoming interviews are found by a Celery beat
+  scan (``scan_upcoming_interviews``), written at most once each.
 
-The scope is the HR endpoints' ``AccessScope``: an HR user sees the events of
-their own jobs (interviews are checked against both ``interviews.hr_id`` and
-the job owner, as in ``crud.interview``), an admin session the whole
-organisation's. The badges therefore always match what the Applications and
-Interviews pages list.
-
-Read state is one timestamp per user, ``users.notifications_seen_at``: an
-event is unread when it happened after it. Two rules keep that reliable:
-
-* The client never sends its own clock. It echoes the ``as_of`` of the summary
-  it showed, which the server sets ``SEEN_SAFETY_MARGIN`` behind its own clock.
-  A row stamped just before a summary's queries but committed just after them
-  was not in that list, so it must not be marked read along with it.
-* The marker only moves forward: one ``UPDATE ... SET x = GREATEST(x, :t)`` on
-  the caller's own row. Repeated, late or replayed requests change nothing and
-  can neither unread old events nor skip future ones.
+Rules
+-----
+* **Best effort.** A notification never breaks the action it reports: the
+  post-commit helpers log and swallow their own errors.
+* **Small, safe snapshots.** ``data`` keeps only allow-listed display fields
+  (``_DATA_FIELDS``), short strings and integers: never contact details,
+  resume text, notes, credentials or URLs.
+* **Recipient only.** Every read and write is filtered by the caller's own
+  ``user_id``; no endpoint takes another user's id.
+* **Live.** After a commit that stored notifications, each recipient's open
+  HR streams get a content-free ping (``support_realtime``), and the CRM
+  reloads the inbox through the authenticated REST endpoints.
 """
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import event, func, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.crud.query_utils import owner_filter
-from app.models.ai_analysis_run import AIAnalysisRun
 from app.models.application import Application, ApplicationStatus
 from app.models.interview import Interview, InterviewStatus
 from app.models.job import Job
+from app.models.notification import Notification
 from app.models.user import User
-from app.schemas.notifications import NotificationItem, NotificationSummary, NotificationType
-from app.services.ai.monitoring import KIND_APPLICATION, STATUS_COMPLETED
+from app.schemas.notifications import (
+    NotificationData,
+    NotificationItem,
+    NotificationPage,
+    NotificationSummary,
+    NotificationType,
+)
+from app.services import support_realtime
 
-#: How far back the bell looks. Older events are neither listed nor counted as
-#: unread; the Applications badge still counts every unreviewed application.
-LOOKBACK = timedelta(days=14)
-#: Most events one summary lists, newest first.
-RECENT_LIMIT = 20
+logger = logging.getLogger(__name__)
+
+#: Newest events one summary lists.
+RECENT_LIMIT = 30
+#: Most events one ``GET /notifications`` page returns.
+MAX_PAGE_LIMIT = 50
+#: Rows older than this are deleted by the daily clean-up.
+RETENTION = timedelta(days=90)
 #: An interview is "upcoming" when it starts within this window (the same 24h
 #: the Telegram reminder uses).
 UPCOMING_WINDOW = timedelta(hours=24)
-#: How far behind the server clock ``as_of`` is set (see the module docstring).
-SEEN_SAFETY_MARGIN = timedelta(seconds=5)
 
-#: Tie-break for events at the same instant, so the order is deterministic.
-_TYPE_RANK = {
-    NotificationType.INTERVIEW_UPCOMING: 2,
-    NotificationType.AI_ANALYSIS_COMPLETED: 1,
-    NotificationType.NEW_APPLICATION: 0,
+#: Allowed ``data`` keys and their type. Anything else is dropped.
+_DATA_FIELDS: dict[str, type] = {
+    "candidate_name": str,
+    "position": str,
+    "company": str,
+    "field": str,
+    "status": str,
+    "score": int,
+    "scheduled_at": str,
+    "total": int,
+    "succeeded": int,
+    "failed": int,
 }
+_MAX_STRING = 200
+
+#: Status fields of an application, in the order one notification reports them.
+_STATUS_FIELDS = ("application_status", "hiring_status", "interview_status")
+
+#: ``Session.info`` key holding the recipients to ping after the next commit.
+_PENDING_KEY = "notifications.pending_recipients"
 
 
 def _utcnow() -> datetime:
@@ -74,197 +102,531 @@ def _as_utc(value: datetime) -> datetime:
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
+# ---------------------------------------------------------------------------
+# Writing
+# ---------------------------------------------------------------------------
+
+
+def _clean_data(values: dict[str, Any]) -> dict[str, Any] | None:
+    """Keep only allow-listed, well-typed, size-limited display values."""
+    cleaned: dict[str, Any] = {}
+    for key, value in values.items():
+        expected = _DATA_FIELDS.get(key)
+        if expected is None or value is None:
+            continue
+        value = getattr(value, "value", value)  # enums -> their value
+        if isinstance(value, datetime):
+            value = _as_utc(value).isoformat()
+        if expected is int:
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                continue
+            cleaned[key] = int(round(value))
+        elif isinstance(value, str):
+            text = value.strip()[:_MAX_STRING]
+            if text:
+                cleaned[key] = text
+    return cleaned or None
+
+
+def _remember_recipient(db: Session, user_id: int) -> None:
+    db.info.setdefault(_PENDING_KEY, set()).add(user_id)
+
+
+@event.listens_for(Session, "after_commit")
+def _ping_recipients(session: Session) -> None:
+    """Wake the recipients' open streams once their notifications are committed."""
+    recipients = session.info.pop(_PENDING_KEY, None)
+    if recipients:
+        support_realtime.publish_notification(recipients)
+
+
+@event.listens_for(Session, "after_soft_rollback")
+def _forget_recipients(session: Session, previous_transaction) -> None:
+    session.info.pop(_PENDING_KEY, None)
+
+
+def stage(
+    db: Session,
+    *,
+    user_id: int,
+    type: NotificationType,
+    actor_id: int | None = None,
+    job_id: int | None = None,
+    application_id: int | None = None,
+    interview_id: int | None = None,
+    data: dict[str, Any] | None = None,
+) -> Notification:
+    """Add a notification to the caller's transaction; it is stored by their commit."""
+    notification = Notification(
+        user_id=user_id,
+        type=type.value,
+        actor_user_id=actor_id,
+        job_id=job_id,
+        application_id=application_id,
+        interview_id=interview_id,
+        data=_clean_data(data or {}),
+    )
+    db.add(notification)
+    _remember_recipient(db, user_id)
+    return notification
+
+
+def emit(db: Session, **kwargs: Any) -> None:
+    """Store one notification on its own, after the caller's change committed.
+
+    Never raises: a failure is logged and rolled back, and the action the
+    notification reports stays saved (see the module docstring).
+    """
+    try:
+        stage(db, **kwargs)
+        db.commit()
+    except Exception:  # noqa: BLE001 -- a notification must never fail the action
+        logger.exception("Could not store notification: type=%s", kwargs.get("type"))
+        try:
+            db.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _job_data(job: Job) -> dict[str, Any]:
+    return {"position": job.position, "company": job.company_name}
+
+
+def _application_data(application: Application) -> dict[str, Any]:
+    data: dict[str, Any] = {"candidate_name": application.name}
+    if application.job is not None:
+        data.update(_job_data(application.job))
+    return data
+
+
+def _interview_data(interview: Interview) -> dict[str, Any]:
+    data: dict[str, Any] = {"scheduled_at": interview.scheduled_at}
+    if interview.candidate is not None:
+        data.update(_application_data(interview.candidate))
+    return data
+
+
+def _actor_id(actor: User | None) -> int | None:
+    return actor.id if actor is not None else None
+
+
+# -- System events, staged in the transaction that causes them ---------------
+
+
+def stage_application_received(db: Session, application: Application) -> None:
+    """A candidate applied from outside (form, portal, bot); the caller commits."""
+    if application.job is None:
+        return
+    stage(
+        db,
+        user_id=application.job.owner_id,
+        type=NotificationType.APPLICATION_RECEIVED,
+        job_id=application.job_id,
+        application_id=application.id,
+        data=_application_data(application),
+    )
+
+
+def stage_analysis_result(db: Session, application: Application) -> None:
+    """A manual AI analysis finished or failed; the caller commits."""
+    from app.models.application import AnalysisStatus
+
+    if application.job is None:
+        return
+    status = getattr(application.analysis_status, "value", application.analysis_status)
+    data = _application_data(application)
+    if status == AnalysisStatus.COMPLETED.value:
+        kind = NotificationType.AI_ANALYSIS_COMPLETED
+        data["score"] = application.ai_score
+    elif status == AnalysisStatus.FAILED.value:
+        kind = NotificationType.AI_ANALYSIS_FAILED
+    else:
+        return
+    stage(
+        db,
+        user_id=application.job.owner_id,
+        type=kind,
+        job_id=application.job_id,
+        application_id=application.id,
+        data=data,
+    )
+
+
+def stage_batch_completed(db: Session, batch) -> None:
+    """An auto-analyze batch finished; the caller commits."""
+    stage(
+        db,
+        user_id=batch.owner_id,
+        type=NotificationType.AI_BATCH_COMPLETED,
+        data={
+            "total": batch.total,
+            "succeeded": batch.successful_count,
+            "failed": batch.failed_count,
+        },
+    )
+
+
+# -- Deletions (the record is gone, so the caller passes what it captured) ----
+
+
+def notify_job_deleted(db: Session, *, owner_id: int, actor: User | None, job_data: dict) -> None:
+    emit(
+        db,
+        user_id=owner_id,
+        type=NotificationType.JOB_DELETED,
+        actor_id=_actor_id(actor),
+        data=job_data,
+    )
+
+
+def notify_application_deleted(
+    db: Session, *, owner_id: int, actor: User | None, job_id: int | None, application_data: dict
+) -> None:
+    emit(
+        db,
+        user_id=owner_id,
+        type=NotificationType.APPLICATION_DELETED,
+        actor_id=_actor_id(actor),
+        job_id=job_id,
+        data=application_data,
+    )
+
+
+def notify_interview_deleted(
+    db: Session,
+    *,
+    hr_id: int,
+    actor: User | None,
+    application_id: int | None,
+    interview_data: dict,
+) -> None:
+    emit(
+        db,
+        user_id=hr_id,
+        type=NotificationType.INTERVIEW_DELETED,
+        actor_id=_actor_id(actor),
+        application_id=application_id,
+        data=interview_data,
+    )
+
+
+def snapshot_job(job: Job) -> dict[str, Any]:
+    """Display data of a job about to be deleted."""
+    return _job_data(job)
+
+
+def snapshot_application(application: Application) -> dict[str, Any]:
+    """Display data of an application about to be deleted."""
+    return _application_data(application)
+
+
+def snapshot_interview(interview: Interview) -> dict[str, Any]:
+    """Display data of an interview about to be deleted."""
+    return _interview_data(interview)
+
+
+# -- Audited actions ----------------------------------------------------------
+
+
+def _job_event(kind: NotificationType):
+    def handle(db: Session, resource_id: int | None, actor: User | None, details: dict) -> None:
+        if resource_id is None:
+            return
+        job = db.get(Job, resource_id)
+        if job is None:
+            return
+        emit(
+            db,
+            user_id=job.owner_id,
+            type=kind,
+            actor_id=_actor_id(actor),
+            job_id=job.id,
+            data=_job_data(job),
+        )
+
+    return handle
+
+
+def _application_event(kind: NotificationType):
+    def handle(db: Session, resource_id: int | None, actor: User | None, details: dict) -> None:
+        if resource_id is None:
+            return
+        application = db.get(Application, resource_id)
+        if application is None or application.job is None:
+            return
+        data = _application_data(application)
+        resolved = kind
+        if kind is NotificationType.APPLICATION_UPDATED:
+            # One status per notification, the most important one first.
+            changed = next((field for field in _STATUS_FIELDS if details.get(field)), None)
+            if changed is not None:
+                resolved = NotificationType.APPLICATION_STATUS_CHANGED
+                data.update(field=changed, status=details[changed])
+        emit(
+            db,
+            user_id=application.job.owner_id,
+            type=resolved,
+            actor_id=_actor_id(actor),
+            job_id=application.job_id,
+            application_id=application.id,
+            data=data,
+        )
+
+    return handle
+
+
+_INTERVIEW_STATUS_EVENTS = {
+    InterviewStatus.COMPLETED.value: NotificationType.INTERVIEW_COMPLETED,
+    InterviewStatus.CANCELLED.value: NotificationType.INTERVIEW_CANCELLED,
+}
+
+
+def _interview_event(kind: NotificationType):
+    def handle(db: Session, resource_id: int | None, actor: User | None, details: dict) -> None:
+        if resource_id is None:
+            return
+        interview = db.get(Interview, resource_id)
+        if interview is None:
+            return
+        resolved = kind
+        if kind is NotificationType.INTERVIEW_UPDATED:
+            status = getattr(details.get("status"), "value", details.get("status"))
+            fields = details.get("fields") or []
+            if status in _INTERVIEW_STATUS_EVENTS:
+                resolved = _INTERVIEW_STATUS_EVENTS[status]
+            elif "scheduled_at" in fields:
+                resolved = NotificationType.INTERVIEW_RESCHEDULED
+        emit(
+            db,
+            user_id=interview.hr_id,
+            type=resolved,
+            actor_id=_actor_id(actor),
+            application_id=interview.candidate_id,
+            interview_id=interview.id,
+            data=_interview_data(interview),
+        )
+
+    return handle
+
+
+def _batch_started(db: Session, resource_id: int | None, actor: User | None, details: dict) -> None:
+    from app.models.analysis_batch import AnalysisBatch
+
+    if resource_id is None:
+        return
+    batch = db.get(AnalysisBatch, resource_id)
+    if batch is None:
+        return
+    emit(
+        db,
+        user_id=batch.owner_id,
+        type=NotificationType.AI_BATCH_STARTED,
+        actor_id=_actor_id(actor),
+        data={"total": batch.total},
+    )
+
+
+def _account_event(kind: NotificationType):
+    """Events about the actor's own account (password, Telegram link)."""
+
+    def handle(db: Session, resource_id: int | None, actor: User | None, details: dict) -> None:
+        # Candidate accounts have no HR inbox: only an HR actor is notified.
+        if actor is None:
+            return
+        emit(db, user_id=actor.id, type=kind, actor_id=actor.id)
+
+    return handle
+
+
+def _audit_handlers() -> dict:
+    from app.services.audit import AuditAction
+
+    return {
+        AuditAction.CREATE_JOB: _job_event(NotificationType.JOB_CREATED),
+        AuditAction.UPDATE_JOB: _job_event(NotificationType.JOB_UPDATED),
+        AuditAction.CREATE_APPLICATION: _application_event(NotificationType.APPLICATION_CREATED),
+        AuditAction.UPDATE_APPLICATION: _application_event(NotificationType.APPLICATION_UPDATED),
+        AuditAction.CONVERT_TO_CANDIDATE: _application_event(NotificationType.CANDIDATE_CONVERTED),
+        AuditAction.CREATE_INTERVIEW: _interview_event(NotificationType.INTERVIEW_SCHEDULED),
+        AuditAction.UPDATE_INTERVIEW: _interview_event(NotificationType.INTERVIEW_UPDATED),
+        AuditAction.AI_BATCH_STARTED: _batch_started,
+        AuditAction.PASSWORD_CHANGE: _account_event(NotificationType.PASSWORD_CHANGED),
+        AuditAction.PASSWORD_RESET: _account_event(NotificationType.PASSWORD_CHANGED),
+        AuditAction.TELEGRAM_LINKED: _account_event(NotificationType.TELEGRAM_LINKED),
+        AuditAction.TELEGRAM_UNLINKED: _account_event(NotificationType.TELEGRAM_UNLINKED),
+    }
+
+
+_AUDIT_HANDLERS: dict | None = None
+
+
+def project_audit_entry(
+    db: Session,
+    action: str,
+    *,
+    resource_id: int | str | None,
+    actor: User | None,
+    details: dict[str, Any] | None,
+) -> None:
+    """Turn an audited action into the owner's notification, if it has one.
+
+    Called by ``audit.record`` after the audit row was stored. Never raises.
+    """
+    global _AUDIT_HANDLERS
+    if _AUDIT_HANDLERS is None:
+        _AUDIT_HANDLERS = _audit_handlers()
+    handler = _AUDIT_HANDLERS.get(action)
+    if handler is None:
+        return
+    try:
+        identifier = int(resource_id) if resource_id is not None else None
+    except (TypeError, ValueError):
+        return
+    try:
+        handler(db, identifier, actor, details or {})
+    except Exception:  # noqa: BLE001 -- a notification must never fail the action
+        logger.exception("Could not project audit action into a notification: action=%s", action)
+        try:
+            db.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+# -- Scheduled events -----------------------------------------------------------
+
+
+def scan_upcoming_interviews(db: Session, now: datetime | None = None) -> int:
+    """Write "interview soon" for interviews starting within 24 hours (beat task).
+
+    Each (interview, start time) is written once per owner: a rescheduled
+    interview is a new event, a repeated scan is a no-op (unique dedupe key).
+    Returns how many notifications were written.
+    """
+    now = _as_utc(now) if now is not None else _utcnow()
+    rows = db.execute(
+        select(Interview)
+        .join(Application, Interview.candidate_id == Application.id)
+        .join(Job, Application.job_id == Job.id)
+        .where(
+            Interview.status == InterviewStatus.UPCOMING,
+            Interview.scheduled_at > now,
+            Interview.scheduled_at <= now + UPCOMING_WINDOW,
+        )
+        .order_by(Interview.scheduled_at)
+    ).scalars()
+    written = 0
+    for interview in rows:
+        scheduled_at = _as_utc(interview.scheduled_at)
+        inserted = db.execute(
+            pg_insert(Notification)
+            .values(
+                user_id=interview.hr_id,
+                type=NotificationType.INTERVIEW_UPCOMING.value,
+                application_id=interview.candidate_id,
+                interview_id=interview.id,
+                data=_clean_data(_interview_data(interview)),
+                dedupe_key=f"interview_upcoming:{interview.id}:{int(scheduled_at.timestamp())}",
+            )
+            .on_conflict_do_nothing(constraint="uq_notifications_user_dedupe_key")
+            .returning(Notification.id)
+        ).scalar_one_or_none()
+        if inserted is not None:
+            written += 1
+            _remember_recipient(db, interview.hr_id)
+    db.commit()
+    return written
+
+
+def purge_old(db: Session, now: datetime | None = None) -> int:
+    """Delete notifications older than ``RETENTION`` (daily beat task)."""
+    now = _as_utc(now) if now is not None else _utcnow()
+    result = db.execute(
+        Notification.__table__.delete().where(Notification.created_at < now - RETENTION)
+    )
+    db.commit()
+    return result.rowcount or 0
+
+
+# ---------------------------------------------------------------------------
+# Reading
+# ---------------------------------------------------------------------------
+
+
 def _count(db: Session, stmt) -> int:
     return int(db.scalar(stmt) or 0)
 
 
-def _ai_score(score: float | None) -> int | None:
-    if score is None:
-        return None
-    return max(0, min(100, round(score)))
-
-
-def _new_application_events(
-    db: Session, owner_id: int | None, since: datetime, seen_at: datetime | None
-) -> list[NotificationItem]:
-    rows = db.execute(
-        select(Application.id, Application.name, Application.created_at, Job.position)
-        .join(Job, Application.job_id == Job.id)
-        .where(owner_filter(Job.owner_id, owner_id), Application.created_at > since)
-        .order_by(Application.created_at.desc(), Application.id.desc())
-        .limit(RECENT_LIMIT)
-    ).all()
-    items = []
-    for application_id, name, created_at, position in rows:
-        occurred_at = _as_utc(created_at)
-        items.append(
-            NotificationItem(
-                id=f"{NotificationType.NEW_APPLICATION.value}:{application_id}",
-                type=NotificationType.NEW_APPLICATION,
-                occurred_at=occurred_at,
-                is_read=seen_at is not None and occurred_at <= seen_at,
-                application_id=application_id,
-                candidate_name=name or "",
-                position=position or "",
-            )
-        )
-    return items
-
-
-def _analysis_filters(owner_id: int | None) -> tuple:
-    return (
-        AIAnalysisRun.kind == KIND_APPLICATION,
-        AIAnalysisRun.status == STATUS_COMPLETED,
-        owner_filter(Job.owner_id, owner_id),
+def _item(row: Notification, actor_name: str | None, user_id: int) -> NotificationItem:
+    is_own = row.actor_user_id is not None and row.actor_user_id == user_id
+    try:
+        data = NotificationData.model_validate(row.data or {})
+    except ValueError:
+        data = NotificationData()
+    return NotificationItem(
+        id=row.id,
+        type=NotificationType(row.type),
+        created_at=_as_utc(row.created_at),
+        is_read=row.read_at is not None,
+        is_own=is_own,
+        actor_name=(actor_name or None) if row.actor_user_id is not None and not is_own else None,
+        job_id=row.job_id,
+        application_id=row.application_id,
+        interview_id=row.interview_id,
+        data=data,
     )
 
 
-def _analysis_events(
-    db: Session, owner_id: int | None, since: datetime, seen_at: datetime | None
-) -> list[NotificationItem]:
-    # Joined through the application to its job: access follows the job's
-    # current owner, never the run's own (historical) owner_id column.
-    rows = db.execute(
-        select(
-            AIAnalysisRun.id,
-            AIAnalysisRun.created_at,
-            AIAnalysisRun.score,
-            Application.id,
-            Application.name,
-            Job.position,
-        )
-        .join(Application, AIAnalysisRun.application_id == Application.id)
-        .join(Job, Application.job_id == Job.id)
-        .where(*_analysis_filters(owner_id), AIAnalysisRun.created_at > since)
-        .order_by(AIAnalysisRun.created_at.desc(), AIAnalysisRun.id.desc())
-        .limit(RECENT_LIMIT)
-    ).all()
-    items = []
-    for run_id, created_at, score, application_id, name, position in rows:
-        occurred_at = _as_utc(created_at)
-        items.append(
-            NotificationItem(
-                id=f"{NotificationType.AI_ANALYSIS_COMPLETED.value}:{run_id}",
-                type=NotificationType.AI_ANALYSIS_COMPLETED,
-                occurred_at=occurred_at,
-                is_read=seen_at is not None and occurred_at <= seen_at,
-                application_id=application_id,
-                candidate_name=name or "",
-                position=position or "",
-                ai_score=_ai_score(score),
-            )
-        )
-    return items
+_KNOWN_TYPES = tuple(kind.value for kind in NotificationType)
 
 
-def _upcoming_filters(owner_id: int | None, now: datetime) -> tuple:
-    return (
-        Interview.status == InterviewStatus.UPCOMING,
-        Interview.scheduled_at > now,
-        Interview.scheduled_at <= now + UPCOMING_WINDOW,
-        owner_filter(Interview.hr_id, owner_id),
-        owner_filter(Job.owner_id, owner_id),
+def list_page(
+    db: Session, user_id: int, *, before_id: int | None = None, limit: int = RECENT_LIMIT
+) -> NotificationPage:
+    """The user's events, newest first, older than ``before_id`` when given."""
+    limit = max(1, min(limit, MAX_PAGE_LIMIT))
+    stmt = (
+        select(Notification, User.full_name)
+        .outerjoin(User, Notification.actor_user_id == User.id)
+        .where(Notification.user_id == user_id, Notification.type.in_(_KNOWN_TYPES))
+        .order_by(Notification.id.desc())
+        .limit(limit + 1)
+    )
+    if before_id is not None:
+        stmt = stmt.where(Notification.id < before_id)
+    rows = db.execute(stmt).all()
+    return NotificationPage(
+        notifications=[_item(row, actor_name, user_id) for row, actor_name in rows[:limit]],
+        has_more=len(rows) > limit,
     )
 
 
-def _upcoming_query(columns, owner_id: int | None, now: datetime):
-    return (
-        select(*columns)
+def _upcoming_count(db: Session, owner_id: int | None, now: datetime) -> int:
+    return _count(
+        db,
+        select(func.count(Interview.id))
         .select_from(Interview)
         .join(Application, Interview.candidate_id == Application.id)
         .join(Job, Application.job_id == Job.id)
-        .where(*_upcoming_filters(owner_id, now))
-    )
-
-
-def _interview_event_time():
-    """SQL: when an upcoming interview became an event (see the module docstring)."""
-    return func.greatest(Interview.scheduled_at - UPCOMING_WINDOW, Interview.created_at)
-
-
-def _interview_events(
-    db: Session, owner_id: int | None, now: datetime, seen_at: datetime | None
-) -> list[NotificationItem]:
-    rows = db.execute(
-        _upcoming_query(
-            (
-                Interview.id,
-                Interview.scheduled_at,
-                Interview.created_at,
-                Application.id,
-                Application.name,
-                Job.position,
-            ),
-            owner_id,
-            now,
-        )
-        .order_by(_interview_event_time().desc(), Interview.id.desc())
-        .limit(RECENT_LIMIT)
-    ).all()
-    items = []
-    for interview_id, scheduled_at, created_at, application_id, name, position in rows:
-        scheduled_at = _as_utc(scheduled_at)
-        occurred_at = max(scheduled_at - UPCOMING_WINDOW, _as_utc(created_at))
-        items.append(
-            NotificationItem(
-                # The start time is part of the id: a rescheduled interview is
-                # a new event, not the old one changing under the user.
-                id=f"{NotificationType.INTERVIEW_UPCOMING.value}:{interview_id}:{int(scheduled_at.timestamp())}",
-                type=NotificationType.INTERVIEW_UPCOMING,
-                occurred_at=occurred_at,
-                is_read=seen_at is not None and occurred_at <= seen_at,
-                application_id=application_id,
-                interview_id=interview_id,
-                candidate_name=name or "",
-                position=position or "",
-                scheduled_at=scheduled_at,
-            )
-        )
-    return items
-
-
-def _unread_count(db: Session, owner_id: int | None, now: datetime, unread_since: datetime) -> int:
-    """Events in the look-back window that happened after the read marker."""
-    applications = _count(
-        db,
-        select(func.count(Application.id))
-        .join(Job, Application.job_id == Job.id)
-        .where(owner_filter(Job.owner_id, owner_id), Application.created_at > unread_since),
-    )
-    analyses = _count(
-        db,
-        select(func.count(AIAnalysisRun.id))
-        .join(Application, AIAnalysisRun.application_id == Application.id)
-        .join(Job, Application.job_id == Job.id)
-        .where(*_analysis_filters(owner_id), AIAnalysisRun.created_at > unread_since),
-    )
-    interviews = _count(
-        db,
-        _upcoming_query((func.count(Interview.id),), owner_id, now).where(
-            _interview_event_time() > unread_since
+        .where(
+            Interview.status == InterviewStatus.UPCOMING,
+            Interview.scheduled_at > now,
+            Interview.scheduled_at <= now + UPCOMING_WINDOW,
+            owner_filter(Interview.hr_id, owner_id),
+            owner_filter(Job.owner_id, owner_id),
         ),
     )
-    return applications + analyses + interviews
 
 
 def build_summary(
-    db: Session,
-    *,
-    owner_id: int | None,
-    seen_at: datetime | None,
-    now: datetime | None = None,
+    db: Session, *, user_id: int, owner_id: int | None, now: datetime | None = None
 ) -> NotificationSummary:
-    """Badge counts, unread count and recent events for one scope.
+    """Badge counts for the caller's scope plus their own inbox.
 
     ``owner_id`` is ``AccessScope.owner_id`` (``None`` = admin, organisation
-    wide); ``seen_at`` is the caller's ``notifications_seen_at``.
+    wide) and drives the sidebar badges, which always match what the
+    Applications and Interviews pages list. The inbox is always the caller's.
     """
     now = _as_utc(now) if now is not None else _utcnow()
-    seen_at = _as_utc(seen_at) if seen_at is not None else None
-    since = now - LOOKBACK
-    # Never opened (or opened long ago): everything in the window is unread.
-    unread_since = max(seen_at, since) if seen_at is not None else since
-
     new_applications_count = _count(
         db,
         select(func.count(Application.id))
@@ -274,58 +636,60 @@ def build_summary(
             Application.application_status == ApplicationStatus.NEW,
         ),
     )
-    upcoming_interviews_count = _count(
-        db, _upcoming_query((func.count(Interview.id),), owner_id, now)
-    )
-
-    events = (
-        _new_application_events(db, owner_id, since, seen_at)
-        + _analysis_events(db, owner_id, since, seen_at)
-        + _interview_events(db, owner_id, now, seen_at)
-    )
-    events.sort(
-        key=lambda item: (
-            item.occurred_at,
-            _TYPE_RANK[item.type],
-            item.interview_id or 0,
-            item.application_id,
-            item.id,
+    unread_count = _count(
+        db,
+        select(func.count(Notification.id)).where(
+            Notification.user_id == user_id,
+            Notification.read_at.is_(None),
+            Notification.type.in_(_KNOWN_TYPES),
         ),
-        reverse=True,
     )
-
+    page = list_page(db, user_id)
     return NotificationSummary(
         new_applications_count=new_applications_count,
-        upcoming_interviews_count=upcoming_interviews_count,
-        unread_count=_unread_count(db, owner_id, now, unread_since),
-        as_of=now - SEEN_SAFETY_MARGIN,
-        notifications=events[:RECENT_LIMIT],
+        upcoming_interviews_count=_upcoming_count(db, owner_id, now),
+        unread_count=unread_count,
+        notifications=page.notifications,
+        has_more=page.has_more,
     )
 
 
-def mark_seen(
-    db: Session, user_id: int, seen_until: datetime, *, now: datetime | None = None
-) -> datetime | None:
-    """Move ``user_id``'s read marker forward to ``seen_until``; return the stored value.
+# ---------------------------------------------------------------------------
+# Read state
+# ---------------------------------------------------------------------------
 
-    ``seen_until`` is capped at the server clock minus ``SEEN_SAFETY_MARGIN``
-    (a client cannot mark events that are still settling, or future ones, as
-    read) and only ever raises the marker. The update touches the caller's own
-    row only and commits; on failure nothing is stored and the error reaches
-    the caller, so the client never sees a false success.
+
+def mark_read(db: Session, user_id: int, notification_id: int) -> bool:
+    """Mark one of the user's notifications read; False when it is not theirs.
+
+    Idempotent: an already-read row keeps its first ``read_at``.
     """
-    now = _as_utc(now) if now is not None else _utcnow()
-    marker = min(_as_utc(seen_until), now - SEEN_SAFETY_MARGIN)
-    stored = db.execute(
-        update(User)
-        .where(User.id == user_id)
-        .values(
-            notifications_seen_at=func.greatest(
-                func.coalesce(User.notifications_seen_at, marker), marker
-            )
-        )
-        .returning(User.notifications_seen_at)
+    found = db.execute(
+        update(Notification)
+        .where(Notification.id == notification_id, Notification.user_id == user_id)
+        .values(read_at=func.coalesce(Notification.read_at, func.now()))
+        .returning(Notification.id)
         .execution_options(synchronize_session=False)
     ).scalar_one_or_none()
     db.commit()
-    return _as_utc(stored) if stored is not None else None
+    return found is not None
+
+
+def mark_all_read(db: Session, user_id: int, up_to_id: int) -> int:
+    """Mark the user's unread notifications up to ``up_to_id`` read; return how many.
+
+    The bound is the newest event the user was shown, so one that arrived
+    after the list was drawn stays unread.
+    """
+    result = db.execute(
+        update(Notification)
+        .where(
+            Notification.user_id == user_id,
+            Notification.read_at.is_(None),
+            Notification.id <= up_to_id,
+        )
+        .values(read_at=func.now())
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
+    return result.rowcount or 0
