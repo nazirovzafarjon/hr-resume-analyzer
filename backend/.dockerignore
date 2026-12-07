@@ -11,3 +11,7 @@ tests
 *.sha256
 uploads/*
 !uploads/.gitkeep
+
+# Celery beat runtime state from a local run: never bake it into the image
+celerybeat-schedule*
+celerybeat.pid
