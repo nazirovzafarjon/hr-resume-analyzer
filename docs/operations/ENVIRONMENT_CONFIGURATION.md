@@ -55,6 +55,9 @@ This document provides a comprehensive audit of all configuration variables acro
 | `RESEND_API_KEY` | 🔴 | **Mandatory** | `re_prod_xxxxxxxxxxxx` | API key from https://resend.com. |
 | `EMAIL_FROM` | 🟡 | **Verified Domain** | `noreply@yourcompany.com` | Must belong to a verified domain in Resend with SPF/DKIM configured. |
 | `EMAIL_FROM_NAME` | 🟢 | Optional | `YolLab Careers` | Display name in recipient inboxes. |
+| `RESEND_WEBHOOK_SECRET` | 🔴 | Recommended | `whsec_xxxxxxxx` | Signing secret of the Resend webhook to `https://<domain>/api/webhooks/resend` (events: delivered, bounced, complained). Marks bounced candidate emails and stops mailing those addresses. Empty = endpoint off (404). |
+| `CANDIDATE_EMAILS_PER_HR_PER_DAY` | 🟢 | Optional | `100` | How many "review started" emails one HR user may send to candidates in 24 hours. |
+| `CANDIDATE_TRACK_LINK_DAYS` / `CANDIDATE_OPTOUT_LINK_DAYS` | 🟢 | Optional | `180` / `365` | Lifetime of the track and opt-out links in candidate emails. |
 
 ### 2.5 Observability
 

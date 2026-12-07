@@ -178,6 +178,7 @@ export default function CandidateDetailsPage() {
           <ApplicationSourceBadges
             source={candidate.source}
             candidate_notified_at={candidate.candidate_notified_at}
+            candidate_notification={candidate.candidate_notification}
           />
           <Button variant="secondary" to={`/applications/${candidate.id}`}>
             {t("candidates.viewApplication") || "View Application"}

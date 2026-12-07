@@ -27,7 +27,7 @@ from app.core.metrics import PrometheusMiddleware, metrics_endpoint_response
 from app.core.migrations import prepare_schema
 from app.core.request_context import REQUEST_ID_HEADER, RequestContextMiddleware, request_id_from_scope
 from app.core.sentry import init_sentry
-from app.routers import admin, applications, auth, candidate, dashboard, exports, interviews, job_drafts, jobs, notifications, public, support, telegram, translations, users
+from app.routers import admin, applications, auth, candidate, candidate_email, dashboard, exports, interviews, job_drafts, jobs, notifications, public, support, telegram, translations, users
 from app.services.admin import errors as error_monitor
 from app.services.ai.job_analyzer import close_ai_client
 
@@ -360,6 +360,18 @@ def create_app() -> FastAPI:
         exports.router,
         prefix=f"{settings.API_PREFIX}",
         tags=["exports"],
+    )
+    # Links in candidate notification emails (signed tokens) and the Resend
+    # webhook that reports bounces (see routers/candidate_email.py).
+    app.include_router(
+        candidate_email.router,
+        prefix=f"{settings.API_PREFIX}/public/candidate-email",
+        tags=["candidate emails"],
+    )
+    app.include_router(
+        candidate_email.webhook_router,
+        prefix=f"{settings.API_PREFIX}/webhooks",
+        tags=["webhooks"],
     )
     # Candidate Portal: separate identity and tokens (see routers/candidate.py).
     app.include_router(

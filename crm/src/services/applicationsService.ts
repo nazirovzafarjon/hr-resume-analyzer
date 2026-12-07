@@ -186,6 +186,8 @@ export type CvConfirmInput = {
   email: string;
   phone: string;
   years_of_experience: number | null;
+  /** Email the candidate that HR started reviewing the CV (default on server: true). */
+  notify_candidate?: boolean;
 };
 
 /** Upload a CV for a vacancy and get the AI draft back (no application yet). */
@@ -200,11 +202,19 @@ export async function parseCv(jobId: number, file: File): Promise<CvDraft> {
   });
 }
 
-/** Save a reviewed CV draft as an application (the candidate is not contacted). */
+/** Save a reviewed CV draft as an application (and, if asked, email the candidate). */
 export async function createApplicationFromCv(input: CvConfirmInput): Promise<CandidateDetail> {
   return apiRequest<CandidateDetail>("/applications/from-cv", {
     method: "POST",
     body: input,
+    auth: true,
+  });
+}
+
+/** Send the "review started" email for an HR upload that was not notified yet. */
+export async function notifyCandidate(id: number): Promise<CandidateDetail> {
+  return apiRequest<CandidateDetail>(`/applications/${id}/notify-candidate`, {
+    method: "POST",
     auth: true,
   });
 }

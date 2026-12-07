@@ -42,6 +42,7 @@ export default function JobForm({
       : [],
   );
   const [description, setDescription] = useState(initial?.description ?? "");
+  const [hideCompany, setHideCompany] = useState(initial?.hide_company_in_emails ?? false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [saving, setSaving] = useState(false);
 
@@ -50,7 +51,8 @@ export default function JobForm({
     position !== (initial?.position ?? "") ||
     experience !== (initial?.required_experience ?? "") ||
     skills.join(", ") !== (initial?.required_skills ?? "") ||
-    description !== (initial?.description ?? "");
+    description !== (initial?.description ?? "") ||
+    hideCompany !== (initial?.hide_company_in_emails ?? false);
 
   useEffect(() => {
     onDirtyChange?.(isDirty);
@@ -75,6 +77,7 @@ export default function JobForm({
         required_experience: experience.trim(),
         required_skills: skills.join(", "),
         description: description.trim(),
+        hide_company_in_emails: hideCompany,
       });
     } finally {
       setSaving(false);
@@ -131,6 +134,19 @@ export default function JobForm({
         hint={t("jobs.optional")}
         disabled={saving}
       />
+
+      <div className="field">
+        <label className="toggle-row">
+          <input
+            type="checkbox"
+            checked={hideCompany}
+            disabled={saving}
+            onChange={(event) => setHideCompany(event.target.checked)}
+          />
+          {t("jobs.hideCompanyInEmails")}
+        </label>
+        <p className="field-hint">{t("jobs.hideCompanyInEmailsHint")}</p>
+      </div>
 
       <div className="job-form-actions">
         <BackButton

@@ -89,6 +89,14 @@ class Settings(BaseSettings):
     # Give the Resend API this long to answer before giving up, in seconds.
     # Kept short because registration sends synchronously inside the request.
     EMAIL_REQUEST_TIMEOUT: int = 10
+    # Candidate notification emails (HR uploaded a CV): how many one HR user
+    # may send in 24 hours, and how long the links in them work.
+    CANDIDATE_EMAILS_PER_HR_PER_DAY: int = Field(default=100, ge=0, le=10000)
+    CANDIDATE_TRACK_LINK_DAYS: int = Field(default=180, ge=1, le=730)
+    CANDIDATE_OPTOUT_LINK_DAYS: int = Field(default=365, ge=1, le=1825)
+    # Signing secret of the Resend webhook (``whsec_...``) that reports bounces
+    # and spam complaints. Empty = the webhook endpoint is off (404).
+    RESEND_WEBHOOK_SECRET: str = ""
 
     # Google OAuth 2.0 (Sign in with Google)
     # Client ID/secret from the Google Cloud Console. The redirect URI is the

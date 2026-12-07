@@ -22,7 +22,12 @@ from sqlalchemy.orm import Session
 
 from app.crud import application as application_crud
 from app.crud import interview as interview_crud
-from app.models.application import AnalysisStatus, Application, ApplicationStatus
+from app.models.application import (
+    SOURCE_HR_UPLOAD,
+    AnalysisStatus,
+    Application,
+    ApplicationStatus,
+)
 from app.models.candidate_account import CandidateAccount
 from app.models.interview import Interview, InterviewStatus
 from app.schemas.candidate import (
@@ -48,6 +53,15 @@ _FINAL_OUTCOME = {
     ApplicationStatus.REJECTED: "rejected",
     ApplicationStatus.WITHDRAWN: "withdrawn",
 }
+
+
+def candidate_may_download_resume(application: Application) -> bool:
+    """The candidate may download the CV they sent themself.
+
+    Not a CV HR uploaded: the account got the application by proving it owns
+    the email address HR typed, which says nothing about who wrote the CV.
+    """
+    return bool(application.resume_path) and application.source != SOURCE_HR_UPLOAD
 
 
 def _aware(value: datetime | None) -> datetime | None:
@@ -317,7 +331,7 @@ def application_detail(application: Application) -> CandidateApplicationDetail:
             required_skills=job.required_skills,
             required_experience=job.required_experience,
         ),
-        has_resume=bool(application.resume_path),
+        has_resume=candidate_may_download_resume(application),
         answers=_answers(application),
         analysis=ai_feedback(application),
         timeline=timeline(application),

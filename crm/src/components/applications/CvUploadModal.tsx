@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { BellOff, FileUp } from "lucide-react";
+import { FileUp, Mail } from "lucide-react";
 import Modal from "../ui/Modal";
 import Button from "../ui/Button";
 import Select from "../forms/Select";
@@ -63,8 +63,8 @@ function parseYears(raw: string): number | null | undefined {
 
 /**
  * HR uploads a candidate's CV: pick the vacancy and file, AI fills a draft,
- * HR checks the yellow fields and saves. Nothing is created before Save, and
- * the candidate is not contacted.
+ * HR checks the yellow fields and saves. Nothing is created before Save. On
+ * Save the candidate gets the "review started" email unless HR unticks it.
  */
 export default function CvUploadModal({ onClose, jobs, defaultJobId, onSaved }: Props) {
   const { t } = useLanguage();
@@ -83,6 +83,7 @@ export default function CvUploadModal({ onClose, jobs, defaultJobId, onSaved }: 
   const [busy, setBusy] = useState<"read" | "save" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof Values, string>>>({});
+  const [notifyCandidate, setNotifyCandidate] = useState(true);
 
   function pickFile(next: File | null) {
     setError(null);
@@ -146,6 +147,7 @@ export default function CvUploadModal({ onClose, jobs, defaultJobId, onSaved }: 
         email: values.email.trim(),
         phone: values.phone.trim(),
         years_of_experience: years ?? null,
+        notify_candidate: notifyCandidate && values.email.trim() !== "",
       });
       onSaved(saved);
     } catch (err) {
@@ -167,6 +169,7 @@ export default function CvUploadModal({ onClose, jobs, defaultJobId, onSaved }: 
   const fieldHint = (field: CvDraftField, extra?: string) =>
     [unsure.has(field) ? c("unsure") : null, extra].filter(Boolean).join(" · ") || undefined;
 
+  const hasEmail = values.email.trim() !== "";
   const emailNote =
     draft && values.email.trim() === draft.email ? EMAIL_MESSAGE[draft.email_status] : undefined;
 
@@ -340,10 +343,21 @@ export default function CvUploadModal({ onClose, jobs, defaultJobId, onSaved }: 
             )}
           </FormField>
 
-          <p className="cv-upload-note">
-            <BellOff size={16} aria-hidden="true" />
-            {c("notNotifiedNote")}
-          </p>
+          <div className="cv-upload-notify">
+            <label className="toggle-row">
+              <input
+                type="checkbox"
+                checked={notifyCandidate && hasEmail}
+                disabled={!hasEmail || busy !== null}
+                onChange={(event) => setNotifyCandidate(event.target.checked)}
+              />
+              <Mail size={16} aria-hidden="true" />
+              {c("notifyCandidate")}
+            </label>
+            <p className="field-hint">
+              {hasEmail ? (notifyCandidate ? c("notifyHint") : c("notifyOffHint")) : c("notifyNoEmail")}
+            </p>
+          </div>
           <p className="field-hint">{c("fullCheckHint")}</p>
         </form>
       )}
