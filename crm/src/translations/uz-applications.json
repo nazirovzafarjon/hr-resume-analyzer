@@ -122,6 +122,12 @@
     "resumeFileType": "{type} fayl",
     "searchPlaceholder": "Ism, email yoki ish bo'yicha qidirish…",
     "submittedAnswersSubtitle": "Nomzodning ochiq ariza shaklidagi javoblari.",
+    "profileLinks": {
+      "title": "Nomzod havolalari",
+      "unverified": "Bu havolalarni nomzod kiritgan, ular tekshirilmagan.",
+      "portfolio": "Portfolio",
+      "opensInNewTab": "{name} (yangi oynada ochiladi)"
+    },
     "recommendationDesc": {
       "strong_hire": "Ish talablariga juda yaxshi mos, ko'nikmalar keng qamrab olingan.",
       "hire": "Lavozimning asosiy talablariga javob beradi.",
@@ -207,6 +213,8 @@
       "number": "Son kiriting.",
       "date": "To'g'ri sanani kiriting.",
       "url": "http:// yoki https:// bilan boshlanadigan havola kiriting.",
+      "githubUrl": "GitHub profilingiz havolasini kiriting, masalan https://github.com/username.",
+      "linkedinUrl": "LinkedIn profilingiz havolasini kiriting, masalan https://www.linkedin.com/in/username.",
       "phone": "To'g'ri telefon raqamini kiriting, masalan +998 90 123 45 67.",
       "option": "Mavjud variantlardan birini tanlang.",
       "tooLong": "{max} ta belgidan oshmasin.",

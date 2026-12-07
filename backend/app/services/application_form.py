@@ -40,6 +40,7 @@ from app.schemas.application_form import (
 )
 from app.schemas.application import ApplicationCreate
 from app.services import job as job_service
+from app.services import profile_links
 
 logger = logging.getLogger(__name__)
 
@@ -231,7 +232,16 @@ def default_suggestion_fields() -> list[dict[str, Any]]:
                 "description": "PDF, DOC, DOCX or TXT (max 10MB).",
             },
             {"label": "Years of experience", "type": "number", "required": False},
-            {"label": "Portfolio or LinkedIn URL", "type": "url", "required": False},
+            *(
+                {
+                    "key": key,
+                    "label": label,
+                    "type": "url",
+                    "required": False,
+                    "description": description,
+                }
+                for key, (label, description) in profile_links.FIELD_TEXT["en"].items()
+            ),
         ]
     )
 
@@ -381,6 +391,16 @@ def _validate_field_value(
         return text
     if field_type == "url":
         text = _validate_text(field, value)
+        key = field.get("key", "")
+        if text and profile_links.is_profile_link_key(key):
+            # Stored as the rebuilt canonical link, never as typed: HR opens
+            # it from a button.
+            link = profile_links.normalise_profile_link(key, text)
+            if link is None:
+                raise SubmissionValidationError(
+                    f"\"{label}\" must be {profile_links.profile_link_example(key)}."
+                )
+            return link
         if text and not _URL_RE.match(text):
             raise SubmissionValidationError(
                 f"\"{label}\" must be a URL starting with http:// or https://."

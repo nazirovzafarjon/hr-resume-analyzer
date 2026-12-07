@@ -25,6 +25,7 @@ from pydantic import ValidationError
 from app.core.config import settings
 from app.schemas.application_form import normalise_application_fields
 from app.schemas.job import JobAIAnalysisResult
+from app.services.profile_links import with_profile_link_fields
 
 logger = logging.getLogger(__name__)
 
@@ -1265,5 +1266,14 @@ async def analyze_vacancy(
                     cfg["model"],
                     form_language,
                 )
+
+    # The GitHub and LinkedIn questions come from us, not from the prompt:
+    # added after any translation (they are already in the form language),
+    # and only to a usable suggestion, since without one the CRM's own
+    # starter set (which has them too) is used.
+    if result.application_fields:
+        result.application_fields = with_profile_link_fields(
+            result.application_fields, form_language
+        )
 
     return result

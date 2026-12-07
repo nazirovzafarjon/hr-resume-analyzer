@@ -122,6 +122,12 @@
     "resumeFileType": "{type} file",
     "searchPlaceholder": "Search by name, email or job…",
     "submittedAnswersSubtitle": "Answers the applicant entered in the public application form.",
+    "profileLinks": {
+      "title": "Candidate links",
+      "unverified": "The candidate entered these links; they are not verified.",
+      "portfolio": "Portfolio",
+      "opensInNewTab": "{name} (opens in a new tab)"
+    },
     "recommendationDesc": {
       "strong_hire": "Excellent alignment with the job requirements and strong skill coverage.",
       "hire": "Meets the core requirements for this position.",
@@ -207,6 +213,8 @@
       "number": "Enter a number.",
       "date": "Enter a valid date.",
       "url": "Enter a link that starts with http:// or https://.",
+      "githubUrl": "Enter your GitHub profile link, like https://github.com/username.",
+      "linkedinUrl": "Enter your LinkedIn profile link, like https://www.linkedin.com/in/username.",
       "phone": "Enter a valid phone number, like +998 90 123 45 67.",
       "option": "Choose one of the available options.",
       "tooLong": "Use at most {max} characters.",

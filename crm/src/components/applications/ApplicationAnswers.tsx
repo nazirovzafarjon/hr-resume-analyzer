@@ -2,6 +2,13 @@ import type { ReactNode } from "react";
 import { FileText } from "lucide-react";
 import { useLanguage } from "../../contexts/LanguageContext";
 import type { ApplicantAnswer } from "../../types/candidate";
+import {
+  GITHUB_KEY,
+  LINKEDIN_KEY,
+  normaliseGithubUrl,
+  normaliseLinkedinUrl,
+  safeWebLink,
+} from "../../utils/profileLinks";
 
 type ApplicationAnswersProps = {
   answers: ApplicantAnswer[];
@@ -27,8 +34,12 @@ const SYSTEM_FIELD_KEY_MAP: Record<string, string> = {
   experience: "common.years_of_experience",
   portfolio_or_linkedin_url: "common.portfolio_url",
   "portfolio or linkedin url": "common.portfolio_url",
-  portfolio: "common.portfolio_url",
-  linkedin: "common.portfolio_url",
+  portfolio_url: "common.portfolio_link",
+  portfolio: "common.portfolio_link",
+  github_url: "common.github_profile",
+  github: "common.github_profile",
+  linkedin_url: "common.linkedin_profile",
+  linkedin: "common.linkedin_profile",
   cover_letter: "common.cover_letter",
   "cover letter": "common.cover_letter",
   location: "common.location",
@@ -111,6 +122,30 @@ export default function ApplicationAnswers({ answers, fileAction }: ApplicationA
           {fileAction}
         </span>
       );
+    }
+    if (answer.type === "url" && typeof answer.value === "string" && answer.value.trim()) {
+      // Clickable only when it is a plain web link (never javascript:, data:,
+      // ...), and a GitHub/LinkedIn answer only when it is the real site.
+      const key = (answer.key || "").trim().toLowerCase();
+      const href =
+        key === GITHUB_KEY
+          ? normaliseGithubUrl(answer.value)
+          : key === LINKEDIN_KEY
+            ? normaliseLinkedinUrl(answer.value)
+            : safeWebLink(answer.value);
+      if (href) {
+        return (
+          <a
+            className="answer-link"
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            referrerPolicy="no-referrer"
+          >
+            {answer.value.trim()}
+          </a>
+        );
+      }
     }
     return formatAnswer(answer.value);
   }

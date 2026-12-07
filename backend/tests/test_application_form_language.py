@@ -264,11 +264,17 @@ class TestTranslatingAWrongLanguageAnswer:
         assert result.description == RU_TEXT
         assert result.required_experience == "Опыт не менее 2 лет"
         fields = result.application_fields
-        assert [f["key"] for f in fields] == ["full_name", "email", "channel"]
-        assert [f["type"] for f in fields] == ["text", "email", "select"]
-        assert [f["label"] for f in fields] == [f["label"] for f in RU_FIELDS]
+        assert [f["key"] for f in fields] == [
+            "full_name", "email", "channel", "github_url", "linkedin_url"
+        ]
+        assert [f["type"] for f in fields] == ["text", "email", "select", "url", "url"]
+        assert [f["label"] for f in fields[:3]] == [f["label"] for f in RU_FIELDS]
         assert fields[2]["options"] == RU_FIELDS[2]["options"]
         assert fields[0]["required"] is True
+        # The profile questions are ours, in the form language, and were never
+        # part of the translation request.
+        assert [f["label"] for f in fields[3:]] == ["Профиль GitHub", "Профиль LinkedIn"]
+        assert "GitHub" not in _sent_prompt(client, 1)
 
     def test_answer_already_in_the_form_language_costs_one_call(self):
         ru_answer = dict(RU_TRANSLATION, company_name="FERZO.UZ", application_fields=RU_FIELDS)
@@ -289,7 +295,7 @@ class TestTranslatingAWrongLanguageAnswer:
         result, _ = _analyze(_reply(UZ_ANSWER), _reply(reshaped))
 
         assert result.position == "Маркетолог и SMM-специалист"
-        assert [f["label"] for f in result.application_fields] == [
+        assert [f["label"] for f in result.application_fields[:3]] == [
             f["label"] for f in UZ_ANSWER["application_fields"]
         ]
 

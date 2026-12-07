@@ -12,6 +12,13 @@ import type {
   FormLanguage,
 } from "../types/applicationForm";
 import { FIELD_TYPE_REGISTRY, isOptionFieldType } from "./fieldTypes";
+import {
+  GITHUB_KEY,
+  LINKEDIN_KEY,
+  PORTFOLIO_KEY,
+  normaliseGithubUrl,
+  normaliseLinkedinUrl,
+} from "./profileLinks";
 import { isValidEmail } from "./validate";
 
 const MAX_FIELDS = 50;
@@ -71,14 +78,18 @@ const DEFAULT_FIELDS: Array<Pick<ApplicationFieldDef, "key" | "type" | "required
   { key: "phone", type: "phone", required: false },
   { key: "resume", type: "file", required: true },
   { key: "years_of_experience", type: "number", required: false },
-  { key: "portfolio_or_linkedin_url", type: "url", required: false },
+  { key: GITHUB_KEY, type: "url", required: false },
+  { key: LINKEDIN_KEY, type: "url", required: false },
+  { key: PORTFOLIO_KEY, type: "url", required: false },
 ];
 
 /**
  * Starter question texts in every form language. They are form *data* in the
  * language HR chose for the form, not interface text, so they live here and
  * not in the interface translations (`t()` only reads the current UI
- * language). Labels use the same wording as `common.full_name` & co.
+ * language). Labels use the same wording as `common.full_name` & co. The
+ * profile-link texts match the backend's `app/services/profile_links.py`,
+ * which adds the same questions to AI suggestions.
  */
 const DEFAULT_FIELD_TEXT: Record<FormLanguage, Record<string, DefaultFieldText>> = {
   en: {
@@ -87,7 +98,12 @@ const DEFAULT_FIELD_TEXT: Record<FormLanguage, Record<string, DefaultFieldText>>
     phone: { label: "Phone", description: "" },
     resume: { label: "Resume", description: "PDF, DOC, DOCX or TXT (max 10MB)." },
     years_of_experience: { label: "Years of experience", description: "" },
-    portfolio_or_linkedin_url: { label: "Portfolio or LinkedIn URL", description: "" },
+    github_url: { label: "GitHub profile", description: "For example: https://github.com/username" },
+    linkedin_url: {
+      label: "LinkedIn profile",
+      description: "For example: https://www.linkedin.com/in/username",
+    },
+    portfolio_url: { label: "Portfolio link", description: "" },
   },
   uz: {
     full_name: { label: "To'liq ism", description: "Ismingiz va familiyangiz." },
@@ -95,7 +111,12 @@ const DEFAULT_FIELD_TEXT: Record<FormLanguage, Record<string, DefaultFieldText>>
     phone: { label: "Telefon raqami", description: "" },
     resume: { label: "Rezyume", description: "PDF, DOC, DOCX yoki TXT (10 MB gacha)." },
     years_of_experience: { label: "Ish tajribasi (yil)", description: "" },
-    portfolio_or_linkedin_url: { label: "Portfolio yoki LinkedIn havolasi", description: "" },
+    github_url: { label: "GitHub profili", description: "Masalan: https://github.com/username" },
+    linkedin_url: {
+      label: "LinkedIn profili",
+      description: "Masalan: https://www.linkedin.com/in/username",
+    },
+    portfolio_url: { label: "Portfolio havolasi", description: "" },
   },
   kiril: {
     full_name: { label: "Тўлиқ исм", description: "Исмингиз ва фамилиянгиз." },
@@ -103,7 +124,12 @@ const DEFAULT_FIELD_TEXT: Record<FormLanguage, Record<string, DefaultFieldText>>
     phone: { label: "Телефон рақами", description: "" },
     resume: { label: "Резюме", description: "PDF, DOC, DOCX ёки TXT (10 МБ гача)." },
     years_of_experience: { label: "Иш тажрибаси (йил)", description: "" },
-    portfolio_or_linkedin_url: { label: "Портфолио ёки LinkedIn ҳаволаси", description: "" },
+    github_url: { label: "GitHub профили", description: "Масалан: https://github.com/username" },
+    linkedin_url: {
+      label: "LinkedIn профили",
+      description: "Масалан: https://www.linkedin.com/in/username",
+    },
+    portfolio_url: { label: "Портфолио ҳаволаси", description: "" },
   },
   ru: {
     full_name: { label: "Полное имя", description: "Ваши имя и фамилия." },
@@ -111,7 +137,12 @@ const DEFAULT_FIELD_TEXT: Record<FormLanguage, Record<string, DefaultFieldText>>
     phone: { label: "Номер телефона", description: "" },
     resume: { label: "Резюме", description: "PDF, DOC, DOCX или TXT (до 10 МБ)." },
     years_of_experience: { label: "Опыт работы (лет)", description: "" },
-    portfolio_or_linkedin_url: { label: "Портфолио или ссылка на LinkedIn", description: "" },
+    github_url: { label: "Профиль GitHub", description: "Например: https://github.com/username" },
+    linkedin_url: {
+      label: "Профиль LinkedIn",
+      description: "Например: https://www.linkedin.com/in/username",
+    },
+    portfolio_url: { label: "Ссылка на портфолио", description: "" },
   },
 };
 
@@ -309,7 +340,15 @@ export function validateApplicationValues(
         if (!DATE_PATTERN.test(String(value))) errors[field.id] = t("apply.errors.date");
         break;
       case "url":
-        if (!URL_PATTERN.test(String(value).trim())) errors[field.id] = t("apply.errors.url");
+        // Profile links may be typed without https:// (the backend adds it)
+        // but must point at the real site.
+        if (field.key === GITHUB_KEY) {
+          if (!normaliseGithubUrl(String(value))) errors[field.id] = t("apply.errors.githubUrl");
+        } else if (field.key === LINKEDIN_KEY) {
+          if (!normaliseLinkedinUrl(String(value))) errors[field.id] = t("apply.errors.linkedinUrl");
+        } else if (!URL_PATTERN.test(String(value).trim())) {
+          errors[field.id] = t("apply.errors.url");
+        }
         break;
       case "phone":
         if (!PHONE_PATTERN.test(String(value).trim())) errors[field.id] = t("apply.errors.phone");

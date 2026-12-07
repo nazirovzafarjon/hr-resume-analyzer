@@ -32,6 +32,7 @@ from app.services.ai import monitoring as ai_monitoring
 from app.services.ai import provider as ai_provider_service
 from app.services import audit
 from app.services.ai.job_analyzer import AIServiceError
+from app.services.profile_links import PROFILE_LINK_KEYS
 from app.services.resume_text import extract_resume_text
 
 logger = logging.getLogger(__name__)
@@ -102,6 +103,11 @@ def build_form_answers(application: Application) -> str:
     custom questions), never only name/email/phone. Applications recorded
     manually by HR have no stored answers, so their identity fields are used
     instead.
+
+    The GitHub and LinkedIn profile links are left out: they are for HR to
+    look the candidate up, not something the AI can judge (it cannot open
+    them), and a candidate-chosen URL is one more place to smuggle
+    instructions into the prompt.
     """
     response = application.application_response
     answers = (response.responses if response is not None else None) or []
@@ -109,6 +115,8 @@ def build_form_answers(application: Application) -> str:
     lines: list[str] = []
     for answer in answers:
         if not isinstance(answer, dict):
+            continue
+        if answer.get("key") in PROFILE_LINK_KEYS:
             continue
         label = str(answer.get("label") or answer.get("key") or "").strip()
         value = answer.get("value")
