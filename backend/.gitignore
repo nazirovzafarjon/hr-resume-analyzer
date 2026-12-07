@@ -21,3 +21,7 @@ build/
 
 # Uploaded files (profile images) - runtime data, never versioned
 uploads/
+
+# Celery beat: local schedule state (runtime data, written next to the app)
+celerybeat-schedule*
+celerybeat.pid
