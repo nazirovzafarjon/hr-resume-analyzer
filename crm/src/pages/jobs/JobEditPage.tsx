@@ -115,6 +115,7 @@ export default function JobEditPage() {
             required_experience: job.required_experience,
             required_skills: job.required_skills,
             description: job.description,
+            hide_company_in_emails: job.hide_company_in_emails ?? false,
           }}
           onSubmit={async (input) => {
             try {

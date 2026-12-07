@@ -276,7 +276,11 @@ function buildColumns(t: (key: string) => string): TableColumn<Candidate>[] {
           <div className="table-secondary">{app.email}</div>
           {app.source === "hr_upload" && (
             <div className="table-badges">
-              <ApplicationSourceBadges source={app.source} candidate_notified_at={app.candidate_notified_at} />
+              <ApplicationSourceBadges
+                source={app.source}
+                candidate_notified_at={app.candidate_notified_at}
+                candidate_notification={app.candidate_notification}
+              />
             </div>
           )}
         </div>

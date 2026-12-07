@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import CvUploadModal from "./CvUploadModal";
-import { CV_MAX_BYTES, cvFileProblem } from "../../utils/cvUpload";
+import { CV_MAX_BYTES, canNotifyCandidate, cvFileProblem } from "../../utils/cvUpload";
 import ApplicationSourceBadges from "./ApplicationSourceBadges";
 import {
   createApplicationFromCv,
@@ -10,7 +10,7 @@ import {
 } from "../../services/applicationsService";
 import { ApiError } from "../../utils/apiError";
 import { renderWithProviders } from "../../test/utils";
-import type { CandidateDetail } from "../../types/candidate";
+import type { CandidateDetail, CandidateNotificationStatus } from "../../types/candidate";
 import type { JobInput } from "../../types/job";
 
 vi.mock("../../services/applicationsService", () => ({
@@ -77,10 +77,12 @@ describe("CvUploadModal", () => {
 
     expect(parse).toHaveBeenCalledWith(3, expect.any(File));
     expect((screen.getByLabelText(/Full name/) as HTMLInputElement).value).toBe("Aziz Karimov");
-    expect((screen.getByLabelText(/Email/) as HTMLInputElement).value).toBe("aziz@example.com");
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("aziz@example.com");
     expect(screen.getByText("AI read the CV. 0.5 of a free CV check was used.")).toBeTruthy();
     expect(screen.getByText(/Also in the CV: aziz.k@mail.uz/)).toBeTruthy();
-    expect(screen.getByText("The candidate is not notified automatically.")).toBeTruthy();
+    const notifyBox = screen.getByLabelText("Email the candidate") as HTMLInputElement;
+    expect(notifyBox.checked).toBe(true);
+    expect(screen.getByText(/the candidate gets an email that their CV is being reviewed/)).toBeTruthy();
     // Only the field the server was unsure about is highlighted.
     const years = screen.getByLabelText(/Years of experience/) as HTMLInputElement;
     expect(years.className).toContain("field-input--unsure");
@@ -105,7 +107,31 @@ describe("CvUploadModal", () => {
       email: "aziz@example.com",
       phone: "+998 90 123 45 67",
       years_of_experience: 6.5,
+      notify_candidate: true,
     });
+  });
+
+  it("lets HR save without emailing the candidate", async () => {
+    confirm.mockResolvedValue({ id: 42 } as CandidateDetail);
+    renderModal();
+    await readDraft();
+
+    fireEvent.click(screen.getByLabelText("Email the candidate"));
+    expect(screen.getByText(/You can send the email later/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save application" }));
+
+    await waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(confirm.mock.calls[0][0].notify_candidate).toBe(false);
+  });
+
+  it("cannot email a candidate without an address", async () => {
+    renderModal();
+    await readDraft({ ...DRAFT, email: "", email_status: "missing", email_options: [] });
+
+    const notifyBox = screen.getByLabelText("Email the candidate") as HTMLInputElement;
+    expect(notifyBox.disabled).toBe(true);
+    expect(notifyBox.checked).toBe(false);
+    expect(screen.getByText("No email, so the candidate cannot be told.")).toBeTruthy();
   });
 
   it("needs a name and a sensible number of years", async () => {
@@ -192,6 +218,25 @@ describe("CvUploadModal", () => {
   });
 });
 
+describe("canNotifyCandidate", () => {
+  const base = { source: "hr_upload" as const, email: "a@example.com" };
+  const info = (status: CandidateNotificationStatus) => ({ email: "a@example.com", language: "uz", status });
+
+  it("allows a first email and a retry after a failure or skip", () => {
+    expect(canNotifyCandidate({ ...base, candidate_notification: null })).toBe(true);
+    expect(canNotifyCandidate({ ...base, candidate_notification: info("failed") })).toBe(true);
+    expect(canNotifyCandidate({ ...base, candidate_notification: info("skipped") })).toBe(true);
+  });
+
+  it("never emails twice, against a refusal, or without an address", () => {
+    for (const status of ["queued", "sent", "delivered", "bounced", "not_me", "opted_out"] as const) {
+      expect(canNotifyCandidate({ ...base, candidate_notification: info(status) })).toBe(false);
+    }
+    expect(canNotifyCandidate({ ...base, email: " " })).toBe(false);
+    expect(canNotifyCandidate({ source: "form", email: "a@example.com" })).toBe(false);
+  });
+});
+
 describe("cvFileProblem", () => {
   it("checks type and size", () => {
     expect(cvFileProblem(pdf("CV.PDF"))).toBeNull();
@@ -206,6 +251,41 @@ describe("ApplicationSourceBadges", () => {
     renderWithProviders(<ApplicationSourceBadges source="hr_upload" candidate_notified_at={null} />);
     expect(screen.getByText("Uploaded by HR")).toBeTruthy();
     expect(screen.getByText("Candidate not notified")).toBeTruthy();
+  });
+
+  it("shows what happened to the candidate email", () => {
+    const notification = { email: "a@example.com", language: "uz" };
+    const { unmount } = renderWithProviders(
+      <ApplicationSourceBadges
+        source="hr_upload"
+        candidate_notified_at="2026-12-07T10:00:00Z"
+        candidate_notification={{ ...notification, status: "delivered" }}
+      />,
+    );
+    expect(screen.getByText("Email delivered")).toBeTruthy();
+    expect(screen.queryByText("Candidate not notified")).toBeNull();
+    unmount();
+
+    renderWithProviders(
+      <ApplicationSourceBadges
+        source="hr_upload"
+        candidate_notification={{ ...notification, status: "skipped", reason: "daily_limit" }}
+      />,
+    );
+    const badge = screen.getByText("Email not sent");
+    expect(badge.closest("[title]")?.getAttribute("title")).toBe(
+      "Today's limit of candidate emails is used up. Try again tomorrow.",
+    );
+  });
+
+  it("tells HR when the address was wrong", () => {
+    renderWithProviders(
+      <ApplicationSourceBadges
+        source="hr_upload"
+        candidate_notification={{ email: "a@example.com", language: "uz", status: "not_me" }}
+      />,
+    );
+    expect(screen.getByText("Candidate: not me")).toBeTruthy();
   });
 
   it("drops the warning once the candidate was notified", () => {

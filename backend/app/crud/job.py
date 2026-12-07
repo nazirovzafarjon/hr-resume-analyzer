@@ -69,6 +69,8 @@ def get_recent_jobs(db: Session, owner_id: int | None, limit: int = 5) -> list[J
 def update_job(db: Session, job: Job, payload: JobUpdate) -> Job:
     """Apply the submitted updates to a job and return the refreshed instance."""
     for field, value in payload.model_dump(exclude_unset=True).items():
+        if field == "hide_company_in_emails" and value is None:
+            continue  # A flag: null means "leave it".
         setattr(job, field, value)
     db.commit()
     db.refresh(job)

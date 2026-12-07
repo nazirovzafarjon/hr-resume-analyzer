@@ -6,7 +6,7 @@ Initial structure only.
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func, UUID
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, func, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -30,6 +30,11 @@ class Job(Base):
     required_skills: Mapped[str] = mapped_column(Text, default="")
     required_experience: Mapped[str] = mapped_column(String(255), default="")
     leads_count: Mapped[int] = mapped_column(Integer, default=0)
+    # Emails to candidates (HR uploaded their CV) say "a company" instead of
+    # the company name, e.g. for a confidential search.
+    hide_company_in_emails: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

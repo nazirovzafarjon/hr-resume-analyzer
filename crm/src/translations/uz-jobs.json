@@ -162,7 +162,9 @@
       "aiHint": "Ixtiyoriy. Tavsif faylini yuklang yoki AIga qo'shimcha ko'rsatma bering.",
       "formLanguage": "Ariza shakli tili",
       "formLanguageHint": "Nomzodlar ariza shaklini qaysi tilda ko'rsin? AI vakansiya ma'lumotlari va savollarni shu tilda yozadi, ariza sahifasi ham shu tilda ochiladi."
-    }
+    },
+    "hideCompanyInEmails": "Nomzodlarga yuboriladigan emailda kompaniya nomini ko'rsatmaslik",
+    "hideCompanyInEmailsHint": "HR yuklagan CV egasiga boradigan xatda «Bir kompaniyaning HR jamoasi» deb yoziladi."
   },
   "applicationForm": {
     "builderTitle": "Ariza shaklini ko'rib chiqish",
