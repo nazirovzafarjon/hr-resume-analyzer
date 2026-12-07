@@ -22,6 +22,7 @@ sys.path.insert(0, "/app")
 from app.core.database import SessionLocal  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.models.application import (  # noqa: E402
+    SOURCE_HR_UPLOAD,
     AnalysisStatus,
     Application,
     ApplicationStatus,
@@ -32,7 +33,11 @@ from app.models.application_form import ApplicationForm, ApplicationResponse  # 
 from app.models.application_status_history import ApplicationStatusHistory  # noqa: E402
 from app.models.interview import Interview, InterviewStatus  # noqa: E402
 from app.models.job import Job  # noqa: E402
+from app.models.job_draft import JobDraft  # noqa: E402
+from app.models.notification import Notification  # noqa: E402
 from app.models.user import User  # noqa: E402
+from app.schemas.job_draft import JobDraftData  # noqa: E402
+from app.schemas.notifications import NotificationType  # noqa: E402
 from reportlab import rl_config  # noqa: E402
 from reportlab.lib.pagesizes import A4  # noqa: E402
 from reportlab.pdfgen import canvas  # noqa: E402
@@ -42,7 +47,7 @@ from reportlab.pdfgen import canvas  # noqa: E402
 rl_config.useA85 = 0
 
 DEMO_EMAIL = os.environ.get("DEMO_EMAIL", "demo@yollab.uz")
-DEMO_PASSWORD = os.environ["DEMO_PASSWORD"]
+DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "")
 COMPANY = "Navo Digital"
 UPLOAD_DIR = Path(os.environ.get("UPLOAD_DIR", "/app/uploads"))
 TASHKENT = timedelta(hours=5)
@@ -312,7 +317,7 @@ def write_resume_pdf(path: Path, cand: dict, job: dict) -> None:
         y -= 10
 
     section("Qisqacha", [f"{cand['years']} yillik tajriba. {job['position']} lavozimiga da'vogar."])
-    section("Ish tajribasi", [
+    section("Ish tajribasi", cand.get("history") or [
         f"{cand['company']} — {job['position'].split(' (')[0]} ({NOW.year - cand['years']} – hozir)",
         *[f"- {s}" for s in cand["strengths"][:3]],
     ])
@@ -336,9 +341,18 @@ def form_fields() -> list[dict]:
         fld(4, "years_of_experience", "Tajriba (yil)", "number", True),
         fld(5, "work_format", "Qaysi formatda ishlashni xohlaysiz?", "select", True, "",
             ["Ofisda", "Gibrid", "Masofaviy"]),
-        fld(6, "portfolio_or_linkedin_url", "Portfolio yoki LinkedIn", "url", False),
-        fld(7, "motivation", "Nega aynan Navo Digital?", "textarea", False),
+        fld(6, "github_url", "GitHub profili", "url", False, "Masalan: https://github.com/username"),
+        fld(7, "linkedin_url", "LinkedIn profili", "url", False, "Masalan: https://www.linkedin.com/in/username"),
+        fld(8, "motivation", "Nega aynan Navo Digital?", "textarea", False),
     ]
+
+
+def handle(email: str) -> str:
+    return email.split("@")[0].replace(".", "-")
+
+
+# Jobs whose candidates usually share a GitHub profile.
+GITHUB_JOBS = {"python", "frontend", "design"}
 
 
 MOTIVATIONS = [
@@ -366,6 +380,8 @@ def main() -> None:
             for job in db.query(Job).filter(Job.owner_id == user.id).all():
                 db.delete(job)
             db.query(Interview).filter(Interview.hr_id == user.id).delete()
+            db.query(Notification).filter(Notification.user_id == user.id).delete()
+            db.query(JobDraft).filter(JobDraft.owner_id == user.id).delete()
             db.commit()
         else:
             user = User(email=DEMO_EMAIL, full_name="Dilnoza Karimova", is_active=True)
@@ -507,12 +523,14 @@ def main() -> None:
                 db.add(app)
                 db.flush()
 
+                github = spec["key"] in GITHUB_JOBS and (cand.get("hero") or rng.random() < 0.6)
                 db.add(ApplicationResponse(application_id=app.id, created_at=created, responses=[
                     {"field_id": f["id"], "key": f["key"], "label": f["label"], "type": f["type"], "value": v}
                     for f, v in zip(form_fields(), [
                         cand["name"], cand["email"], cand["phone"], stored, str(cand["years"]),
                         rng.choice(["Gibrid", "Ofisda", "Masofaviy", "Gibrid"]),
-                        f"https://linkedin.com/in/{cand['email'].split('@')[0].replace('.', '-')}",
+                        f"https://github.com/{handle(cand['email'])}" if github else "",
+                        f"https://www.linkedin.com/in/{handle(cand['email'])}",
                         rng.choice(MOTIVATIONS),
                     ])
                 ]))
@@ -566,10 +584,109 @@ def main() -> None:
             notes="Nomzod boshqa taklifni qabul qildi.", created_at=NOW - timedelta(days=9),
         ))
         db.commit()
+        seed_hr_upload(db, all_apps)
+        seed_job_draft(db, user)
+        seed_notifications(db, user, all_apps)
         print(f"Seeded {len(JOBS)} jobs, {len(all_apps)} applications for {DEMO_EMAIL}")
     finally:
         db.close()
 
 
+def seed_hr_upload(db, all_apps) -> None:
+    """One CV that HR uploaded yesterday (badge "HR uploaded", candidate not told)."""
+    app, _key, cand = next(a for a in all_apps if a[1] == "frontend" and a[0].application_status == ApplicationStatus.NEW)
+    app.source = SOURCE_HR_UPLOAD
+    app.candidate_notified_at = None
+    app.created_at = app.submitted_at = NOW - timedelta(hours=20)
+    response = db.query(ApplicationResponse).filter(ApplicationResponse.application_id == app.id).one()
+    # Shaped like app.services.cv_upload._answers: no form questions were asked.
+    response.responses = [
+        {"field_id": f"cv_{key}", "key": key, "label": label, "type": kind, "value": value}
+        for key, label, kind, value in [
+            ("full_name", "Full name", "text", cand["name"]),
+            ("email", "Email", "email", cand["email"]),
+            ("phone", "Phone", "phone", cand["phone"]),
+            ("resume", "Resume", "file", app.resume_path),
+            ("years_of_experience", "Years of experience", "number", cand["years"]),
+        ]
+    ]
+    db.commit()
+
+
+def seed_job_draft(db, user: User) -> None:
+    """An unfinished vacancy HR saved as a draft this morning."""
+    data = JobDraftData(
+        step="input",
+        form_language="uz",
+        company_name=COMPANY,
+        position="Mobil dasturchi (Flutter)",
+        required_experience="3+ yil",
+        required_skills=["Flutter", "Dart", "REST API", "Firebase"],
+        description="Yetkazib berish ilovamizning mobil versiyasini Flutter'da rivojlantirish.",
+    ).model_dump(mode="json")
+    saved = NOW - timedelta(hours=3, minutes=10)
+    db.add(JobDraft(owner_id=user.id, data=data, created_at=saved - timedelta(days=1), updated_at=saved))
+    db.commit()
+
+
+def seed_notifications(db, user: User, all_apps) -> None:
+    """The header bell: a few unread events from today, older ones read."""
+    def find(name: str):
+        return next(a for a in all_apps if a[0].name == name)[0]
+
+    def data_of(app: Application, **extra) -> dict:
+        return {"candidate_name": app.name, "position": app.job.position, "company": app.job.company_name, **extra}
+
+    jasur = find("Jasur Qodirov")
+    aziza = find("Aziza Rahimova")
+    sardor = find("Sardor Yusupov")
+    interview = db.query(Interview).filter(Interview.candidate_id == aziza.id).first()
+    scored = sorted((a[0] for a in all_apps if a[0].analysis_status == AnalysisStatus.COMPLETED
+                     and a[0].application_status == ApplicationStatus.NEW), key=lambda a: -a.ai_score)
+    top = scored[0]
+    rows = [
+        # (minutes ago, type, app, extra data, read)
+        (18, NotificationType.INTERVIEW_UPCOMING, aziza,
+         {"scheduled_at": interview.scheduled_at.isoformat()} if interview else {}, False),
+        (int((NOW - jasur.created_at).total_seconds() // 60), NotificationType.APPLICATION_RECEIVED, jasur, {}, False),
+        (5 * 60 + 40, NotificationType.AI_ANALYSIS_COMPLETED, top, {"score": int(top.ai_score)}, False),
+        (26 * 60, NotificationType.APPLICATION_STATUS_CHANGED, sardor,
+         {"field": "application_status", "status": "reviewing"}, True),
+        (27 * 60, NotificationType.AI_BATCH_COMPLETED, None, {"total": 12, "succeeded": 12}, True),
+        (int((NOW - aziza.candidate_at).total_seconds() // 60), NotificationType.CANDIDATE_CONVERTED, aziza, {}, True),
+    ]
+    # Oldest first: the panel lists by id, newest on top.
+    for minutes, kind, app, extra, read in sorted(rows, key=lambda r: -r[0]):
+        when = NOW - timedelta(minutes=minutes)
+        db.add(Notification(
+            user_id=user.id, type=kind.value,
+            job_id=app.job_id if app else None, application_id=app.id if app else None,
+            interview_id=interview.id if kind == NotificationType.INTERVIEW_UPCOMING and interview else None,
+            data={**(data_of(app) if app else {}), **extra},
+            created_at=when, read_at=when + timedelta(minutes=5) if read else None,
+        ))
+    db.commit()
+
+
+# The CV HR uploads in the product tour ("Upload CV"). Two jobs with
+# overlapping years, so the AI marks the experience as a guess for HR to check.
+UPLOAD_CV = {
+    "name": "Diyor Hamidov", "city": "Toshkent", "email": "diyor.hamidov@example.com",
+    "phone": "+998 97 514 28 63", "years": 7, "university": UNIVERSITIES[0],
+    "matched": ["Python", "FastAPI", "PostgreSQL", "Docker", "Redis", "Celery", "Git"],
+    "history": [
+        "Express24 — Backend dasturchi (2021 – hozir)",
+        "- FastAPI va PostgreSQL asosida buyurtmalar xizmatini qurgan",
+        "- Redis va Celery bilan real vaqt bildirishnomalarini yo'lga qo'ygan",
+        "Freelance — Python dasturchi (2019 – 2022)",
+        "- Django va Celery bilan onlayn do'konlar uchun backend yozgan",
+    ],
+}
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["--upload-cv"]:
+        # python seed.py --upload-cv <out.pdf>: (re)write the tour's upload CV.
+        write_resume_pdf(Path(sys.argv[2]), UPLOAD_CV, JOBS[0])
+    else:
+        main()

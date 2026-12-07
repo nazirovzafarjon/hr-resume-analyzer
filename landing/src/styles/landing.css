@@ -1967,6 +1967,43 @@
   border-radius: var(--radius-xl);
 }
 
+.tour-sound {
+  position: absolute;
+  top: clamp(8px, 2.5%, 18px);
+  right: clamp(8px, 2.5%, 18px);
+  display: inline-flex;
+  gap: var(--space-sm);
+  align-items: center;
+  padding: 6px var(--space-md) 6px 10px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 999px;
+  background: rgb(12 12 16 / 0.72);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font: inherit;
+  font-size: var(--text-xs, 0.8125rem);
+  font-weight: var(--font-semibold);
+  cursor: pointer;
+}
+
+.tour-sound::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f97316' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 5 6 9H3v6h3l5 4z'/%3E%3Cpath d='M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.tour-sound:hover {
+  border-color: rgb(249 115 22 / 0.6);
+}
+
+.tour-sound:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .tour-timeline {
   display: flex;
   gap: 4px;
