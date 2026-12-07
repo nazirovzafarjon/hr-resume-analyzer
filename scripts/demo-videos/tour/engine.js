@@ -147,6 +147,16 @@
         if (!f) console.warn(`missing field ${shot}.${key}`);
         return f || null;
       },
+      /** The smallest box around all the given boxes (missing ones are skipped). */
+      union(...boxes) {
+        const bs = boxes.filter(Boolean);
+        if (!bs.length) return null;
+        const x = Math.min(...bs.map((q) => q.x));
+        const y = Math.min(...bs.map((q) => q.y));
+        const r = Math.max(...bs.map((q) => q.x + q.w));
+        const btm = Math.max(...bs.map((q) => q.y + q.h));
+        return { x, y, w: r - x, h: btm - y };
+      },
       /** A table column: header box down to the end of the table (or the screen). */
       column(shot, headerKey, tableKey) {
         const h = this.box(shot, headerKey);
@@ -365,6 +375,7 @@
     ["job-link", "/jobs/7"],
     ["job-", "/jobs/new"],
     ["apps", "/applications"],
+    ["app-cv", "/applications/54"],
     ["app-", "/applications/41"],
     ["candidates", "/candidates"],
     ["candidate", "/candidates/12"],
@@ -452,7 +463,7 @@
     const tilesEl = $("#tiles");
     const plane = el("div", "", tilesEl);
     Object.assign(plane.style, { position: "absolute", left: "0", top: "0", width: "3080px", height: "1500px", transformOrigin: "50% 50%" });
-    const tileShots = ["dashboard", "apps-scored", "app-analysis", "analytics", "interviews-new", "job-review", "candidates", "analytics-2", "job-form", "settings-lang", "app-analysis-2", "dashboard-2"].filter((n) => manifest.shots[n]);
+    const tileShots = ["dashboard", "apps-scored", "app-analysis", "analytics", "interviews-new", "job-review", "candidates", "analytics-2", "job-form", "dashboard-bell", "app-analysis-2", "dashboard-2"].filter((n) => manifest.shots[n]);
     tileShots.forEach((name, i) => {
       const img = el("img", "", plane);
       img.src = src(name);

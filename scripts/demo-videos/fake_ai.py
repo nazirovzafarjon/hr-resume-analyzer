@@ -110,6 +110,28 @@ def analyse_application(prompt: str) -> dict:
     }
 
 
+def read_cv(prompt: str) -> dict:
+    """HR's "upload CV" draft: the owner's name and total experience.
+
+    The name is the CV's first line (the demo CVs start with it). Experience
+    runs from the earliest year in the work history to today; with more than
+    one job the periods may overlap, so the answer is marked as a guess and
+    the CRM shows that field in yellow for HR to check.
+    """
+    cv = _section(prompt, "CV")
+    today = re.search(r'"present" means (\d{4})', prompt)
+    this_year = int(today.group(1)) if today else time.gmtime().tm_year
+    name = " ".join(cv.split()[:2])
+    periods = re.findall(r"\((\d{4})\s*[-–]\s*(?:\d{4}|hozir|present)\)", cv)
+    years = this_year - min(int(p) for p in periods) if periods else None
+    return {
+        "full_name": name or None,
+        "full_name_confident": bool(name),
+        "years_of_experience": years,
+        "years_confident": len(periods) == 1,
+    }
+
+
 def translate(prompt: str) -> dict:
     # The demo answers are already in the form language: return the payload.
     start = prompt.find("{", prompt.find("JSON:"))
@@ -134,6 +156,9 @@ class Handler(BaseHTTPRequestHandler):
         elif "translate" in system.lower():
             time.sleep(1.0)
             answer = translate(prompt)
+        elif "<<<CV" in prompt:
+            time.sleep(1.5)
+            answer = read_cv(prompt)
         elif "<<<RESUME" in prompt:
             time.sleep(2.5)
             answer = analyse_application(prompt)
