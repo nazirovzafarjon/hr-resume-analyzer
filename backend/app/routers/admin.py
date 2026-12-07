@@ -386,7 +386,7 @@ def get_ai_overview(db: Session = Depends(get_db)) -> dict:
 )
 def list_ai_runs(
     status_filter: Literal["completed", "failed"] | None = Query(None, alias="status"),
-    kind: Literal["application", "vacancy"] | None = Query(None),
+    kind: Literal["application", "vacancy", "cv_parse"] | None = Query(None),
     error_category: str | None = Query(None, max_length=32),
     date_from: date | None = Query(None),
     date_to: date | None = Query(None),

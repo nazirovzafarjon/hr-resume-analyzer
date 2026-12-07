@@ -143,7 +143,53 @@
       "unavailableTitle": "Rezyume mavjud emas",
       "loadFailed": "Rezyumeni ochib bo'lmadi. Qayta urinib ko'ring."
     },
-    "aiRecommendation": "AI tavsiyasi: {label}"
+    "aiRecommendation": "AI tavsiyasi: {label}",
+    "cvUpload": {
+      "button": "CV yuklash",
+      "title": "Nomzodning CV sini yuklash",
+      "description": "AI CV dan qoralama to'ldiradi. Saqlashdan oldin uni o'zingiz tekshirasiz.",
+      "job": "Vakansiya",
+      "selectJob": "Vakansiyani tanlang",
+      "file": "CV fayli",
+      "fileHint": "PDF, DOCX, DOC yoki TXT, 10 MB gacha.",
+      "dropHere": "CV ni shu yerga tashlang yoki faylni tanlash uchun bosing",
+      "costHint": "Bepul tarifda AI CV ni o'qishi bitta CV tekshiruvining yarmini (0.5) sarflaydi. To'liq AI tekshiruvi alohida tugma va yana 1 ta sarflaydi.",
+      "read": "CV ni o'qish",
+      "reviewTitle": "Qoralamani tekshiring",
+      "reviewDescription": "Sariq belgilangan maydonlarni tekshirib chiqing. Saqlash tugmasini bosmaguningizcha hech narsa saqlanmaydi.",
+      "unsure": "Bu maydonni tekshiring",
+      "alsoInCv": "CV da yana bor: {values}",
+      "aiCompletedCharged": "AI CV ni o'qidi. Bepul CV tekshiruvidan 0.5 sarflandi.",
+      "aiCompleted": "AI CV ni o'qidi.",
+      "aiNoText": "Faylda o'qiladigan matn yo'q (skan yoki eski .doc). Maydonlarni o'zingiz to'ldiring; limit sarflanmadi.",
+      "aiLimitReached": "Bu oylik bepul AI tekshiruvlari tugagan, shuning uchun AI CV ni o'qimadi. Ism va tajribani o'zingiz kiriting; limit sarflanmadi.",
+      "aiNotConfigured": "AI sozlanmagan, shuning uchun ism va tajriba bo'sh. Ularni o'zingiz kiriting.",
+      "aiFailed": "AI bu safar CV ni o'qiy olmadi. Ism va tajribani o'zingiz kiriting; limit sarflanmadi.",
+      "emailMissing": "CV da email topilmadi. Baribir saqlashingiz mumkin; nomzod xabardor qilinmaydi.",
+      "emailInvalid": "Bu email manzili noto'g'riga o'xshaydi.",
+      "emailNoMailServer": "Bu email domeni xat qabul qilmaydi.",
+      "duplicateSameJob": "Bu email bilan shu vakansiyaga {date} kuni ariza topshirilgan.",
+      "duplicateOtherJob": "Bu email bilan {position} ({company}) vakansiyasiga ham ariza bor.",
+      "openApplication": "Ochish",
+      "notNotifiedNote": "Nomzodga avtomatik xabar yuborilmaydi.",
+      "fullCheckHint": "To'liq AI tekshiruvi yana 1 ta bepul CV tekshiruvini sarflaydi. Uni ariza sahifasidan ishga tushirasiz.",
+      "save": "Arizani saqlash",
+      "saved": "Ariza saqlandi",
+      "otherFile": "Boshqa fayl tanlash",
+      "errors": {
+        "chooseJob": "Vakansiyani tanlang.",
+        "chooseFile": "CV faylini tanlang.",
+        "fileType": "Faqat PDF, DOCX, DOC yoki TXT fayllar.",
+        "fileSize": "Fayl 10 MB dan katta.",
+        "nameRequired": "Nomzodning ismini kiriting.",
+        "years": "0 dan 60 gacha son kiriting."
+      }
+    },
+    "source": {
+      "hrUpload": "HR yukladi",
+      "notNotified": "Nomzod xabardor qilinmagan",
+      "notNotifiedTitle": "Nomzodga bu ariza haqida xabar berilmagan."
+    }
   },
   "appStats": {
     "total": "Jami arizalar",

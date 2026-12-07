@@ -321,7 +321,8 @@
       "customKey": "свой ключ",
       "kind": {
         "application": "Отклик",
-        "vacancy": "Текст вакансии"
+        "vacancy": "Текст вакансии",
+        "cv_parse": "Чтение загруженного CV"
       },
       "runStatus": {
         "completed": "Успешно",

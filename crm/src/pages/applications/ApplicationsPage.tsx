@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import ResumeActions from "../../components/applications/ResumeActions";
-import { Sparkles } from "lucide-react";
+import ApplicationSourceBadges from "../../components/applications/ApplicationSourceBadges";
+import CvUploadModal from "../../components/applications/CvUploadModal";
+import { FileUp, Sparkles } from "lucide-react";
 import { fetchApplications } from "../../services/applicationsService";
 import { fetchJobs } from "../../services/jobsService";
 import { formatDate } from "../../utils/date";
@@ -17,6 +19,7 @@ import { SkeletonTable } from "../../components/ui/Skeleton";
 import ApplicationStatusBadge, { AnalysisStatusBadge } from "../../components/ui/ApplicationStatusBadge";
 import AutoAnalyzeModal from "../../components/applications/AutoAnalyzeModal";
 import { useLanguage } from "../../contexts/LanguageContext";
+import { useToast } from "../../contexts/ToastContext";
 import { scoreTone } from "../../utils/statusLabels";
 import { getErrorMessage } from "../../utils/apiError";
 import type { Candidate, ApplicationStatus } from "../../types/candidate";
@@ -41,6 +44,8 @@ const STATUS_FILTERS: ApplicationStatus[] = [
  */
 export default function ApplicationsPage() {
   const { t } = useLanguage();
+  const { notify } = useToast();
+  const navigate = useNavigate();
   const [applications, setApplications] = useState<Candidate[]>([]);
   const [jobs, setJobs] = useState<JobInput[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,6 +57,7 @@ export default function ApplicationsPage() {
   const [jobFilter, setJobFilter] = useState(() => searchParams.get("job") ?? "all");
   const [statusFilter, setStatusFilter] = useState<ApplicationStatus | "all">("all");
   const [autoAnalyzeOpen, setAutoAnalyzeOpen] = useState(false);
+  const [cvUploadOpen, setCvUploadOpen] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<number | undefined>();
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -125,18 +131,30 @@ export default function ApplicationsPage() {
         title={t("applications.title")}
         description={t("applications.description")}
         action={
-          <Button
-            icon={<Sparkles size={16} />}
-            // Nothing to analyse until the first application arrives.
-            disabled={loading || applications.length === 0}
-            title={!loading && applications.length === 0 ? t("applications.noApplications") : undefined}
-            onClick={() => {
-              setSelectedJobId(jobFilter !== "all" ? Number(jobFilter) : undefined);
-              setAutoAnalyzeOpen(true);
-            }}
-          >
-            {t("applications.autoAnalyze")}
-          </Button>
+          <div className="page-header-actions">
+            <Button
+              variant="secondary"
+              icon={<FileUp size={16} />}
+              // A CV needs a vacancy to be uploaded for.
+              disabled={loading || jobs.length === 0}
+              title={!loading && jobs.length === 0 ? t("applications.goToJobs") : undefined}
+              onClick={() => setCvUploadOpen(true)}
+            >
+              {t("applications.cvUpload.button")}
+            </Button>
+            <Button
+              icon={<Sparkles size={16} />}
+              // Nothing to analyse until the first application arrives.
+              disabled={loading || applications.length === 0}
+              title={!loading && applications.length === 0 ? t("applications.noApplications") : undefined}
+              onClick={() => {
+                setSelectedJobId(jobFilter !== "all" ? Number(jobFilter) : undefined);
+                setAutoAnalyzeOpen(true);
+              }}
+            >
+              {t("applications.autoAnalyze")}
+            </Button>
+          </div>
         }
       />
 
@@ -229,6 +247,19 @@ export default function ApplicationsPage() {
         onFinished={() => setReloadKey((key) => key + 1)}
         jobId={selectedJobId}
       />
+
+      {cvUploadOpen && (
+        <CvUploadModal
+          onClose={() => setCvUploadOpen(false)}
+          jobs={jobs}
+          defaultJobId={jobFilter !== "all" ? Number(jobFilter) : undefined}
+          onSaved={(saved) => {
+            setCvUploadOpen(false);
+            notify({ tone: "success", title: t("applications.cvUpload.saved") });
+            navigate(`/applications/${saved.id}`);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -243,6 +274,11 @@ function buildColumns(t: (key: string) => string): TableColumn<Candidate>[] {
             {app.name}
           </Link>
           <div className="table-secondary">{app.email}</div>
+          {app.source === "hr_upload" && (
+            <div className="table-badges">
+              <ApplicationSourceBadges source={app.source} candidate_notified_at={app.candidate_notified_at} />
+            </div>
+          )}
         </div>
       ),
     },

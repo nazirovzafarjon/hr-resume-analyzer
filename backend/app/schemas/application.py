@@ -14,6 +14,8 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, mo
 
 from app.models.interview import InterviewStatus as InterviewSessionStatus
 from app.models.application import (
+    SOURCE_FORM,
+    SOURCE_MANUAL,
     AnalysisStatus,
     ApplicationStatus,
     HiringStatus,
@@ -38,6 +40,9 @@ class ApplicationCreate(ApplicationBase):
     bind it to a request body: use :class:`ApplicationManualCreate`.
     """
 
+    #: How the application arrived (``app.models.application.APPLICATION_SOURCES``).
+    source: str = SOURCE_FORM
+
 
 class ApplicationManualCreate(BaseModel):
     """Body of ``POST /applications`` (HR records an application by hand).
@@ -54,7 +59,7 @@ class ApplicationManualCreate(BaseModel):
     email: EmailStr = Field(max_length=255)
 
     def to_create(self) -> ApplicationCreate:
-        return ApplicationCreate(name=self.name, email=str(self.email))
+        return ApplicationCreate(name=self.name, email=str(self.email), source=SOURCE_MANUAL)
 
 
 class _PresentFieldsNotNull(BaseModel):
@@ -209,6 +214,10 @@ class ApplicationItemResponse(BaseModel):
     interview_status: InterviewStatus
     is_candidate: bool
     candidate_at: datetime | None = None
+    #: form | manual | hr_upload
+    source: str = SOURCE_FORM
+    #: When the candidate was told about an HR-created application (None = not yet).
+    candidate_notified_at: datetime | None = None
     created_at: datetime
     submitted_at: datetime
     company_name: str

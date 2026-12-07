@@ -11,6 +11,8 @@ works on every HR user's applications with the same actions (see
 
 GET    /api/applications               — list applications (in the caller's scope)
 POST   /api/applications               — create an application manually
+POST   /api/applications/parse-cv      — HR uploads a CV: AI draft, nothing saved yet
+POST   /api/applications/from-cv       — create the application from a confirmed CV draft
 GET    /api/applications/{id}          — get full application detail
 PATCH  /api/applications/{id}          — update HR-owned fields
 DELETE /api/applications/{id}          — delete application
@@ -21,12 +23,18 @@ GET    /api/applications/{id}/resume   — view (inline) or download the stored 
 """
 
 import logging
+import math
+import time
+from datetime import datetime, timezone
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.rate_limit import SlidingWindowLimiter
 from app.crud import batch as batch_crud
 from app.crud import job as job_crud
 from app.crud import application as application_crud
@@ -45,15 +53,20 @@ from app.schemas.application import (
     ApplicationManualCreate,
     ApplicationUpdate,
 )
+from app.schemas.cv_upload import CVConfirmRequest, CVDraftResponse, CVDuplicate
 from app.services import application_analysis as analysis_service
+from app.services import cv_upload
 from app.services import audit
 from app.services import notifications
 from app.services import candidate_comparison as comparison_service
 from app.services.audit import AuditAction, AuditContext, AuditResource
 from app.services.ai import batch as auto_analyze_service
+from app.services.ai import cv_parser
+from app.services.ai import monitoring as ai_monitoring
 from app.services.ai import provider as ai_provider_service
 from app.services.ai.job_analyzer import AIServiceError
 from app.services import resume_file as resume_file_service
+from app.services.resume_text import extract_resume_text
 
 logger = logging.getLogger(__name__)
 
@@ -148,6 +161,8 @@ def _build_detail_response(application: Application, base_url: str = "") -> Appl
         interview_status=application.interview_status,
         is_candidate=application.is_candidate,
         candidate_at=application.candidate_at,
+        source=application.source,
+        candidate_notified_at=application.candidate_notified_at,
         created_at=application.created_at,
         submitted_at=application.submitted_at,
         company_name=application.job.company_name,
@@ -243,6 +258,207 @@ def create_application(
         context=audit_ctx,
     )
     return application
+
+
+# ---------------------------------------------------------------------------
+# HR CV upload: draft, then confirm
+# ---------------------------------------------------------------------------
+
+#: CV uploads per HR user per minute (each may call the AI and stores a file).
+CV_UPLOADS_PER_MINUTE = 20
+_cv_upload_limiter = SlidingWindowLimiter(max_events=CV_UPLOADS_PER_MINUTE, window_seconds=60)
+
+
+def reset_rate_limits() -> None:
+    """Forget recorded CV uploads (used by the test suite)."""
+    _cv_upload_limiter.reset()
+
+
+def _check_cv_upload_pace(scope: AccessScope) -> None:
+    key = str(scope.user.id)
+    if not _cv_upload_limiter.check(key):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="You are uploading CVs too quickly. Please wait a moment and try again.",
+            headers={"Retry-After": str(max(1, math.ceil(_cv_upload_limiter.retry_after(key))))},
+        )
+
+
+async def _read_cv_with_ai(
+    db: Session, job: Job, text: str
+) -> tuple[cv_parser.CVFacts | None, str, bool]:
+    """Ask the AI for name and experience; never fails the upload.
+
+    Returns ``(facts, ai_status, quota_charged)``. Without text, AI setup or
+    quota, or when the provider fails, HR fills the fields by hand and nothing
+    is charged. The job owner's provider and quota are used, as for analysis.
+    """
+    if not text.strip():
+        return None, "no_text", False
+    cfg: dict = {}
+    reserved = None
+    started = time.monotonic()
+
+    def finish(error: BaseException | None = None) -> None:
+        duration_ms = round((time.monotonic() - started) * 1000)
+        if reserved is not None:
+            ai_monitoring.finalize_run(db, reserved, cfg=cfg, duration_ms=duration_ms, error=error)
+        else:
+            ai_monitoring.record_run(
+                db,
+                kind=ai_monitoring.KIND_CV_PARSE,
+                cfg=cfg,
+                duration_ms=duration_ms,
+                owner_id=job.owner_id,
+                job_id=job.id,
+                error=error,
+            )
+
+    try:
+        cfg = ai_provider_service.resolve_for_user(db, job.owner_id)
+        reserved = ai_provider_service.reserve_cv_parse(db, job.owner_id, cfg, job_id=job.id)
+        facts = await cv_parser.read_cv_facts(
+            text, cfg=cfg, today=datetime.now(timezone.utc).date()
+        )
+    except ai_provider_service.AIConfigurationRequiredError:
+        return None, "not_configured", False
+    except ai_provider_service.AIMonthlyLimitError:
+        return None, "limit_reached", False
+    except AIServiceError as exc:
+        finish(exc)
+        return None, "failed", False
+    except Exception as exc:  # noqa: BLE001 -- HR can still fill the draft by hand
+        logger.exception("CV upload: AI read failed unexpectedly: job_id=%s", job.id)
+        finish(exc)
+        return None, "failed", False
+    finish()
+    return facts, "completed", reserved is not None
+
+
+def _display_file_name(filename: str | None) -> str:
+    name = Path((filename or "").replace("\\", "/")).name
+    return "".join(ch for ch in name if ch.isprintable())[:255] or "CV"
+
+
+@router.post("/parse-cv", response_model=CVDraftResponse)
+async def parse_cv(
+    job_id: int = Query(..., description="Job the CV is uploaded for"),
+    file: UploadFile = File(..., description="The candidate's CV (PDF, DOC, DOCX or TXT, max 10 MB)"),
+    db: Session = Depends(get_db),
+    scope: AccessScope = Depends(get_access_scope),
+) -> CVDraftResponse:
+    """Read an uploaded CV into a draft for HR to review. Saves no application.
+
+    Email and phone come from the CV text by pattern; the AI reads only the
+    start of the CV for the name and years of experience (half a CV check on
+    the free plan, charged only when the AI answered). The file is kept as a
+    draft for an hour; ``POST /from-cv`` with the returned token saves it.
+    """
+    job = _get_owned_job(db, job_id, scope)
+    _check_cv_upload_pace(scope)
+    content = await file.read(cv_upload.MAX_CV_SIZE_BYTES + 1)
+    try:
+        suffix = cv_upload.check_cv_file(file.filename or "", file.content_type or "", content)
+    except cv_upload.CVUploadError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    cv_upload.sweep_expired_drafts()
+    stored_name = cv_upload.store_draft_file(content, suffix)
+    try:
+        # Parsing a 10 MB PDF is CPU work: keep it off the event loop.
+        extracted = await run_in_threadpool(
+            extract_resume_text, cv_upload.draft_relative_path(stored_name)
+        )
+        text = extracted.text if extracted.available else ""
+        emails = cv_upload.find_emails(text)
+        phones = cv_upload.find_phones(text)
+        facts, ai_status, charged = await _read_cv_with_ai(db, job, text)
+
+        email = emails[0] if emails else ""
+        email_status = (
+            await run_in_threadpool(cv_upload.check_email_domain, email)
+            if email
+            else cv_upload.EMAIL_MISSING
+        )
+        duplicates = cv_upload.find_duplicates(db, owner_id=job.owner_id, job_id=job.id, email=email)
+        token, expires_at = cv_upload.issue_draft_token(
+            user_id=scope.user.id, job_id=job.id, file_name=stored_name
+        )
+    except BaseException:
+        cv_upload.discard_draft_file(stored_name)
+        raise
+
+    unsure: list[str] = []
+    if facts is None or not facts.full_name or not facts.full_name_confident:
+        unsure.append("name")
+    if len(emails) != 1 or email_status not in (cv_upload.EMAIL_OK, cv_upload.EMAIL_UNKNOWN):
+        unsure.append("email")
+    if len(phones) != 1:
+        unsure.append("phone")
+    if facts is None or facts.years_of_experience is None or not facts.years_confident:
+        unsure.append("years_of_experience")
+
+    return CVDraftResponse(
+        draft_token=token,
+        expires_at=expires_at,
+        job_id=job.id,
+        file_name=_display_file_name(file.filename),
+        text_available=bool(text),
+        ai_status=ai_status,
+        quota_charged=charged,
+        name=facts.full_name if facts else "",
+        email=email,
+        phone=phones[0] if phones else "",
+        years_of_experience=facts.years_of_experience if facts else None,
+        unsure_fields=unsure,
+        email_status=email_status,
+        email_options=emails[:5],
+        phone_options=phones[:5],
+        duplicates=[CVDuplicate(**vars(item)) for item in duplicates],
+    )
+
+
+@router.post(
+    "/from-cv", response_model=ApplicationDetailResponse, status_code=status.HTTP_201_CREATED
+)
+def create_application_from_cv(
+    payload: CVConfirmRequest,
+    db: Session = Depends(get_db),
+    scope: AccessScope = Depends(get_access_scope),
+    audit_ctx: AuditContext = Depends(get_audit_context),
+) -> ApplicationDetailResponse:
+    """Save a reviewed CV draft as an application (``source = hr_upload``).
+
+    The token must come from this user's upload for this job, within the
+    hour, and works once. The candidate is not contacted; the application
+    is not analysed automatically (a full check is HR's separate click).
+    """
+    job = _get_owned_job(db, payload.job_id, scope)
+    try:
+        application = cv_upload.confirm_draft(
+            db,
+            job=job,
+            user_id=scope.user.id,
+            token=payload.draft_token,
+            fields=cv_upload.ConfirmedFields(
+                name=payload.name,
+                email=str(payload.email) if payload.email else "",
+                phone=payload.phone,
+                years_of_experience=payload.years_of_experience,
+            ),
+        )
+    except cv_upload.CVUploadError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    audit.record(
+        db,
+        AuditAction.CREATE_APPLICATION,
+        resource_type=AuditResource.APPLICATION,
+        resource_id=application.id,
+        actor=scope.user,
+        details={"job_id": job.id, "source": application.source},
+        context=audit_ctx,
+    )
+    return _build_detail_response(application)
 
 
 # ---------------------------------------------------------------------------
