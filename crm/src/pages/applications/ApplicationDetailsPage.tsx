@@ -23,6 +23,7 @@ import ApplicationStatusBadge, {
 import StatusBadge from "../../components/ui/StatusBadge";
 import Select from "../../components/forms/Select";
 import ApplicationAnswers from "../../components/applications/ApplicationAnswers";
+import ApplicationSourceBadges from "../../components/applications/ApplicationSourceBadges";
 import ProfileLinks from "../../components/applications/ProfileLinks";
 import ResumeActions from "../../components/applications/ResumeActions";
 import ComparativeAnalysis from "../../components/applications/ComparativeAnalysis";
@@ -310,6 +311,10 @@ export default function ApplicationDetailsPage() {
         <div className="candidate-hero-badges">
           <ApplicationStatusBadge value={application.application_status} />
           <AnalysisStatusBadge value={application.analysis_status} />
+          <ApplicationSourceBadges
+            source={application.source}
+            candidate_notified_at={application.candidate_notified_at}
+          />
           {application.is_candidate ? (
             <Button variant="primary" to={`/candidates/${application.id}`}>
               {t("candidates.viewProfile") || "View Candidate Profile →"}

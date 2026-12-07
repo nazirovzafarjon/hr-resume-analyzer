@@ -25,6 +25,7 @@ from app.models.ai_provider_config import UserAIProviderConfig
 from app.models.user import User
 from app.models.analysis_batch import AnalysisBatch
 from app.models.application import AnalysisStatus, Application
+from app.services.ai import provider as provider_kinds
 from app.services.ai.job_analyzer import (
     AIInvalidResponseError,
     AIProviderAuthError,
@@ -37,6 +38,8 @@ logger = logging.getLogger(__name__)
 
 KIND_APPLICATION = "application"
 KIND_VACANCY = "vacancy"
+#: Reading an HR-uploaded CV into a draft (defined with the quota it uses).
+KIND_CV_PARSE = provider_kinds.KIND_CV_PARSE
 
 STATUS_COMPLETED = "completed"
 STATUS_FAILED = "failed"

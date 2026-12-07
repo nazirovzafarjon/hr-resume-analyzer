@@ -38,7 +38,8 @@ class AIAnalysisRun(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, server_default=func.now(), index=True
     )
-    #: "application" (resume screening) or "vacancy" (job text extraction).
+    #: "application" (resume screening), "vacancy" (job text extraction) or
+    #: "cv_parse" (reading an HR-uploaded CV into a draft).
     kind: Mapped[str] = mapped_column(String(20))
     #: "completed" or "failed".
     status: Mapped[str] = mapped_column(String(20))

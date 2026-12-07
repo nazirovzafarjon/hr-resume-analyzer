@@ -293,6 +293,7 @@ export default function AdminAIAnalysisPage() {
             options={[
               { value: "application", label: t("admin.ai.kind.application") },
               { value: "vacancy", label: t("admin.ai.kind.vacancy") },
+              { value: "cv_parse", label: t("admin.ai.kind.cv_parse") },
             ]}
           />
           <ToolbarSelect

@@ -140,6 +140,75 @@ export function fetchResume(id: number, download = false): Promise<Blob> {
   });
 }
 
+// HR CV upload: AI draft, then confirm
+
+/** What happened to the AI read of an uploaded CV. */
+export type CvAiStatus = "completed" | "no_text" | "limit_reached" | "not_configured" | "failed";
+/** Whether mail to the email found in the CV can be delivered. */
+export type CvEmailStatus = "ok" | "missing" | "invalid" | "no_mail_server" | "unknown";
+export type CvDraftField = "name" | "email" | "phone" | "years_of_experience";
+
+export type CvDuplicate = {
+  application_id: number;
+  job_id: number;
+  position: string;
+  company_name: string;
+  submitted_at: string;
+  /** True when it is for the vacancy the CV is uploaded to. */
+  same_job: boolean;
+};
+
+/** POST /applications/parse-cv: a draft to review; nothing is saved yet. */
+export type CvDraft = {
+  draft_token: string;
+  expires_at: string;
+  job_id: number;
+  file_name: string;
+  text_available: boolean;
+  ai_status: CvAiStatus;
+  /** True when half a free CV check was used. */
+  quota_charged: boolean;
+  name: string;
+  email: string;
+  phone: string;
+  years_of_experience: number | null;
+  unsure_fields: CvDraftField[];
+  email_status: CvEmailStatus;
+  email_options: string[];
+  phone_options: string[];
+  duplicates: CvDuplicate[];
+};
+
+export type CvConfirmInput = {
+  job_id: number;
+  draft_token: string;
+  name: string;
+  email: string;
+  phone: string;
+  years_of_experience: number | null;
+};
+
+/** Upload a CV for a vacancy and get the AI draft back (no application yet). */
+export async function parseCv(jobId: number, file: File): Promise<CvDraft> {
+  const body = new FormData();
+  body.append("file", file);
+  return apiRequest<CvDraft>(`/applications/parse-cv?job_id=${jobId}`, {
+    method: "POST",
+    body,
+    formData: true,
+    auth: true,
+  });
+}
+
+/** Save a reviewed CV draft as an application (the candidate is not contacted). */
+export async function createApplicationFromCv(input: CvConfirmInput): Promise<CandidateDetail> {
+  return apiRequest<CandidateDetail>("/applications/from-cv", {
+    method: "POST",
+    body: input,
+    auth: true,
+  });
+}
+
 // Auto-analyze batch APIs
 
 /** A company/position pair that has applications waiting for analysis. */

@@ -143,7 +143,53 @@
       "unavailableTitle": "CV unavailable",
       "loadFailed": "We couldn't open this CV. Please try again."
     },
-    "aiRecommendation": "AI recommendation: {label}"
+    "aiRecommendation": "AI recommendation: {label}",
+    "cvUpload": {
+      "button": "Upload CV",
+      "title": "Upload a candidate's CV",
+      "description": "AI fills in a draft from the CV. You check it before anything is saved.",
+      "job": "Vacancy",
+      "selectJob": "Choose a vacancy",
+      "file": "CV file",
+      "fileHint": "PDF, DOCX, DOC or TXT, up to 10 MB.",
+      "dropHere": "Drop the CV here or click to choose a file",
+      "costHint": "On the free plan, AI reading the CV uses half (0.5) of one CV check. The full AI check is a separate button and uses 1 more.",
+      "read": "Read CV",
+      "reviewTitle": "Check the draft",
+      "reviewDescription": "Fields marked yellow need a look. Nothing is saved until you press Save.",
+      "unsure": "Check this field",
+      "alsoInCv": "Also in the CV: {values}",
+      "aiCompletedCharged": "AI read the CV. 0.5 of a free CV check was used.",
+      "aiCompleted": "AI read the CV.",
+      "aiNoText": "The file has no readable text (a scan or an old .doc). Fill in the fields yourself; no limit was used.",
+      "aiLimitReached": "This month's free AI checks are used up, so AI did not read the CV. Fill in name and experience yourself; no limit was used.",
+      "aiNotConfigured": "AI is not set up, so name and experience are empty. Fill them in yourself.",
+      "aiFailed": "AI could not read the CV this time. Fill in name and experience yourself; no limit was used.",
+      "emailMissing": "No email was found in the CV. You can still save it; the candidate will not be notified.",
+      "emailInvalid": "This email address looks wrong.",
+      "emailNoMailServer": "This email's domain does not receive mail.",
+      "duplicateSameJob": "This email already applied to this vacancy on {date}.",
+      "duplicateOtherJob": "This email also applied to {position} ({company}).",
+      "openApplication": "Open",
+      "notNotifiedNote": "The candidate is not notified automatically.",
+      "fullCheckHint": "The full AI check uses 1 more free CV check. Run it from the application page.",
+      "save": "Save application",
+      "saved": "Application saved",
+      "otherFile": "Choose another file",
+      "errors": {
+        "chooseJob": "Choose a vacancy.",
+        "chooseFile": "Choose a CV file.",
+        "fileType": "Only PDF, DOCX, DOC or TXT files.",
+        "fileSize": "The file is larger than 10 MB.",
+        "nameRequired": "Enter the candidate's name.",
+        "years": "Enter a number from 0 to 60."
+      }
+    },
+    "source": {
+      "hrUpload": "Uploaded by HR",
+      "notNotified": "Candidate not notified",
+      "notNotifiedTitle": "The candidate was not told about this application."
+    }
   },
   "appStats": {
     "total": "Total applications",

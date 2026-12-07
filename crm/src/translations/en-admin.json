@@ -321,7 +321,8 @@
       "customKey": "own key",
       "kind": {
         "application": "Application",
-        "vacancy": "Vacancy text"
+        "vacancy": "Vacancy text",
+        "cv_parse": "CV upload read"
       },
       "runStatus": {
         "completed": "Succeeded",

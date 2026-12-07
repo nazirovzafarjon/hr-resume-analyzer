@@ -285,7 +285,7 @@ export type AIOverview = {
 export type AIRunRow = {
   id: number;
   created_at: string;
-  kind: "application" | "vacancy";
+  kind: "application" | "vacancy" | "cv_parse";
   status: "completed" | "failed";
   owner_email: string | null;
   job_id: number | null;

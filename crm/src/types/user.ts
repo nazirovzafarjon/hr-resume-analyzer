@@ -70,7 +70,7 @@ export type AIProviderSettings = {
   base_url: string | null;
   /** Free AI CV checks per calendar month on the platform provider; null = unlimited. */
   monthly_cv_limit: number | null;
-  /** Free AI CV checks already used this month. */
+  /** Free AI CV checks already used this month (steps of 0.5: an HR CV upload read costs half). */
   cv_checks_used_this_month: number;
   /** Free AI job creations per calendar month on the platform provider; null = unlimited. */
   monthly_job_limit: number | null;

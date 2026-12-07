@@ -35,6 +35,15 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+#: The candidate applied through the public form (or the Telegram mini app).
+SOURCE_FORM = "form"
+#: HR typed the candidate's name and email.
+SOURCE_MANUAL = "manual"
+#: HR uploaded the candidate's CV and confirmed the AI draft.
+SOURCE_HR_UPLOAD = "hr_upload"
+APPLICATION_SOURCES = (SOURCE_FORM, SOURCE_MANUAL, SOURCE_HR_UPLOAD)
+
+
 class HiringStatus(str, enum.Enum):
     """Hiring decision for a candidate (HR-owned, never set by the AI)."""
 
@@ -148,6 +157,15 @@ class Application(Base):
     )
     # Set when HR moves the application into the hiring pipeline ("candidate").
     candidate_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # How the application arrived: one of ``APPLICATION_SOURCES``.
+    source: Mapped[str] = mapped_column(
+        String(20), default=SOURCE_FORM, server_default=SOURCE_FORM
+    )
+    # When the candidate was told about an application HR created for them
+    # (``hr_upload``). Empty = not notified; the CRM shows that to HR.
+    candidate_notified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     # ``created_at`` is the record's creation time; ``submitted_at`` is the
