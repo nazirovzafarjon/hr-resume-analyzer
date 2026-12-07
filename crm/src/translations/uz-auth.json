@@ -29,6 +29,14 @@
     "googleSignInFailed": "Google orqali kirib bo'lmadi. Qaytadan urinib ko'ring.",
     "googlePopupBlocked": "Google oynasi ochilmadi. Iltimos, pop-up oynalarga ruxsat berib, qaytadan urinib ko'ring.",
     "googleCancelled": "Google orqali kirish bekor qilindi.",
+    "googleCallback": {
+      "title": "Kirish yakunlanmoqda",
+      "subtitle": "Bir oz kuting…",
+      "verifying": "Google hisobingiz tekshirilmoqda…",
+      "failedTitle": "Google orqali kirib bo'lmadi",
+      "failedSubtitle": "Google hisobingizni ulab bo'lmadi.",
+      "missingCode": "Google kirish kodini qaytarmadi. Qaytadan urinib ko'ring."
+    },
     "confirmNewPassword": "Yangi parolni tasdiqlang",
     "addPasswordTitle": "Hisobingizga parol qo'shing",
     "createNewPasswordTitle": "Yangi parol yarating",

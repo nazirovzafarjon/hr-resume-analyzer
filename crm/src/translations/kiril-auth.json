@@ -29,6 +29,14 @@
     "googleSignInFailed": "Google орқали кириб бўлмади. Қайтадан уриниб кўринг.",
     "googlePopupBlocked": "Google ойнаси очилмади. Илтимос, поп-уп ойналарга рухсат бериб, қайтадан уриниб кўринг.",
     "googleCancelled": "Google орқали кириш бекор қилинди.",
+    "googleCallback": {
+      "title": "Кириш якунланмоқда",
+      "subtitle": "Бир оз кутинг…",
+      "verifying": "Google ҳисобингиз текширилмоқда…",
+      "failedTitle": "Google орқали кириб бўлмади",
+      "failedSubtitle": "Google ҳисобингизни улаб бўлмади.",
+      "missingCode": "Google кириш кодини қайтармади. Қайтадан уриниб кўринг."
+    },
     "confirmNewPassword": "Янги паролни тасдиқланг",
     "addPasswordTitle": "Ҳисобингизга парол қўшинг",
     "createNewPasswordTitle": "Янги парол яратинг",
