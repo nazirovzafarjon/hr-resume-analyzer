@@ -3,7 +3,7 @@
 //
 //   node render.mjs serve                     # preview server on :8099 (?lang=ru&play)
 //   node render.mjs frames <lang> [workers]   # /out/frames/<lang>/f00000.jpg … + /out/<lang>.json
-//   node render.mjs stills <lang> 3,12.5,40   # /out/stills/<lang>-<t>.jpg (or every:4), for checking moments
+//   node render.mjs stills <lang> 3,12.5,40   # /out/stills/<lang>-<t>.jpg (or every:4, events, captions), for checking moments
 //
 // Directories (env): TOUR_DIR (this folder), SHOTS_DIR (capture.mjs output),
 // BRAND_DIR (docs/brand), OUT_DIR (frames and stills).
@@ -71,6 +71,10 @@ try {
     // "every:4" = one still every 4 seconds, otherwise a list of seconds
     const spec = process.argv[4] || "1,5,10";
     // "events" = the middle of every typing, AI overlay, drag, phone and notification
+    // "captions" = the middle of every caption (checks each line of copy in place)
+    const captions = spec === "captions"
+      ? await page.evaluate(() => window.__tour.timeline.captions.map((c) => +((c.t0 + c.t1) / 2 + 0.4).toFixed(2)))
+      : null;
     const events = spec === "events"
       ? await page.evaluate(() => {
           const S = window.__tour.timeline;
@@ -83,8 +87,8 @@ try {
           ].map((t) => +t.toFixed(2));
         })
       : null;
-    const times = events
-      ? events
+    const times = captions || events
+      ? captions || events
       : spec.startsWith("every:")
       ? Array.from({ length: Math.floor(info.duration / Number(spec.slice(6))) + 1 }, (_, i) => +(i * Number(spec.slice(6))).toFixed(2))
       : spec.split(",").map(Number);

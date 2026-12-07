@@ -19,6 +19,8 @@ const CSS = `
   ::-webkit-scrollbar { width: 0 !important; height: 0 !important; }
   * { scrollbar-width: none !important; caret-color: transparent !important; }
   .help-fab, [class*="help-fab"] { display: none !important; }
+  /* Live events (a batch finishing, a saved CV) pop up toasts at random moments. */
+  .toast-viewport { display: none !important; }
   *, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important;
     transition-duration: 0s !important; transition-delay: 0s !important; }
 `;
@@ -178,6 +180,9 @@ async function shot(name, targets = {}, fields = {}) {
     for (const a of attrs) document.querySelectorAll(`[${a}]`).forEach((el) => el.removeAttribute(a));
   }, [...tagged].map(attr));
   manifest.shots[name] = entry;
+  // Saved after every shot, so a failure late in the run keeps the earlier
+  // boxes and TOUR_ONLY=<section> can re-shoot just the rest.
+  fs.writeFileSync(`${OUT}/shots.json`, JSON.stringify(manifest, null, 1) + "\n");
   console.log(`shot ${name} (${tagged.size} targets x ${LANGS.length} languages)`);
 }
 
@@ -232,7 +237,18 @@ if (run("dashboard")) {
     period: page.locator(".segmented").first(),
     alert: page.locator(".alert--warning").first(),
     activity: card("Yollash faolligi"),
+    bell: page.locator(".header-bell").first(),
   });
+  // The header bell: today's events, unread first.
+  await page.locator(".header-bell").first().click();
+  await page.waitForTimeout(500);
+  await shot("dashboard-bell", {
+    bell: page.locator(".header-bell").first(),
+    panel: page.locator(".notification-panel").first(),
+    today: page.locator(".notification-group").first(),
+  });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
   await scrollTo(card("Ariza holati"));
   await shot("dashboard-2", {
     pipeline: card("Ariza holati"),
@@ -246,7 +262,7 @@ let applyUrl = null;
 if (run("jobs")) {
   await go("/jobs");
   const create = page.locator("a,button", { hasText: "Ish yaratish" }).first();
-  await shot("jobs", { create, table: page.locator("table").first() });
+  await shot("jobs", { create, table: page.locator("table").first(), drafts: card("Qoralamalar") });
   await create.click();
   await settle(900);
   const company = page.getByLabel("Kompaniya nomi").first();
@@ -358,7 +374,46 @@ if (run("apps")) {
   await shot("apps-batch-done", { dialog, close: button("Yopish") });
   await button("Yopish").click();
   await settle(1000);
-  await shot("apps-scored", { aiHeader, table: page.locator("table").first(), stats: gridOf("Jami arizalar") });
+  await shot("apps-scored", {
+    aiHeader, table: page.locator("table").first(), stats: gridOf("Jami arizalar"), upload: button("CV yuklash"),
+  });
+}
+
+// --- 3b. HR uploads a CV: AI drafts the application, HR checks and saves -----
+if (run("cv")) {
+  if (!run("apps")) await go("/applications");
+  await button("CV yuklash").click();
+  await settle(600);
+  const dialog = page.locator("[role='dialog']").first();
+  const job = dialog.locator("select").first();
+  const drop = dialog.locator(".cv-dropzone").first();
+  await shot("apps-cv", { dialog, job, drop });
+  await job.selectOption({ label: "Navo Digital — Senior Python dasturchi" });
+  await shot("apps-cv-job", { dialog, job, drop });
+  await dialog.locator('input[type="file"]').first().setInputFiles("/rec/app/assets/Diyor_Hamidov_CV.pdf");
+  await page.waitForTimeout(500);
+  const read = dialog.getByRole("button", { name: "CV ni o'qish" });
+  await shot("apps-cv-file", { dialog, drop, read });
+  await read.click();
+  await dialog.getByText("Qoralamani tekshiring").first().waitFor({ timeout: 40000 });
+  await settle(600);
+  const save = dialog.getByRole("button", { name: "Arizani saqlash" });
+  await shot("apps-cv-review", {
+    dialog,
+    form: dialog.locator("form.cv-upload").first(),
+    unsure: dialog.locator(".field-input--unsure").first().locator("xpath=ancestor::*[contains(concat(' ', @class, ' '), ' field ')][1]"),
+    save,
+  });
+  await save.click();
+  await page.waitForURL(/\/applications\/\d+/, { timeout: 20000 });
+  await settle(1000);
+  manifest.cvApplicationId = Number(page.url().match(/\/applications\/(\d+)/)[1]);
+  const badge = (text) => page.locator(".candidate-hero-badges > *").filter({ hasText: text }).first();
+  await shot("app-cv-saved", {
+    hrUpload: badge("HR yukladi"),
+    notNotified: badge("Nomzod xabardor qilinmagan"),
+    info: card("Nomzod ma'lumotlari"),
+  });
 }
 
 // --- 5. candidates ----------------------------------------------------------
@@ -372,7 +427,11 @@ if (run("candidates")) {
   await shot("candidates-strong", { table: page.locator("table").first(), aziza });
   await aziza.click();
   await settle(1200);
-  await shot("candidate", { decision: card("HR yollash qarori"), interviews: card("Suhbat jarayoni") });
+  await shot("candidate", {
+    decision: card("HR yollash qarori"),
+    interviews: card("Suhbat jarayoni"),
+    links: page.locator("section.profile-links").first(),
+  });
 }
 
 // --- 6. interviews -----------------------------------------------------------
@@ -425,13 +484,30 @@ if (run("analytics")) {
 if (run("settings")) {
   await go("/settings");
   const tab = (name) => page.getByRole("tab", { name }).first();
-  await shot("settings", { profile: card("Profil"), tabLang: tab("Til"), tabAi: tab("AI provayder"), tabTg: tab("Telegram") });
-  await tab("Til").click();
-  await settle(600);
-  const langs = page.locator("main").getByText("Русский", { exact: true }).first().locator("xpath=ancestor::section[1]");
-  await shot("settings-lang", { langs, tabAi: tab("AI provayder"), tabTg: tab("Telegram") });
+  const theme = page.locator(".theme-toggle").first();
+  const langButton = page.locator(".language-selector-trigger").first();
+  const actions = page.locator(".header-actions").first();
+  await shot("settings", { profile: card("Profil"), theme, lang: langButton, actions, tabAi: tab("AI provayder") });
+  // Light theme, one click away in the header, then back to dark.
+  await theme.click();
+  await settle(500);
+  await shot("settings-light", { theme, lang: langButton, actions, profile: card("Profil") });
+  await theme.click();
+  await settle(500);
+  // The flag language menu in the header.
+  await langButton.click();
+  await page.waitForTimeout(400);
+  await shot("settings-header-lang", { lang: langButton, menu: page.locator(".dropdown-menu[role='menu']").first(), tabAi: tab("AI provayder") });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
   await tab("AI provayder").click();
   await settle(700);
+  // On the built-in AI the provider form opens behind "Connect my own key".
+  const ownKey = button("O'z API kalitimni ulash");
+  if (await ownKey.isVisible().catch(() => false)) {
+    await ownKey.click();
+    await settle(600);
+  }
   const provider = page.locator("main select").first();
   const values = await provider.locator("option").evaluateAll((os) => os.map((o) => o.value));
   await provider.selectOption({ value: values.includes("gemini") ? "gemini" : values.find(Boolean) });

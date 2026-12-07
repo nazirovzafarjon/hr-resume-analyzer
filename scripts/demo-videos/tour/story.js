@@ -27,6 +27,14 @@ window.TOUR_STORY = (b) => {
   b.move(box("dashboard", "activity"), 1.2, { dx: 260, dy: 20 });
   b.wait(2.6);
   b.spot(null);
+  b.say("bell");
+  b.click(box("dashboard", "bell"), { dur: 1.0, cam: 1.5 });
+  b.show("dashboard-bell", "fade", 0.35);
+  b.focus(box("dashboard-bell", "panel"), { max: 1.45, dur: 0.9 });
+  b.move(box("dashboard-bell", "today"), 1.0, { dx: 150, dy: -20 });
+  b.wait(2.9);
+  b.spot(null);
+  b.show("dashboard", "fade", 0.35);
   b.cam("full", { dur: 0.8 });
   b.wait(0.4);
   b.show("dashboard-2", "scroll");
@@ -38,6 +46,11 @@ window.TOUR_STORY = (b) => {
   // 2 — a vacancy with AI ----------------------------------------------------------
   b.chapter(1, "jobs");
   b.cursorShow();
+  b.say("draft");
+  b.focus(box("jobs", "drafts"), { max: 1.35 });
+  b.move(box("jobs", "drafts"), 1.0, { dx: 360, dy: 18 });
+  b.wait(2.7);
+  b.spot(null);
   b.say("job1");
   b.wait(0.3);
   b.click(box("jobs", "create"), { dur: 1.1, cam: 1.5 });
@@ -129,6 +142,33 @@ window.TOUR_STORY = (b) => {
   b.focus(b.column("apps-scored", "aiHeader", "table"), { max: 1.3 });
   b.wait(3.2);
   b.spot(null);
+  b.say("cv1");
+  b.click(box("apps-scored", "upload"), { dur: 1.0, cam: 1.5 });
+  b.show("apps-cv", "fade");
+  b.cam(box("apps-cv", "dialog"), { max: 1.35, dur: 0.9 });
+  b.wait(0.4);
+  b.click(box("apps-cv", "job"), { dur: 0.8, after: 0.15 });
+  b.show("apps-cv-job", "fade", 0.3);
+  b.wait(0.5);
+  b.drag(box("apps-cv-job", "drop"), { label: "Diyor_Hamidov_CV.pdf", dur: 1.4 });
+  b.show("apps-cv-file", "fade");
+  b.wait(0.4);
+  b.click(box("apps-cv-file", "read"), { dur: 0.8 });
+  b.ai("cv", { dur: 2.8, then: "apps-cv-review" });
+  b.say("cv2");
+  b.focus(box("apps-cv-review", "unsure"), { max: 1.5 });
+  b.callout(box("apps-cv-review", "unsure"), "unsure", "right");
+  b.wait(3.0);
+  b.calloutOff();
+  b.spot(null);
+  b.click(box("apps-cv-review", "save"), { dur: 0.9, cam: 1.4 });
+  b.show("app-cv-saved", "fade");
+  b.cam("full", { dur: 0.8 });
+  b.wait(0.4);
+  b.say("cv3");
+  b.focus(b.union(box("app-cv-saved", "hrUpload"), box("app-cv-saved", "notNotified")), { max: 1.75 });
+  b.wait(3.3);
+  b.spot(null);
 
   // 4 — one resume, analysed ----------------------------------------------------------
   b.chapter(3, "app-detail");
@@ -175,6 +215,10 @@ window.TOUR_STORY = (b) => {
   b.click(box("candidates-strong", "aziza"), { dur: 1.0 });
   b.show("candidate", "fade");
   b.wait(0.7);
+  b.say("links");
+  b.focus(box("candidate", "links"), { max: 1.75 });
+  b.move(box("candidate", "links"), 0.9, { dx: -60, dy: -12 });
+  b.wait(2.7);
   b.say("cand3");
   b.focus(box("candidate", "decision"), { max: 1.4 });
   b.wait(3.1);
@@ -232,14 +276,21 @@ window.TOUR_STORY = (b) => {
   // 8 — settings ------------------------------------------------------------------------------------
   b.chapter(7, "settings");
   b.cursorShow();
+  b.say("set0");
+  b.click(box("settings", "theme"), { dur: 1.0, cam: 1.5 });
+  b.show("settings-light", "fade", 0.6);
+  b.cam("full", { dur: 0.9 });
+  b.wait(1.5);
+  b.click(box("settings-light", "theme"), { dur: 0.8, cam: 1.5 });
+  b.show("settings", "fade", 0.6);
   b.wait(0.2);
-  b.click(box("settings", "tabLang"), { dur: 1.0, cam: 1.4 });
-  b.show("settings-lang", "fade");
   b.say("set1");
-  b.focus(box("settings-lang", "langs"), { max: 1.5 });
-  b.wait(2.9);
+  b.click(box("settings", "lang"), { dur: 0.6, after: 0.15 });
+  b.show("settings-header-lang", "fade", 0.3);
+  b.focus(box("settings-header-lang", "menu"), { max: 1.6, dur: 0.9 });
+  b.wait(2.7);
   b.spot(null);
-  b.click(box("settings-lang", "tabAi"), { dur: 0.9, cam: 1.4 });
+  b.click(box("settings-header-lang", "tabAi"), { dur: 0.9, cam: 1.4 });
   b.show("settings-ai", "fade");
   b.say("set2");
   b.focus(box("settings-ai", "panel"), { max: 1.35 });

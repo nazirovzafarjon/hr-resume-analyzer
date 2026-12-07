@@ -168,14 +168,14 @@ export const uz: Dictionary = {
     play: "Videoni ko'rish",
     note: "Videodagi kompaniya, nomzodlar va raqamlar namuna uchun o'ylab topilgan.",
     chapters: [
-      { title: "Boshqaruv paneli", text: "Arizalar, nomzodlar va suhbatlar — bir qarashda" },
+      { title: "Boshqaruv paneli", text: "Arizalar, suhbatlar va bildirishnomalar — bir qarashda" },
       { title: "AI bilan vakansiya", text: "Bitta fayldan vakansiya, ariza shakli va havola" },
-      { title: "Arizalar", text: "Yuzlab rezyume bir bosishda saralanadi" },
+      { title: "Arizalar", text: "Bir bosishda saralash va CV yuklash" },
       { title: "AI rezyume tahlili", text: "Moslik bali, ko'nikmalar, kuchli tomon va xavflar" },
-      { title: "Nomzodlar", text: "Qaror, suhbatlar va profil bir joyda" },
+      { title: "Nomzodlar", text: "Qaror, suhbatlar, GitHub va LinkedIn — bir joyda" },
       { title: "Suhbatlar", text: "Rejalashtirish va Telegram eslatmalari" },
       { title: "Tahlil", text: "Yollash voronkasi va AI ball taqsimoti" },
-      { title: "Sozlamalar", text: "4 til, o'z AI kalitingiz, Telegram bot" },
+      { title: "Sozlamalar", text: "Yorug'/qorong'i mavzu, 4 til, AI kalit, Telegram bot" },
     ],
   },
   analysis: {
