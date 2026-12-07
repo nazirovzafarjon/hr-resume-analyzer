@@ -8,7 +8,10 @@ import { LanguageProvider } from "./contexts/LanguageContext";
 import { ToastProvider } from "./contexts/ToastContext";
 import { routes } from "./routes";
 import ErrorBoundary from "./components/routing/ErrorBoundary";
+import ScrollToTop from "./components/routing/ScrollToTop";
 import Toaster from "./components/ui/Toaster";
+import TopProgressBar from "./components/ui/TopProgressBar";
+import NetworkStatus from "./components/ui/NetworkStatus";
 import GoogleAuthCallback from "./components/auth/GoogleAuthCallback";
 import { GOOGLE_AUTH_ENABLED, GOOGLE_CLIENT_ID } from "./auth/googleConfig";
 import TelegramBackButton from "./telegram/TelegramBackButton";
@@ -49,7 +52,8 @@ function RouteOutlet() {
  * language + notifications → the matched page.
  *
  * <Toaster /> lives outside the page so every page (and the shell) can raise
- * notifications without owning any presentation.
+ * notifications without owning any presentation. The same goes for the
+ * global loading bar (<TopProgressBar />) and the offline banner.
  */
 function AppShell() {
   return (
@@ -60,8 +64,11 @@ function AppShell() {
             <ThemeProvider>
               <LanguageProvider>
                 <ToastProvider>
+                  <TopProgressBar />
+                  <ScrollToTop />
                   <RouteOutlet />
                   <TelegramBackButton />
+                  <NetworkStatus />
                   <Toaster />
                 </ToastProvider>
               </LanguageProvider>

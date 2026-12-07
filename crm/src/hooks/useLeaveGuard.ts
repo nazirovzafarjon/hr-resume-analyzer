@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useRef } from "react";
 import { useBlocker, type BlockerFunction } from "react-router-dom";
 import { getToken } from "../auth/tokenStorage";
+import { useUnsavedChangesWarning } from "./useUnsavedChangesWarning";
 
 /**
  * Holds every in-app navigation away from a page with unsaved work (sidebar,
@@ -30,16 +31,9 @@ export function useLeaveGuard(hasUnsavedWork: boolean) {
   );
   const blocker = useBlocker(shouldBlock);
 
-  useEffect(() => {
-    if (!hasUnsavedWork) return;
-    function handleBeforeUnload(event: BeforeUnloadEvent) {
-      // Browsers show their own fixed wording; the page cannot offer a draft here.
-      event.preventDefault();
-      event.returnValue = "";
-    }
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [hasUnsavedWork]);
+  // Reload / closing the tab: the browser asks with its own fixed wording
+  // (a page cannot offer a draft there).
+  useUnsavedChangesWarning(hasUnsavedWork);
 
   /** The page leaves on purpose (after saving or creating): do not hold it. */
   const allowNextNavigation = useCallback(() => {
