@@ -167,6 +167,8 @@ export const uz: Dictionary = {
     chaptersLabel: "Video bo'limlari",
     play: "Videoni ko'rish",
     soundOn: "Ovozni yoqish",
+    loadError: "Videoni yuklab bo'lmadi.",
+    retry: "Qayta urinish",
     note: "Videodagi kompaniya, nomzodlar va raqamlar namuna uchun o'ylab topilgan.",
     chapters: [
       { title: "Boshqaruv paneli", text: "Arizalar, suhbatlar va bildirishnomalar — bir qarashda" },
