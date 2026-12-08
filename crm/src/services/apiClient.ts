@@ -1,4 +1,4 @@
-import { ApiError } from "../utils/apiError";
+import { ApiError, parseRetryAfter } from "../utils/apiError";
 import { beginActivity } from "../utils/activity";
 import {
   clearCandidateTokens,
@@ -269,7 +269,12 @@ async function sendRequest<T>(path: string, options: RequestOptions): Promise<T>
       // session is gone. Drop it and let the auth context redirect to login.
       forceSignOut(kind);
     }
-    throw new ApiError(response.status, extractDetail(data), extractCode(data));
+    throw new ApiError(
+      response.status,
+      extractDetail(data),
+      extractCode(data),
+      parseRetryAfter(response.headers.get("Retry-After")),
+    );
   }
 
   return data as T;
