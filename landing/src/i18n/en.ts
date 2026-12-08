@@ -172,6 +172,8 @@ export const en = {
     chaptersLabel: "Video chapters",
     play: "Watch the tour",
     soundOn: "Turn on sound",
+    loadError: "The video didn't load.",
+    retry: "Try again",
     note: "The company, candidates and numbers in the video are made-up sample data.",
     chapters: [
       { title: "Dashboard", text: "Applications, interviews and notifications at a glance" },

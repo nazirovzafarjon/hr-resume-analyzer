@@ -34,7 +34,9 @@ function autoplayAllowed(): boolean {
  * while in view (browsers block autoplay with sound) and pauses when scrolled
  * away. The video has background music: the start button plays it with sound,
  * and while it plays muted a "sound on" button unmutes it. A chapter button
- * jumps to that part; a pause by the visitor stops autoplay.
+ * jumps to that part; a pause by the visitor stops autoplay. If the video
+ * cannot load (offline, a 4xx/5xx, a file the browser cannot decode), the
+ * player says so and offers a retry instead of a start button that does nothing.
  */
 export default function VideoGuide() {
   const { t, language } = useI18n();
@@ -46,6 +48,7 @@ export default function VideoGuide() {
   const [started, setStarted] = useState(false);
   const [time, setTime] = useState(0);
   const [muted, setMuted] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   const userPaused = useRef(false);
   const autoPausing = useRef(false);
@@ -156,11 +159,26 @@ export default function VideoGuide() {
     if (next?.play || (inView.current && !userPaused.current && autoplayAllowed())) play(next?.sound);
   }
 
+  // Fetch the video again after a failed load and play from `at` once it has
+  // loaded (onLoadedMetadata applies the pending position).
+  function reload(at: number, sound: boolean) {
+    const video = videoRef.current;
+    setFailed(false);
+    userPaused.current = false;
+    pending.current = { at, play: true, sound };
+    if (video && loaded) video.load();
+    else setLoaded(true);
+  }
+
   function jump(index: number) {
     const at = CHAPTERS[index] + 0.01;
     userPaused.current = false;
     const video = videoRef.current;
     setTime(at);
+    if (failed) {
+      reload(at, false);
+      return;
+    }
     if (!video || !loaded || video.readyState < 1) {
       pending.current = { at, play: true };
       setLoaded(true);
@@ -202,6 +220,9 @@ export default function VideoGuide() {
                 height={1080}
                 aria-label={`${copy.title} — ${chapters[active].title}`}
                 onLoadedMetadata={onLoadedMetadata}
+                onError={(event) => {
+                  if (event.currentTarget.error) setFailed(true);
+                }}
                 onTimeUpdate={(event) => onTimeUpdate(event.currentTarget.currentTime)}
                 onVolumeChange={(event) => setMuted(event.currentTarget.muted)}
                 onPlay={() => {
@@ -222,7 +243,21 @@ export default function VideoGuide() {
                   }
                 }}
               />
-              {started && muted && (
+              {failed && (
+                <div className="tour-error">
+                  <p role="alert">{copy.loadError}</p>
+                  <button
+                    type="button"
+                    className="tour-retry"
+                    // A click is a gesture, so the retry may play with sound,
+                    // unless the visitor was already watching it muted.
+                    onClick={() => reload(time, !started || !muted)}
+                  >
+                    {copy.retry}
+                  </button>
+                </div>
+              )}
+              {!failed && started && muted && (
                 <button
                   type="button"
                   className="tour-sound"
@@ -234,7 +269,7 @@ export default function VideoGuide() {
                   {copy.soundOn}
                 </button>
               )}
-              {!started && (
+              {!failed && !started && (
                 <button
                   type="button"
                   className="tour-start"
