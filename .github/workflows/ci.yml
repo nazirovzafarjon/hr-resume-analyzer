@@ -211,6 +211,10 @@ jobs:
           grep -q '"@type":"VideoObject"' en/index.html
           grep -q 'videos/tour/yollab-tour-ru.mp4' ru/index.html
           grep -q 'name="robots" content="noindex"' 404.html
+          # Legal pages: the demo documents are rendered, but kept out of search.
+          grep -q 'Maxfiylik siyosati</h1>' privacy.html
+          grep -q 'Условия использования</h1>' ru/terms.html
+          grep -q 'name="robots" content="noindex, follow"' privacy.html
           grep -q 'Sitemap: https://landing.example.com/sitemap.xml' robots.txt
           grep -c '<loc>' sitemap.xml | grep -qx 4
 

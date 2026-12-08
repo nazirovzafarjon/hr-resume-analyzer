@@ -42,7 +42,10 @@ const PAGE_PATH: Record<Exclude<Page, "notFound">, string> = {
   terms: "/terms",
 };
 
-/** Pages listed in the sitemap and open to indexing. The legal pages join once they hold real documents. */
+/**
+ * Pages listed in the sitemap and open to indexing. The legal pages describe
+ * the demo and stay out (noindex) until the full documents replace them.
+ */
 export const INDEXABLE_PAGES: Page[] = ["home"];
 
 /** Language and page for a pathname; the language always comes from the URL. */
