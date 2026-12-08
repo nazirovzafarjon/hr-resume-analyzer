@@ -8,11 +8,7 @@ type SimplePageProps = {
   back: string;
 };
 
-/**
- * Plain text page used for the legal placeholders and the 404. The legal
- * routes exist so footer links resolve; they state honestly that the
- * documents are still being prepared.
- */
+/** Plain text page with a way back home, used for the 404. */
 export default function SimplePage({ title, text, back }: SimplePageProps) {
   const { t, homeHref } = useI18n();
   useDocumentMeta(`${title} — ${t.common.appName}`, text);

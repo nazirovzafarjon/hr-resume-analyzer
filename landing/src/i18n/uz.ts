@@ -364,11 +364,120 @@ export const uz: Dictionary = {
     rights: "Barcha huquqlar himoyalangan.",
   },
   legal: {
-    privacyTitle: "Maxfiylik siyosati",
-    termsTitle: "Foydalanish shartlari",
-    placeholder:
-      "Hujjat tayyorlanmoqda va shu yerda e'lon qilinadi. Ma'lumotlaringiz qanday qayta ishlanishi haqida savolingiz bo'lsa, aloqa bo'limidan foydalaning.",
+    demoBadge: "Demo versiya",
+    updatedLabel: "Oxirgi yangilanish",
+    updatedDate: "2026-yil 8-dekabr",
+    contactTitle: "Aloqa",
+    contactText: "Savolingiz bo'lsa yoki ma'lumotlaringizni o'chirishni so'ramoqchi bo'lsangiz, aloqa formasi orqali yozing.",
+    contactFormLink: "Aloqa formasini ochish",
+    seeAlso: "Shuningdek o'qing",
     back: "Bosh sahifaga",
+    privacy: {
+      title: "Maxfiylik siyosati",
+      lead: "YolLab hozir bepul demo versiyada ishlayapti. Bu sahifada demo qanday ma'lumotlarni yig'ishi, nima uchun yig'ishi va ular kimga uzatilishi oddiy tilda tushuntirilgan. Iltimos, real shaxsiy ma'lumotlar o'rniga sinov ma'lumotlaridan foydalaning.",
+      sections: [
+        {
+          title: "Qanday ma'lumotlar yig'iladi",
+          items: [
+            "Hisob: ism, email, kompaniya nomi va parol (faqat qaytarib bo'lmaydigan xesh ko'rinishida saqlanadi), xohlasangiz profil rasmi va ulangan Telegram hisobi.",
+            "Nomzodlar: ism, email, telefon raqami, CV fayli va uning matni, GitHub va LinkedIn havolalari, ariza formasidagi javoblar.",
+            "HR foydalanuvchi nomzod uchun yuklagan CV va bu haqda nomzodga yuboriladigan email.",
+            "Aloqa formasi: ism, email va xabar matni.",
+            "Texnik ma'lumotlar: IP manzil, brauzer turi va xatolar haqidagi hisobotlar. Ular xizmat xavfsizligi va nosozliklarni tuzatish uchun kerak.",
+          ],
+        },
+        {
+          title: "Nima uchun ishlatiladi",
+          text: "Faqat demo ishlashi uchun: CV'ni vakansiya bilan solishtirish, natijani ishga oluvchi jamoaga ko'rsatish, bildirishnomalar yuborish, xizmat xavfsizligini ta'minlash va xabarlaringizga javob berish. Ma'lumotlaringiz sotilmaydi, reklama ko'rsatilmaydi, kuzatuvchi analitika ishlatilmaydi.",
+        },
+        {
+          title: "Ma'lumot kimga uzatiladi",
+          text: "Quyidagi xizmatlar ma'lumotning bir qismini oladi. Ular O'zbekistondan tashqarida joylashgan bo'lishi mumkin.",
+          items: [
+            "AI xizmati (OpenRouter va u yo'naltiradigan model provayderi): tahlil uchun CV matni va vakansiya tavsifi. HR foydalanuvchi o'z AI kalitini ulasa, ma'lumot o'sha provayderga yuboriladi.",
+            "Email yuborish xizmati (Resend): qabul qiluvchining manzili va xat matni.",
+            "Telegram: bildirishnomalar, faqat hisobingizni ulagan bo'lsangiz.",
+            "Xatolarni kuzatish xizmati: parol va tokenlardan tozalangan texnik xato hisobotlari.",
+          ],
+        },
+        {
+          title: "Sinov ma'lumotlaridan foydalaning",
+          text: "Demo bepul AI modellaridan foydalanishi mumkin, ularning provayderlari esa yuborilgan matnni o'z qoidalariga ko'ra saqlashi mumkin. Shuning uchun real CV'lar, pasport yoki sog'liq haqidagi ma'lumotlar va boshqa real shaxsiy ma'lumotlarni yuklamang.",
+        },
+        {
+          title: "Qancha vaqt saqlanadi",
+          text: "Ma'lumotlar demo ishlab turgan vaqtda saqlanadi. Ular istalgan vaqtda tozalanishi mumkin va demo tugagach o'chiriladi. Zaxira nusxalarda ular ustidan yozilgunicha 3 oygacha qolishi mumkin.",
+        },
+        {
+          title: "Sizning huquqlaringiz",
+          items: [
+            "Profil ma'lumotlaringizni hisob sozlamalarida ko'rish va tuzatish.",
+            "Hisobingiz va ma'lumotlaringizni o'chirishni aloqa formasi orqali so'rash.",
+            "Nomzodlarga yuboriladigan emaillarni har bir xatdagi obunani bekor qilish havolasi orqali to'xtatish.",
+            "Telegram hisobingizni istalgan vaqtda uzish.",
+          ],
+        },
+        {
+          title: "Brauzerda saqlanadigan ma'lumotlar",
+          text: "Cookie fayllari ishlatilmaydi. Brauzeringizda faqat sayt ishlashi uchun kerakli narsalar saqlanadi: tizimga kirish sessiyasi, tanlangan til va mavzu.",
+        },
+        {
+          title: "O'zgarishlar",
+          text: "Bu siyosat demo uchun yozilgan. To'liq ishga tushirishdan oldin u to'liq hujjat bilan almashtiriladi. Oxirgi o'zgarish sanasi sahifa boshida ko'rsatilgan.",
+        },
+      ],
+    },
+    terms: {
+      title: "Foydalanish shartlari",
+      lead: "Bu shartlar YolLab'ning bepul demo versiyasiga tegishli. Hisob ochish yoki ariza yuborish orqali siz ularga rozilik bildirasiz. Demo mahsulotni sinab ko'rish uchun mo'ljallangan, hozircha real ishga olish uchun emas.",
+      sections: [
+        {
+          title: "Demo versiya",
+          text: "Demo bepul, unda to'lov olinmaydi. Imkoniyatlar, limitlar va dizayn oldindan ogohlantirmasdan o'zgarishi yoki olib tashlanishi mumkin.",
+        },
+        {
+          title: "Hisobingiz",
+          text: "To'g'ri ma'lumot kiriting, parolingizni sir saqlang va hisobingizdan boshqa birov foydalangan deb o'ylasangiz, bizga xabar bering. Hisobingiz orqali qilingan harakatlar uchun siz javobgarsiz.",
+        },
+        {
+          title: "Ma'lumotlar tozalanishi mumkin",
+          text: "Demo ma'lumotlari istalgan vaqtda, ogohlantirishsiz o'chirilishi mumkin va ularni tiklash kafolatlanmaydi. Muhim narsalarni faqat shu yerda saqlamang.",
+        },
+        {
+          title: "Nomzodlar ma'lumoti",
+          text: "CV yoki nomzod ma'lumotini faqat bunga huquqingiz bo'lsa yuklang, iloji bo'lsa sinov CV'laridan foydalaning. Pasport raqami, sog'liq haqidagi ma'lumotlar va boshqa maxfiy ma'lumotlarni yuklamang.",
+        },
+        {
+          title: "AI natijalari",
+          text: "AI baholari va xulosalari faqat tavsiya, ular xato bo'lishi mumkin. Ishga olish haqidagi qarorni har doim inson qabul qiladi. AI natijalaridan hech kimni kamsitish uchun foydalanish mumkin emas.",
+        },
+        {
+          title: "Taqiqlanadi",
+          items: [
+            "Spam yoki qonunga zid kontent yuborish.",
+            "Xizmatni buzishga, haddan tashqari yuklashga yoki uning limitlarini chetlab o'tishga urinish.",
+            "Ommaviy avtomatik so'rovlar yuborish yoki xizmatdan nusxa ko'chirish.",
+            "Boshqa birovning ma'lumotini uning ruxsatisiz yuklash.",
+          ],
+        },
+        {
+          title: "Kafolat yo'q",
+          text: "Demo hozirgi holatida taqdim etiladi: uning uzluksiz va xatosiz ishlashiga kafolat berilmaydi. Qonun ruxsat bergan darajada, undan foydalanish natijasida yuzaga kelgan zarar uchun javobgar emasmiz.",
+        },
+        {
+          title: "Bloklash va demoni to'xtatish",
+          text: "Shartlarni buzgan hisob bloklanishi mumkin. Demo istalgan vaqtda to'xtatilishi ham mumkin.",
+        },
+        {
+          title: "Mualliflik huquqi",
+          text: "YolLab nomi, dizayni va kodi YolLab'ga tegishli. Siz kiritgan ma'lumotlar sizniki bo'lib qoladi.",
+        },
+        {
+          title: "O'zgarishlar va qonunchilik",
+          text: "Bu shartlar yangilanishi mumkin. Oxirgi o'zgarish sanasi sahifa boshida ko'rsatilgan. Shartlarga O'zbekiston Respublikasi qonunchiligi qo'llaniladi.",
+        },
+      ],
+    },
   },
   notFound: {
     title: "Sahifa topilmadi",

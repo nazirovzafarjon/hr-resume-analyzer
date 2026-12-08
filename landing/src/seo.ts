@@ -53,9 +53,8 @@ export function pageTitle(t: Dictionary, page: Page): string {
     case "home":
       return t.meta.title;
     case "privacy":
-      return `${t.legal.privacyTitle} — ${t.common.appName}`;
     case "terms":
-      return `${t.legal.termsTitle} — ${t.common.appName}`;
+      return `${t.legal[page].title} — ${t.common.appName}`;
     case "notFound":
       return `${t.notFound.title} — ${t.common.appName}`;
   }
@@ -67,7 +66,7 @@ function pageDescription(t: Dictionary, page: Page): string {
       return t.meta.description;
     case "privacy":
     case "terms":
-      return t.legal.placeholder;
+      return t.legal[page].lead;
     case "notFound":
       return t.notFound.text;
   }

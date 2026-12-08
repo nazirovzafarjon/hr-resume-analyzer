@@ -5,6 +5,123 @@
  * Copy rule: describe only what the product actually does today. Numbers that
  * appear in illustrations are sample data and are labelled as such.
  */
+
+/** One part of a legal page: a heading, an optional paragraph, then an optional list. */
+export type LegalSection = { title: string; text?: string; items?: string[] };
+
+/** A legal page: its title, a short lead and its sections. */
+export type LegalDocument = { title: string; lead: string; sections: LegalSection[] };
+
+// The legal pages describe the free demo, so they say only what the demo
+// really does. Replace them with the full documents before a real launch.
+const privacy: LegalDocument = {
+  title: "Privacy Policy",
+  lead: "YolLab is running as a free demo. This page explains in plain words what data the demo collects, why, and who else receives it. Please use test data, not real personal information.",
+  sections: [
+    {
+      title: "What we collect",
+      items: [
+        "Account: your name, email, company name and password (stored only as a one-way hash), plus a profile photo and a linked Telegram account if you add them.",
+        "Candidates: name, email, phone number, the CV file and its text, GitHub and LinkedIn links, and answers to an application form.",
+        "A CV that an HR user uploads for a candidate, and the email that tells the candidate about it.",
+        "Contact form: your name, email and message.",
+        "Technical data: IP address, browser type and error reports, used to keep the service secure and to fix faults.",
+      ],
+    },
+    {
+      title: "Why we use it",
+      text: "Only to run the demo: to compare a CV with a job, show the result to the hiring team, send notifications, keep the service secure and reply to your messages. We do not sell your data, show ads or use tracking analytics.",
+    },
+    {
+      title: "Who else receives it",
+      text: "The services below receive part of the data. They may be located outside Uzbekistan.",
+      items: [
+        "AI service (OpenRouter and the model provider it routes to): the CV text and the job description, for the analysis. If an HR user connects their own AI key, the data goes to that provider instead.",
+        "Email delivery service (Resend): the recipient's address and the text of the email.",
+        "Telegram: notifications, only if you link your account.",
+        "Error monitoring service: technical error reports, with passwords and tokens removed.",
+      ],
+    },
+    {
+      title: "Please use test data",
+      text: "The demo may use free AI models, and their providers may keep the text sent to them under their own rules. So do not upload real CVs, passport or health details, or any other real personal data.",
+    },
+    {
+      title: "How long we keep it",
+      text: "Data is kept while the demo runs. It may be wiped at any time and is deleted when the demo ends. Backup copies can keep it for up to 3 months before they are overwritten.",
+    },
+    {
+      title: "Your rights",
+      items: [
+        "See and correct your profile details in your account settings.",
+        "Ask us through the contact form to delete your account and data.",
+        "Stop emails to candidates with the unsubscribe link in each email.",
+        "Unlink your Telegram account at any time.",
+      ],
+    },
+    {
+      title: "Browser storage",
+      text: "We do not use cookies. Your browser keeps only what the site needs to work: your sign-in session and your language and theme choice.",
+    },
+    {
+      title: "Changes",
+      text: "This policy covers the demo. Before a full launch it will be replaced by a complete document. The date of the latest change is shown at the top of this page.",
+    },
+  ],
+};
+
+const terms: LegalDocument = {
+  title: "Terms of Service",
+  lead: "These terms apply to the free demo of YolLab. By creating an account or sending an application, you accept them. The demo is for trying the product, not for real hiring yet.",
+  sections: [
+    {
+      title: "Demo version",
+      text: "The demo is free and takes no payments. Features, limits and design may change or be removed without notice.",
+    },
+    {
+      title: "Your account",
+      text: "Give accurate details, keep your password secret, and tell us if you think someone else has used your account. You are responsible for what is done through it.",
+    },
+    {
+      title: "Data may be wiped",
+      text: "Demo data may be deleted at any time without notice, and there is no guarantee that it can be restored. Do not keep anything important only here.",
+    },
+    {
+      title: "Candidates' data",
+      text: "Upload a CV or a candidate's details only if you have the right to, and prefer test CVs. Do not upload passport numbers, health details or other sensitive data.",
+    },
+    {
+      title: "AI results",
+      text: "AI scores and summaries are suggestions and can be wrong. A person always makes the hiring decision, and AI results must not be used to discriminate against anyone.",
+    },
+    {
+      title: "Not allowed",
+      items: [
+        "Sending spam or unlawful content.",
+        "Trying to break into or overload the service, or to get around its limits.",
+        "Sending mass automated requests or copying the service.",
+        "Uploading someone else's data without their permission.",
+      ],
+    },
+    {
+      title: "No warranty",
+      text: "The demo is provided as it is, with no promise that it will work without breaks or errors. As far as the law allows, we are not liable for losses that come from using it.",
+    },
+    {
+      title: "Blocking and ending the demo",
+      text: "We may block an account that breaks these terms, and we may stop the demo at any time.",
+    },
+    {
+      title: "Ownership",
+      text: "The YolLab name, design and code belong to YolLab. The data you add stays yours.",
+    },
+    {
+      title: "Changes and governing law",
+      text: "These terms may be updated. The date of the latest change is shown at the top of this page. The laws of the Republic of Uzbekistan apply to these terms.",
+    },
+  ],
+};
+
 export const en = {
   meta: {
     title: "YolLab — AI-assisted hiring for companies and candidates",
@@ -369,11 +486,16 @@ export const en = {
     rights: "All rights reserved.",
   },
   legal: {
-    privacyTitle: "Privacy Policy",
-    termsTitle: "Terms of Service",
-    placeholder:
-      "This document is being prepared and will be published here. If you have a question about how your data is handled in the meantime, please use the contact section.",
+    demoBadge: "Demo version",
+    updatedLabel: "Last updated",
+    updatedDate: "8 December 2026",
+    contactTitle: "Contact",
+    contactText: "If you have a question, or want your data deleted, write to us through the contact form.",
+    contactFormLink: "Open the contact form",
+    seeAlso: "See also",
     back: "Back to home",
+    privacy,
+    terms,
   },
   notFound: {
     title: "Page not found",
