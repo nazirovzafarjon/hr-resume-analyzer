@@ -397,6 +397,24 @@ describe("CvUploadModal with several CVs", () => {
     expect(fileInput().disabled).toBe(true);
   });
 
+  it("keeps the picked files although the browser empties its FileList on clear", () => {
+    renderBatch();
+    const input = fileInput();
+    const files = [pdf("a.pdf"), pdf("b.pdf")];
+    // Browsers hand over a live FileList: clearing the input empties it.
+    Object.defineProperty(input, "value", {
+      configurable: true,
+      get: () => "",
+      set: () => {
+        files.length = 0;
+      },
+    });
+    fireEvent.change(input, { target: { files } });
+
+    expect(screen.getByText("a.pdf")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Read CVs (2)" })).toBeTruthy();
+  });
+
   it("lets HR drop a file from the list", () => {
     renderBatch();
     pick(pdf("a.pdf"), pdf("b.pdf"));
