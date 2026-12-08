@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, getAiErrorMessage, getErrorMessage } from "./apiError";
+import { ApiError, getAiErrorMessage, getErrorMessage, parseRetryAfter } from "./apiError";
 
 const GENERIC = "Something went wrong. Please try again.";
 const KEY_REJECTED =
@@ -33,5 +33,17 @@ describe("getAiErrorMessage", () => {
 describe("getErrorMessage", () => {
   it("still hides 5xx details outside AI endpoints", () => {
     expect(getErrorMessage(new ApiError(502, KEY_REJECTED))).toBe(GENERIC);
+  });
+});
+
+describe("parseRetryAfter", () => {
+  it("reads a wait in seconds and ignores anything else", () => {
+    expect(parseRetryAfter("12")).toBe(12);
+    expect(parseRetryAfter(" 3 ")).toBe(3);
+    expect(parseRetryAfter("Wed, 21 Oct 2026 07:28:00 GMT")).toBeUndefined();
+    expect(parseRetryAfter("-1")).toBeUndefined();
+    expect(parseRetryAfter("1e9")).toBeUndefined();
+    expect(parseRetryAfter("")).toBeUndefined();
+    expect(parseRetryAfter(null)).toBeUndefined();
   });
 });

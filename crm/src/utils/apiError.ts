@@ -12,12 +12,24 @@ export class ApiError extends Error {
   readonly status: number;
   /** Optional machine-readable code from the backend (e.g. EMAIL_VERIFICATION_REQUIRED). */
   readonly code?: string;
+  /** Seconds the server asked us to wait (`Retry-After` on a 429/503), if it said. */
+  readonly retryAfterSeconds?: number;
 
-  constructor(status: number, message: string, code?: string) {
+  constructor(status: number, message: string, code?: string, retryAfterSeconds?: number) {
     super(message);
     this.status = status;
     this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+/**
+ * Parse a `Retry-After` header given in seconds. The HTTP-date form and
+ * anything odd give `undefined`, so callers fall back to their own wait.
+ */
+export function parseRetryAfter(value: string | null | undefined): number | undefined {
+  if (!value || !/^\d{1,6}$/.test(value.trim())) return undefined;
+  return Number(value.trim());
 }
 
 const NETWORK_MESSAGE =

@@ -47,13 +47,19 @@ const DRAFT: CvDraft = {
 
 function renderModal({ preselect = true, onSaved = vi.fn() } = {}) {
   renderWithProviders(
-    <CvUploadModal onClose={vi.fn()} jobs={JOBS} defaultJobId={preselect ? 3 : undefined} onSaved={onSaved} />,
+    <CvUploadModal
+      onClose={vi.fn()}
+      jobs={JOBS}
+      defaultJobId={preselect ? 3 : undefined}
+      onSaved={onSaved}
+      onBatchSaved={vi.fn()}
+    />,
   );
   return onSaved;
 }
 
 const pdf = (name = "cv.pdf", size = 10) => new File(["x".repeat(size)], name, { type: "application/pdf" });
-const fileInput = () => screen.getByLabelText(/Drop the CV here|\.pdf$|\.txt$|\.exe$/) as HTMLInputElement;
+const fileInput = () => screen.getByLabelText(/Drop CVs here|Add more CVs/) as HTMLInputElement;
 const readButton = () => screen.getByRole("button", { name: "Read CV" }) as HTMLButtonElement;
 
 async function readDraft(draft: CvDraft = DRAFT) {
@@ -205,16 +211,249 @@ describe("CvUploadModal", () => {
     expect(readButton().disabled).toBe(false);
   });
 
-  it("starts again from the file when the draft expired", async () => {
+  it("reads the same file again when the draft expired", async () => {
     confirm.mockRejectedValue(new ApiError(410, "This CV upload has expired or was already saved."));
     renderModal();
     await readDraft();
 
     fireEvent.click(screen.getByRole("button", { name: "Save application" }));
 
-    expect(await screen.findByText("This CV upload has expired or was already saved.")).toBeTruthy();
+    expect(await screen.findByRole("alert")).toHaveProperty(
+      "textContent",
+      "This CV upload has expired or was already saved.",
+    );
+    expect(screen.getByText("Upload a candidate's CV")).toBeTruthy();
+    expect(screen.getByText("Expired")).toBeTruthy();
+
+    // The file is still in the browser: no need to pick it again.
+    fireEvent.click(screen.getByRole("button", { name: "Read again" }));
+    await screen.findByText("Check the draft");
+    expect(parse).toHaveBeenCalledTimes(2);
+  });
+
+  it("goes back to the file picker from a single draft", async () => {
+    renderModal();
+    await readDraft();
+
+    fireEvent.click(screen.getByRole("button", { name: "Choose another file" }));
+
     expect(screen.getByText("Upload a candidate's CV")).toBeTruthy();
     expect(readButton().disabled).toBe(true);
+  });
+});
+
+function renderBatch() {
+  const onClose = vi.fn();
+  const onBatchSaved = vi.fn();
+  renderWithProviders(
+    <CvUploadModal onClose={onClose} jobs={JOBS} defaultJobId={3} onSaved={vi.fn()} onBatchSaved={onBatchSaved} />,
+  );
+  return { onClose, onBatchSaved };
+}
+
+const draftFor = (fileName: string, email: string, extra: Partial<CvDraft> = {}): CvDraft => ({
+  ...DRAFT,
+  draft_token: `token-${fileName}`,
+  file_name: fileName,
+  name: fileName.replace(/\.pdf$/, ""),
+  email,
+  email_options: [email],
+  unsure_fields: [],
+  ...extra,
+});
+
+/** Each file gets a draft named after it, with its own email. */
+const draftPerFile = async (_job: number, file: File) =>
+  draftFor(file.name, `${file.name.replace(/\.pdf$/, "")}@example.com`);
+
+const pick = (...files: File[]) => fireEvent.change(fileInput(), { target: { files } });
+
+describe("CvUploadModal with several CVs", () => {
+  beforeEach(() => {
+    parse.mockReset();
+    confirm.mockReset();
+  });
+
+  it("reads every picked CV in turn and leaves refused files out", async () => {
+    parse.mockImplementation(draftPerFile);
+    renderBatch();
+    pick(pdf("a.pdf"), new File(["MZ"], "setup.exe"), pdf("b.pdf"));
+
+    expect(screen.getByText("Only PDF, DOCX, DOC or TXT files.")).toBeTruthy();
+    expect(screen.getByText(/up to 1 for these 2 CVs/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Read CVs (2)" }));
+
+    expect(await screen.findByRole("button", { name: "Review drafts (2)" })).toBeTruthy();
+    expect(parse.mock.calls.map(([job, file]) => [job, file.name])).toEqual([
+      [3, "a.pdf"],
+      [3, "b.pdf"],
+    ]);
+    expect(screen.getByText("To review: 2 · Saved: 0 · Not read: 0")).toBeTruthy();
+    // Drafts belong to the vacancy they were read for.
+    expect((screen.getByLabelText(/Vacancy/) as HTMLSelectElement).disabled).toBe(true);
+  });
+
+  it("reviews and saves the drafts one after another", async () => {
+    parse.mockImplementation(draftPerFile);
+    confirm.mockImplementation(
+      async (input) => ({ id: input.draft_token === "token-a.pdf" ? 41 : 42 }) as CandidateDetail,
+    );
+    const { onBatchSaved } = renderBatch();
+    pick(pdf("a.pdf"), pdf("b.pdf"));
+    fireEvent.click(screen.getByRole("button", { name: "Read CVs (2)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review drafts (2)" }));
+
+    expect(screen.getByText("1 of 2 · a.pdf")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save and next" }));
+
+    expect(await screen.findByText("2 of 2 · b.pdf")).toBeTruthy();
+    expect((screen.getByLabelText(/Full name/) as HTMLInputElement).value).toBe("b");
+    fireEvent.click(screen.getByRole("button", { name: "Save application" }));
+
+    expect(await screen.findByText("To review: 0 · Saved: 2 · Not read: 0")).toBeTruthy();
+    expect(confirm.mock.calls.map(([input]) => [input.draft_token, input.notify_candidate])).toEqual([
+      ["token-a.pdf", true],
+      ["token-b.pdf", true],
+    ]);
+    const links = screen.getAllByRole("link", { name: "Open" }) as HTMLAnchorElement[];
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/applications/41", "/applications/42"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onBatchSaved).toHaveBeenCalledWith(2);
+  });
+
+  it("keeps going when one CV cannot be read", async () => {
+    parse
+      .mockRejectedValueOnce(new ApiError(422, "This file is not a valid PDF."))
+      .mockResolvedValueOnce(draftFor("b.pdf", "b@example.com"));
+    renderBatch();
+    pick(pdf("a.pdf"), pdf("b.pdf"));
+    fireEvent.click(screen.getByRole("button", { name: "Read CVs (2)" }));
+
+    expect(await screen.findByText("To review: 1 · Saved: 0 · Not read: 1")).toBeTruthy();
+    expect(screen.getByText("This file is not a valid PDF.")).toBeTruthy();
+    expect(parse).toHaveBeenCalledTimes(2);
+
+    parse.mockResolvedValueOnce(draftFor("a.pdf", "a@example.com"));
+    fireEvent.click(screen.getByRole("button", { name: "Read again" }));
+    expect(await screen.findByRole("button", { name: "Review drafts (2)" })).toBeTruthy();
+  });
+
+  it("waits out the server's rate limit, then carries on", async () => {
+    parse
+      .mockRejectedValueOnce(new ApiError(429, "You are uploading CVs too quickly.", undefined, 1))
+      .mockImplementation(draftPerFile);
+    renderBatch();
+    pick(pdf("a.pdf"), pdf("b.pdf"));
+    fireEvent.click(screen.getByRole("button", { name: "Read CVs (2)" }));
+
+    expect(await screen.findByText("Waiting")).toBeTruthy();
+    expect(screen.getByText(/continuing in 1 s/)).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Review drafts (2)" }, { timeout: 4000 })).toBeTruthy();
+    expect(parse).toHaveBeenCalledTimes(3);
+  });
+
+  it("stops the batch when the server cannot be reached", async () => {
+    parse.mockRejectedValue(new ApiError(0, "Unable to connect to the server."));
+    renderBatch();
+    pick(pdf("a.pdf"), pdf("b.pdf"));
+    fireEvent.click(screen.getByRole("button", { name: "Read CVs (2)" }));
+
+    expect(await screen.findByText(/Unable to connect to the server/)).toBeTruthy();
+    expect(parse).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByText("Queued")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Read CVs (2)" })).toBeTruthy();
+  });
+
+  it("reads one file at a time and stops after the current one on Stop", async () => {
+    let finishFirst: (draft: CvDraft) => void = () => {};
+    parse.mockImplementationOnce(
+      () =>
+        new Promise<CvDraft>((resolve) => {
+          finishFirst = resolve;
+        }),
+    );
+    renderBatch();
+    pick(pdf("a.pdf"), pdf("b.pdf"), pdf("c.pdf"));
+    fireEvent.click(screen.getByRole("button", { name: "Read CVs (3)" }));
+
+    expect(await screen.findByText("Reading CVs: 0 of 3")).toBeTruthy();
+    expect(screen.getByRole("progressbar")).toBeTruthy();
+    expect(parse).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    finishFirst(draftFor("a.pdf", "a@example.com"));
+
+    expect(await screen.findByRole("button", { name: "Read CVs (2)" })).toBeTruthy();
+    expect(parse).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("To review: 1 · Saved: 0 · Not read: 0")).toBeTruthy();
+  });
+
+  it("takes at most 20 files at a time", () => {
+    renderBatch();
+    pick(...Array.from({ length: 21 }, (_, index) => pdf(`cv-${index}.pdf`)));
+
+    expect(screen.getByText("At most 20 files at a time; the rest (1) were not added.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Read CVs (20)" })).toBeTruthy();
+    expect(fileInput().disabled).toBe(true);
+  });
+
+  it("keeps the picked files although the browser empties its FileList on clear", () => {
+    renderBatch();
+    const input = fileInput();
+    const files = [pdf("a.pdf"), pdf("b.pdf")];
+    // Browsers hand over a live FileList: clearing the input empties it.
+    Object.defineProperty(input, "value", {
+      configurable: true,
+      get: () => "",
+      set: () => {
+        files.length = 0;
+      },
+    });
+    fireEvent.change(input, { target: { files } });
+
+    expect(screen.getByText("a.pdf")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Read CVs (2)" })).toBeTruthy();
+  });
+
+  it("lets HR drop a file from the list", () => {
+    renderBatch();
+    pick(pdf("a.pdf"), pdf("b.pdf"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove from the list: a.pdf" }));
+
+    expect(screen.queryByText("a.pdf")).toBeNull();
+    expect(screen.getByRole("button", { name: "Read CV" })).toBeTruthy();
+  });
+
+  it("flags two CVs in one upload with the same email", async () => {
+    parse.mockImplementation(async (_job, file) => draftFor(file.name, "Same@Example.com"));
+    renderBatch();
+    pick(pdf("a.pdf"), pdf("b.pdf"));
+    fireEvent.click(screen.getByRole("button", { name: "Read CVs (2)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review drafts (2)" }));
+
+    expect(screen.getByText("Another CV in this upload has the same email: b.pdf.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to the list" }));
+    expect(screen.getAllByText("Duplicate")).toHaveLength(2);
+  });
+
+  it("asks before closing with drafts that are not saved", async () => {
+    parse.mockImplementation(draftPerFile);
+    const { onClose, onBatchSaved } = renderBatch();
+    pick(pdf("a.pdf"), pdf("b.pdf"));
+    fireEvent.click(screen.getByRole("button", { name: "Read CVs (2)" }));
+    await screen.findByRole("button", { name: "Review drafts (2)" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByText(/Drafts not saved: 2/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Keep reviewing" }));
+    expect(screen.getByRole("button", { name: "Review drafts (2)" })).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close without saving" }));
+    expect(onClose).toHaveBeenCalled();
+    expect(onBatchSaved).not.toHaveBeenCalled();
   });
 });
 
