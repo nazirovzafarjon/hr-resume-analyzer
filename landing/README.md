@@ -77,9 +77,13 @@ The browser hydrates that markup (`hydrateRoot` in `src/main.tsx`), so initial
 render must not read browser-only state — theme and signed-in hint are read in
 effects after hydration.
 
-The legal pages are `noindex` and left out of the sitemap while they are
-placeholders; add them to `INDEXABLE_PAGES` in `src/lib/routes.ts` once real
-documents are published.
+The legal pages (`src/pages/LegalPage.tsx`, copy in `t.legal` of each
+dictionary) describe the free demo: what it collects, who receives it, and
+that visitors should use test data. They are `noindex` and left out of the
+sitemap until full documents replace them; then add them to `INDEXABLE_PAGES`
+in `src/lib/routes.ts`. When the copy changes, update `t.legal.updatedDate` in
+all four dictionaries. A contact email shows on them when `VITE_CONTACT_EMAIL`
+is set; the contact form link is always there.
 
 `nginx.conf` serves those files at their clean URLs, returns a real `404`
 (with the language's prerendered 404 page) for unknown paths, and sets cache
@@ -104,7 +108,7 @@ src/
                  ForCandidates, Trust, Faq, Contact, FinalCta (page order)
     visuals/     DashboardMockup, AnalysisCard, AnalyticsCard, CandidateTimelineCard, BarSparkline
     ui/          Logo, Menu, LanguageMenu, ThemeMenu, SectionHeader
-  pages/         LandingPage, SimplePage (legal placeholders, 404)
+  pages/         LandingPage, LegalPage (privacy, terms), SimplePage (404)
   styles/        tokens.css (copied from the CRM), base.css, landing.css
 ```
 

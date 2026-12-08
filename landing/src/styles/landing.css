@@ -1723,7 +1723,106 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Simple pages (legal placeholders, 404)
+   Legal pages (privacy, terms)
+   ------------------------------------------------------------------------ */
+.legal-page {
+  padding-block: 72px 120px;
+}
+
+.legal-page-inner {
+  max-width: 760px;
+}
+
+.legal-badge {
+  display: inline-flex;
+  margin-bottom: var(--space-lg);
+  padding: 2px 10px;
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-full);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+}
+
+.legal-head h1 {
+  font-size: clamp(1.875rem, 1.3rem + 2vw, 2.5rem);
+  font-weight: var(--font-bold);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.legal-updated {
+  margin-top: var(--space-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.legal-lead {
+  margin-top: var(--space-xl);
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
+  line-height: var(--leading-relaxed);
+}
+
+.legal-section {
+  margin-top: var(--space-2xl);
+  padding-top: var(--space-2xl);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.legal-section h2 {
+  font-size: var(--text-xl);
+  letter-spacing: -0.01em;
+}
+
+.legal-section p,
+.legal-section ul {
+  margin-top: var(--space-md);
+  color: var(--color-text-secondary);
+  line-height: var(--leading-relaxed);
+}
+
+.legal-section ul {
+  display: grid;
+  gap: var(--space-sm);
+  padding-left: 1.25em;
+  list-style: disc;
+}
+
+.legal-section li::marker {
+  color: var(--color-text-subtle);
+}
+
+.legal-contact-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md) var(--space-xl);
+  margin-top: var(--space-lg);
+}
+
+.legal-contact-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: var(--font-medium);
+  overflow-wrap: anywhere;
+}
+
+.legal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  margin-top: 56px;
+  padding-top: var(--space-2xl);
+  border-top: 1px solid var(--color-border-subtle);
+  color: var(--color-text-muted);
+}
+
+/* ---------------------------------------------------------------------------
+   Simple page (404)
    ------------------------------------------------------------------------ */
 .simple-page {
   padding-block: 96px 120px;
