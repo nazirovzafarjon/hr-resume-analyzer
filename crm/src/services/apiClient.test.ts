@@ -34,6 +34,32 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("API errors", () => {
+  it("carries the server's Retry-After so a batch can pause instead of failing", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(JSON.stringify({ detail: "Too many uploads." }), {
+          status: 429,
+          headers: { "Retry-After": "7" },
+        }),
+      ),
+    );
+    await expect(apiRequest("/applications/parse-cv")).rejects.toMatchObject({
+      status: 429,
+      message: "Too many uploads.",
+      retryAfterSeconds: 7,
+    });
+  });
+
+  it("leaves the wait unset when the server gave none", async () => {
+    stubFetch([[422, { detail: "Bad file." }]]);
+    const error = await apiRequest("/applications/parse-cv").catch((err: unknown) => err);
+    expect(error).toMatchObject({ status: 422 });
+    expect((error as { retryAfterSeconds?: number }).retryAfterSeconds).toBeUndefined();
+  });
+});
+
 describe("token refresh in the API client", () => {
   it("keeps the session when the refresh request cannot reach the server", async () => {
     saveTokens("old-access", "old-refresh");

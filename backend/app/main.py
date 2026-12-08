@@ -307,8 +307,10 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
-        # Lets the frontend read the id it can show next to an error message.
-        expose_headers=["X-Request-ID"],
+        # X-Request-ID: the id the frontend can show next to an error message.
+        # Retry-After: how long a rate-limited (429) client should wait, so a
+        # batch upload can pause and resume instead of failing.
+        expose_headers=["X-Request-ID", "Retry-After"],
     )
 
     # Turn database connectivity/operational failures into a clean 503

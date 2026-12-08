@@ -301,9 +301,14 @@ class TestParse:
         monkeypatch.setattr(applications_router, "_cv_upload_limiter", SlidingWindowLimiter(2, 60))
         assert _parse(client, sample_job)[0].status_code == 200
         assert _parse(client, sample_job)[0].status_code == 200
-        response, _ = _parse(client, sample_job)
+        crm_origin = {**sample_job["headers"], "Origin": "http://localhost:5173"}
+        response, _ = _parse(client, sample_job, headers=crm_origin)
         assert response.status_code == 429
         assert int(response.headers["Retry-After"]) >= 1
+        # The CRM is another origin: its batch upload can read the wait (and
+        # pause instead of failing) only because CORS exposes the header.
+        exposed = response.headers["Access-Control-Expose-Headers"].lower()
+        assert "retry-after" in exposed
 
     def test_admin_sees_cv_parse_runs(self, client, sample_job, admin):
         _parse(client, sample_job)

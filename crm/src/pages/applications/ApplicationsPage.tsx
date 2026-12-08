@@ -258,6 +258,11 @@ export default function ApplicationsPage() {
             notify({ tone: "success", title: t("applications.cvUpload.saved") });
             navigate(`/applications/${saved.id}`);
           }}
+          onBatchSaved={(count) => {
+            setCvUploadOpen(false);
+            notify({ tone: "success", title: t("applications.cvUpload.batch.savedMany", { count }) });
+            setReloadKey((key) => key + 1);
+          }}
         />
       )}
     </div>
