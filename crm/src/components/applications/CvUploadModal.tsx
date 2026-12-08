@@ -110,10 +110,13 @@ export default function CvUploadModal({ onClose, jobs, defaultJobId, onSaved, on
   const reviewing = items.find((item) => item.id === reviewId && item.status === "ready" && item.draft) ?? null;
 
   function pickFiles(files: FileList | null | undefined) {
+    // Copy first: a browser's FileList is live and empties when the input is
+    // cleared. Clearing lets HR pick the same file again after removing it.
+    const picked = files ? Array.from(files) : [];
     if (fileInput.current) fileInput.current.value = "";
-    if (!files || files.length === 0 || busy) return;
+    if (picked.length === 0 || busy) return;
     setError(null);
-    const { items: next, overflow } = addFiles(itemsRef.current, Array.from(files), () => ++idSeq.current);
+    const { items: next, overflow } = addFiles(itemsRef.current, picked, () => ++idSeq.current);
     setItems(() => next);
     setNotice(overflow > 0 ? c("batch.overflow", { max: MAX_CV_BATCH, count: overflow }) : null);
   }
@@ -499,7 +502,10 @@ export default function CvUploadModal({ onClose, jobs, defaultJobId, onSaved, on
         )}
 
         <p className="field-hint">
-          {queuedCount > 1 ? c("batch.costHint", { count: queuedCount, units: queuedCount / 2 }) : c("costHint")}
+          {/* The total is for the files still to read; it would tick down while reading. */}
+          {!running && queuedCount > 1
+            ? c("batch.costHint", { count: queuedCount, units: queuedCount / 2 })
+            : c("costHint")}
         </p>
       </div>
     </Modal>
