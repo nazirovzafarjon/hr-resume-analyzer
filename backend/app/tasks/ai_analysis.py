@@ -244,6 +244,16 @@ def analyze_single_application_task(
                 "Unexpected failure in analyze_single_application_task: application_id=%s",
                 application_id,
             )
+            # Never leave the CV "analyzing" after a crash: HR would see a
+            # frozen check until the stale timeout. Record it as failed.
+            if claimed:
+                try:
+                    db.rollback()
+                    single_analysis._mark_failed(db, application, None)
+                except Exception:
+                    logger.exception(
+                        "Could not mark application_id=%s as failed", application_id
+                    )
             raise
 
 

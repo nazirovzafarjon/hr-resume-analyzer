@@ -111,7 +111,11 @@ def _unescape_pdf_string(value: bytes) -> str:
         out.append(byte)
         index += 1
 
-    raw = bytes(out)
+    return _decode_pdf_string(bytes(out))
+
+
+def _decode_pdf_string(raw: bytes) -> str:
+    """Decode the raw bytes of a PDF string (UTF-16BE with a BOM, else a single-byte guess)."""
     if raw.startswith(b"\xfe\xff"):
         try:
             return raw.decode("utf-16-be")
@@ -135,6 +139,8 @@ def _decode_hex_string(hex_digits: bytes) -> str:
     except (ValueError, UnicodeDecodeError):
         return ""
     return _decode_pdf_string(raw)
+
+
 _PDF_STRING_RE = re.compile(rb"\((?:\\.|[^\\()])*\)", re.DOTALL)
 _PDF_HEX_RE = re.compile(rb"<([0-9A-Fa-f\s]{2,})>")
 _PDF_TJ_ARRAY_RE = re.compile(rb"\[(.*?)\]\s*TJ", re.DOTALL)
