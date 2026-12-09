@@ -66,6 +66,34 @@ export async function analyzeVacancy(
   });
 }
 
+/** POST /jobs/requirement-file: the text of a requirement file (nothing is stored). */
+export type RequirementFileText = {
+  text: string;
+  file_name: string;
+  kind: "txt" | "docx" | "pdf" | "png" | "jpeg" | "webp";
+  /** Recognised in an image or a scan: may contain mistakes, so HR checks it. */
+  ocr: boolean;
+  pages: number;
+  pages_read: number;
+  /** Cut to fit the AI analysis request. */
+  truncated: boolean;
+};
+
+/**
+ * Read a vacancy's requirement file (PDF, DOCX, TXT or an image) into text.
+ * Errors carry a `code` (`no_text`, `legacy_doc`, `busy`, …) the page translates.
+ */
+export async function readRequirementFile(file: File): Promise<RequirementFileText> {
+  const body = new FormData();
+  body.append("file", file);
+  return apiRequest<RequirementFileText>("/jobs/requirement-file", {
+    method: "POST",
+    body,
+    formData: true,
+    auth: true,
+  });
+}
+
 // ---- Job drafts (an unfinished create-job flow saved for later) ----
 
 /** The current user's drafts, most recently saved first. */

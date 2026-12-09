@@ -70,6 +70,14 @@ jobs:
           pip install -r backend/requirements.txt
           pip install ruff pytest pytest-timeout
 
+      # Same OCR packages as backend/Dockerfile: the requirement-file tests read
+      # real images and scanned PDFs.
+      - name: Install Tesseract OCR
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            tesseract-ocr tesseract-ocr-eng tesseract-ocr-rus tesseract-ocr-uzb tesseract-ocr-uzb-cyrl
+
       - name: Run Ruff Lint Check
         run: |
           cd backend
