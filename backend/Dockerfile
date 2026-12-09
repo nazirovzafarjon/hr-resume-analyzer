@@ -8,10 +8,18 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 # Apply pending Debian security updates (the base image lags behind them), then
-# install runtime system libraries (libpq for PostgreSQL driver, curl for Docker health checks)
+# install runtime system libraries (libpq for PostgreSQL driver, curl for Docker health checks).
+# Tesseract OCR (Uzbek Latin and Cyrillic, Russian, English) reads scanned or
+# photographed vacancy requirement files; app/services/document_reader.py runs
+# it in a separate process with memory, CPU and time caps.
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     curl \
     libpq5 \
+    tesseract-ocr \
+    tesseract-ocr-eng \
+    tesseract-ocr-rus \
+    tesseract-ocr-uzb \
+    tesseract-ocr-uzb-cyrl \
     && rm -rf /var/lib/apt/lists/*
 
 # Create unprivileged system user and group (UID/GID 10001)

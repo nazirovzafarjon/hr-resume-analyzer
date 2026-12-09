@@ -7,6 +7,7 @@ import {
   createJobDraft,
   fetchJobDraft,
   publishApplicationForm,
+  readRequirementFile,
   updateJobDraft,
 } from "../../services/jobsService";
 import { buildDefaultApplicationFields, reviewFieldsFromAnalysis, validateApplicationFields } from "../../utils/applicationFields";
@@ -35,6 +36,7 @@ import AICostHint from "../../components/ai/AICostHint";
 import { FORM_LANGUAGES, type ApplicationFieldDef, type FormLanguage } from "../../types/applicationForm";
 import type { JobAIAnalysisResult, JobDraft, JobDraftData } from "../../types/job";
 import { ApiError, getAiErrorMessage, getErrorMessage } from "../../utils/apiError";
+import { isImageFile, isRequirementFileErrorCode } from "../../utils/requirementFile";
 
 type Step = "input" | "processing" | "review" | "published";
 
@@ -88,6 +90,14 @@ export default function JobCreatePage() {
   const [fileName, setFileName] = useState<string | null>(null);
   const [fileSize, setFileSize] = useState<number | null>(null);
   const [fileText, setFileText] = useState("");
+  // The server is reading the attached file (`ocr`: an image or a scan, slower).
+  const [fileReading, setFileReading] = useState<"text" | "ocr" | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [fileNote, setFileNote] = useState<{ ocr: boolean; truncated: boolean; pages: number; pagesRead: number } | null>(
+    null,
+  );
+  // Only the latest pick may fill the text: an older, slower read is dropped.
+  const fileRequestRef = useRef(0);
   const [instructions, setInstructions] = useState("");
   const [companyError, setCompanyError] = useState<string | undefined>();
   const [positionError, setPositionError] = useState<string | undefined>();
@@ -246,9 +256,24 @@ export default function JobCreatePage() {
     return parts.join("\n\n");
   }
 
-  /** Reads the real text of a .txt requirement file — no backend upload exists, so this is the only format we can honestly parse client-side. */
+  function requirementFileErrorMessage(err: unknown): string {
+    if (err instanceof ApiError) {
+      if (isRequirementFileErrorCode(err.code)) return t(`jobs.requirementFile.errors.${err.code}`);
+      if (err.status === 429) return t("jobs.requirementFile.errors.rate_limited");
+    }
+    return getErrorMessage(err, t("jobs.requirementFile.errors.unreadable"));
+  }
+
+  /**
+   * The server reads the file's text (OCR for images and scans) and nothing is
+   * stored; HR then checks the text before it goes into the AI analysis.
+   */
   async function handleFileSelect(file: File | null) {
+    const request = ++fileRequestRef.current;
+    setFileError(null);
+    setFileNote(null);
     if (!file) {
+      setFileReading(null);
       setFileName(null);
       setFileSize(null);
       setFileText("");
@@ -256,7 +281,21 @@ export default function JobCreatePage() {
     }
     setFileName(file.name);
     setFileSize(file.size);
-    setFileText(await file.text());
+    setFileText("");
+    setFileReading(isImageFile(file) ? "ocr" : "text");
+    try {
+      const result = await readRequirementFile(file);
+      if (!mountedRef.current || request !== fileRequestRef.current) return;
+      setFileText(result.text);
+      setFileNote({ ocr: result.ocr, truncated: result.truncated, pages: result.pages, pagesRead: result.pages_read });
+    } catch (err) {
+      if (!mountedRef.current || request !== fileRequestRef.current) return;
+      setFileError(requirementFileErrorMessage(err));
+      setFileName(null);
+      setFileSize(null);
+    } finally {
+      if (mountedRef.current && request === fileRequestRef.current) setFileReading(null);
+    }
   }
 
   /**
@@ -604,7 +643,30 @@ export default function JobCreatePage() {
                 fileSize={fileSize}
                 onFileSelect={handleFileSelect}
                 disabled={analyzing}
+                reading={fileReading}
+                error={fileError}
               />
+              {fileName && !fileReading ? (
+                <TextArea
+                  label={t("jobs.requirementFile.textLabel")}
+                  value={fileText}
+                  onChange={(v) => setFileText(v)}
+                  rows={8}
+                  hint={[
+                    fileNote?.ocr ? t("jobs.requirementFile.ocrHint") : t("jobs.requirementFile.textHint"),
+                    fileNote && fileNote.pagesRead < fileNote.pages
+                      ? t("jobs.requirementFile.pagesNote", {
+                          read: String(fileNote.pagesRead),
+                          pages: String(fileNote.pages),
+                        })
+                      : "",
+                    fileNote?.truncated ? t("jobs.requirementFile.truncated") : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  disabled={analyzing}
+                />
+              ) : null}
               <TextArea
                 label={t("jobs.aiInstructionsLabel")}
                 value={instructions}
@@ -622,10 +684,18 @@ export default function JobCreatePage() {
                   size="md"
                 />
                 {saveDraftButton}
-                <Button variant="secondary" onClick={handleContinueWithoutAi} disabled={analyzing}>
+                <Button
+                  variant="secondary"
+                  onClick={handleContinueWithoutAi}
+                  disabled={analyzing || Boolean(fileReading)}
+                >
                   {t("jobs.continueWithoutAi")}
                 </Button>
-                <Button onClick={handleAnalyse} loading={analyzing} disabled={analyzing || aiCost.blocked}>
+                <Button
+                  onClick={handleAnalyse}
+                  loading={analyzing}
+                  disabled={analyzing || Boolean(fileReading) || aiCost.blocked}
+                >
                   {analyzing ? t("jobs.analysing") : t("jobs.analyseButton")}
                 </Button>
               </div>
