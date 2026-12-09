@@ -93,6 +93,23 @@ class JobAnalyzeRequest(BaseModel):
     form_language: FormLanguage | None = None
 
 
+class RequirementFileText(BaseModel):
+    """Text read from a vacancy's requirement file, for HR to review."""
+
+    text: str
+    #: The uploaded file's name as shown to HR (never a server path).
+    file_name: str
+    #: ``txt``, ``docx``, ``pdf``, ``png``, ``jpeg`` or ``webp``.
+    kind: str
+    #: True when the text was recognised in an image or a scan (may contain
+    #: mistakes, so the CRM asks HR to check it).
+    ocr: bool
+    pages: int
+    pages_read: int
+    #: True when the text was cut to fit the analysis request.
+    truncated: bool
+
+
 class JobAIAnalysisResult(BaseModel):
     """Structured result from AI vacancy analysis.
 
