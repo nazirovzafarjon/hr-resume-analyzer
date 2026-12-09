@@ -617,3 +617,12 @@ class TestDecompressionCaps:
             body = b"<w:p><w:t>Aziz Karimov</w:t></w:p>" + b" " * (resume_text.MAX_INFLATED_BYTES * 3)
             archive.writestr("word/document.xml", body)
         assert resume_text._extract_docx_text(buffer.getvalue()) == "Aziz Karimov"
+
+
+def test_pdf_text_extraction_decodes_hex_and_literal_strings():
+    """Hex strings in a PDF text operator used to crash with a NameError."""
+    from app.services.resume_text import _extract_pdf_stream_text
+
+    stream = b"BT [<48656C6C6F> (World)] TJ <4A6F686E> Tj ET"
+    text = _extract_pdf_stream_text(stream)
+    assert "Hello" in text and "World" in text and "John" in text
