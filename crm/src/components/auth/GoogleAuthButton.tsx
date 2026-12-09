@@ -9,6 +9,7 @@ import { useLanguage } from "../../contexts/LanguageContext";
 import { getErrorMessage } from "../../utils/apiError";
 import AuthMessage from "./AuthMessage";
 import { isMiniApp } from "../../telegram/miniApp";
+import { androidBrowserIntentUrl, isInAppBrowser } from "../../auth/inAppBrowser";
 import { safeNext } from "../candidate/safeNext";
 import {
   GOOGLE_AUTH_ENABLED,
@@ -43,11 +44,52 @@ export default function GoogleAuthButton({
   }
   return (
     <>
-      <GoogleSignInButton disabled={disabled} target={target} next={next} />
+      {isInAppBrowser() ? (
+        <InAppBrowserNotice />
+      ) : (
+        <GoogleSignInButton disabled={disabled} target={target} next={next} />
+      )}
       <div className="auth-divider" role="separator">
         {t("auth.orSignInWithEmail")}
       </div>
     </>
+  );
+}
+
+/**
+ * Shown instead of the Google button inside Telegram/Instagram/… in-app
+ * browsers, where Google blocks sign-in. Explains why and helps the person
+ * continue in a real browser; email sign-in below keeps working.
+ */
+function InAppBrowserNotice() {
+  const { t } = useLanguage();
+  const [copied, setCopied] = useState(false);
+  const intentUrl = androidBrowserIntentUrl(window.location.href, navigator.userAgent);
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+    } catch {
+      // Clipboard access can be denied inside a WebView; the hint above still
+      // tells the person how to open the page in their browser.
+    }
+  }
+
+  return (
+    <div className="auth-inapp" role="note">
+      <p className="auth-inapp__text">{t("auth.googleInAppBrowser.message")}</p>
+      <div className="auth-inapp__actions">
+        {intentUrl && (
+          <a className="btn btn--google btn--block" href={intentUrl}>
+            {t("auth.googleInAppBrowser.openBrowser")}
+          </a>
+        )}
+        <button type="button" className="btn btn--google btn--block" onClick={copyLink}>
+          {copied ? t("auth.googleInAppBrowser.copied") : t("auth.googleInAppBrowser.copyLink")}
+        </button>
+      </div>
+    </div>
   );
 }
 
