@@ -80,6 +80,33 @@ export type AIProviderSettings = {
   quota_resets_at: string | null;
 };
 
+/** One monthly free-tier allowance (CV checks or AI job creations). */
+export type AIUsageQuota = {
+  /** Per calendar month; null = unlimited. */
+  limit: number | null;
+  /** Used by successful runs this month (CV checks in steps of 0.5). */
+  used: number;
+  /** What the server will still accept now (running work counts); null = unlimited. */
+  remaining: number | null;
+};
+
+/**
+ * GET /api/auth/me/ai-usage — the AI limit shown on every HR page.
+ * `custom`: the user's own key, no limits from us; `platform`: our key with
+ * the free-tier limits; `unavailable`: AI needs the user's own key first.
+ */
+export type AIUsage = {
+  mode: "custom" | "platform" | "unavailable";
+  cv_checks: AIUsageQuota | null;
+  job_analyses: AIUsageQuota | null;
+  /** UTC time the monthly limits start again; null when not limited. */
+  resets_at: string | null;
+  /** CV checks a full AI check costs. */
+  cv_check_cost: number;
+  /** CV checks the AI read of an HR-uploaded CV costs. */
+  cv_upload_cost: number;
+};
+
 export type AIProviderInput = {
   provider: AIProviderName;
   model_id: string;

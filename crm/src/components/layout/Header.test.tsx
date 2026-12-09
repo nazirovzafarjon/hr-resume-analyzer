@@ -11,6 +11,8 @@ import type { UserProfile } from "../../types/user";
 vi.mock("../../services/settingsService", () => ({
   getCurrentUser: vi.fn(),
   profileImageUrl: (path: string | null) => path,
+  // The AI limit pill in the header: no answer, so it stays hidden.
+  getAIUsage: vi.fn(() => Promise.reject(new Error("offline"))),
 }));
 vi.mock("../../services/authService", () => ({
   logout: vi.fn(),

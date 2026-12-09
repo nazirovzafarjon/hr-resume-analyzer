@@ -37,6 +37,7 @@ import KpiCard, { type KpiDelta } from "../../components/dashboard/KpiCard";
 import SegmentedControl from "../../components/dashboard/SegmentedControl";
 import HiringPipeline, { type PipelineStage } from "../../components/dashboard/HiringPipeline";
 import RecentActivityList from "../../components/dashboard/RecentActivityList";
+import AIUsageCard from "../../components/ai/AIUsageCard";
 import { APPLICATION_STATUS_LABELS, translateOr } from "../../utils/statusLabels";
 import { formatChartDay } from "../../utils/date";
 import type { AnalyticsGroupBy, ApplicationStatus } from "../../types/candidate";
@@ -328,7 +329,10 @@ export default function DashboardPage() {
       )}
 
       {isFirstRun ? (
-        <WelcomePanel />
+        <>
+          <WelcomePanel />
+          <AIUsageCard />
+        </>
       ) : (
         <>
       <div className="kpi-grid">
@@ -386,6 +390,8 @@ export default function DashboardPage() {
           </Button>
         </div>
       )}
+
+      <AIUsageCard />
 
       <LineTrendChart
         title={t("dashboard.trend.title") || "Hiring Activity"}

@@ -24,6 +24,7 @@ import {
 import { selectRole as selectRoleRequest, switchRole as switchRoleRequest } from "../services/authService";
 import { invalidateCurrentUser } from "../hooks/useCurrentUser";
 import { resetNotifications } from "../hooks/useNotifications";
+import { resetAIUsage } from "../hooks/useAIUsage";
 
 /** A sign-in that is waiting for the user to pick a workspace. */
 export type PendingRoleSelection = {
@@ -94,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback((tokens: AuthResponse) => {
     invalidateCurrentUser();
     resetNotifications();
+    resetAIUsage();
     setPendingSelection(null);
     saveTokens(tokens.access_token, tokens.refresh_token);
     setToken(tokens.access_token);
@@ -102,6 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => {
     invalidateCurrentUser();
     resetNotifications();
+    resetAIUsage();
     setPendingSelection(null);
     clearToken();
     setToken(null);
@@ -113,6 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // A new sign-in replaces whatever session was stored before.
         invalidateCurrentUser();
         resetNotifications();
+        resetAIUsage();
         clearToken();
         setToken(null);
         setPendingSelection({
@@ -159,6 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     function handleUnauthorized() {
       invalidateCurrentUser();
       resetNotifications();
+      resetAIUsage();
       setPendingSelection(null);
       clearToken();
       setToken(null);

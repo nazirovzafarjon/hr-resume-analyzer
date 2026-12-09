@@ -29,6 +29,9 @@ import ApplicationLinkCard from "../../components/application-form/ApplicationLi
 import SaveDraftDialog from "../../components/jobs/SaveDraftDialog";
 import Spinner from "../../components/ui/Spinner";
 import { useLeaveGuard } from "../../hooks/useLeaveGuard";
+import { refreshAIUsage } from "../../hooks/useAIUsage";
+import { useAIActionCost } from "../../hooks/useAIActionCost";
+import AICostHint from "../../components/ai/AICostHint";
 import { FORM_LANGUAGES, type ApplicationFieldDef, type FormLanguage } from "../../types/applicationForm";
 import type { JobAIAnalysisResult, JobDraft, JobDraftData } from "../../types/job";
 import { ApiError, getAiErrorMessage, getErrorMessage } from "../../utils/apiError";
@@ -94,6 +97,8 @@ export default function JobCreatePage() {
   const [token, setToken] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+  // This month's AI job creations: the button is off when none are left.
+  const aiCost = useAIActionCost("job");
   const [publishing, setPublishing] = useState(false);
   const [createdJobId, setCreatedJobId] = useState<number | null>(null);
   // True when HR skipped AI: the review step then shows no AI summary card.
@@ -276,6 +281,8 @@ export default function JobCreatePage() {
   }
 
   function handleAnalyse() {
+    // Enter in a field submits the form too, so the button being off is not enough.
+    if (aiCost.blocked) return;
     if (!validateBasics()) return;
     const content = buildVacancyContent();
     setManualEntry(false);
@@ -299,6 +306,8 @@ export default function JobCreatePage() {
         setStep("input");
       })
       .finally(() => {
+        // A finished analysis used one of this month's AI job creations.
+        void refreshAIUsage();
         if (mountedRef.current) setAnalyzing(false);
       });
   }
@@ -616,10 +625,11 @@ export default function JobCreatePage() {
                 <Button variant="secondary" onClick={handleContinueWithoutAi} disabled={analyzing}>
                   {t("jobs.continueWithoutAi")}
                 </Button>
-                <Button onClick={handleAnalyse} loading={analyzing} disabled={analyzing}>
+                <Button onClick={handleAnalyse} loading={analyzing} disabled={analyzing || aiCost.blocked}>
                   {analyzing ? t("jobs.analysing") : t("jobs.analyseButton")}
                 </Button>
               </div>
+              <AICostHint cost={aiCost} className="job-form-ai-cost" />
               {analysisError ? (
                 <div className="job-form-error" role="alert">
                   <p className="field-error">{analysisError}</p>

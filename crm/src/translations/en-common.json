@@ -78,5 +78,42 @@
     "disconnected": "Telegram disconnected",
     "connectFailed": "Could not create the link",
     "disconnectFailed": "Could not disconnect"
+  },
+  "aiUsage": {
+    "title": "AI limit",
+    "ownKeyShort": "Own key",
+    "ownKeyNoLimit": "Your own key, no limit",
+    "notSetUpShort": "AI is off",
+    "notSetUp": "AI is not set up: connect your AI provider and key in Settings.",
+    "unlimitedShort": "Unlimited",
+    "unlimited": "AI has no monthly limit.",
+    "cvShort": "CV",
+    "jobsShort": "jobs",
+    "cvLeft": "{left} of {limit} CV checks left",
+    "jobsLeft": "{left} of {limit} AI job creations left",
+    "resetsOn": "Renews on {date}.",
+    "openSettings": "AI settings",
+    "connect": "Connect AI",
+    "liftLimit": "Remove the limit",
+    "card": {
+      "cvChecks": "AI CV checks",
+      "jobAnalyses": "AI job creations",
+      "left": "{left} of {limit} left",
+      "used": "{used} of {limit} used this month",
+      "costs": "A full AI check of a CV uses {check}, the AI read of an uploaded CV uses {upload}. Candidates' applications are checked automatically and use the limit too. With your own AI key there is no limit.",
+      "ownKeyText": "AI requests run on your own provider and key, so YolLab sets no monthly limit. Your provider's own limits and prices apply.",
+      "notSetUpText": "Until then AI job analysis and CV checks are off. You can still create jobs and add CVs by hand."
+    },
+    "cost": {
+      "jobLeft": "AI analysis uses 1 AI job creation. Left this month: {left} of {limit}.",
+      "cvLeft": "An AI check uses 1 CV check. Left this month: {left} of {limit}.",
+      "uploadLeft": "CV checks left this month: {left} of {limit}.",
+      "uploadPartly": "Only {left} CV checks are left this month: AI reads the first {fit} of these {count} CVs, and you fill in the rest by hand.",
+      "uploadLimitReached": "This month's free CV checks are used up: the CVs are uploaded without AI and you fill in the details by hand. Connect your own AI key for no limit.",
+      "uploadWithoutAi": "AI is not set up: the CVs are uploaded without AI and you fill in the details by hand.",
+      "jobLimitReached": "This month's free AI job creations are used up. Continue without AI, or connect your own AI key for no limit.",
+      "cvLimitReached": "This month's free AI CV checks are used up. They renew next month, or connect your own AI key for no limit.",
+      "notSetUp": "AI is not set up yet."
+    }
   }
 }

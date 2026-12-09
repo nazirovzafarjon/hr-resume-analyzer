@@ -36,3 +36,17 @@ export function formatChartDay(iso: string, language: string): string {
   const locale = language === "ru" ? "ru-RU" : "en-US";
   return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "UTC" }).format(date);
 }
+
+/**
+ * Day + short month in the viewer's own time zone ("1-yan", "1 янв.", "Jan 1"),
+ * e.g. the day a monthly limit starts again.
+ */
+export function formatLocalDay(iso: string, language: string): string {
+  const date = new Date(iso);
+  const day = date.getDate();
+  const month = date.getMonth();
+  if (language === "uz") return `${day}-${UZ_LATN_MONTHS[month]}`;
+  if (language === "kiril") return `${day}-${UZ_CYRL_MONTHS[month]}`;
+  const locale = language === "ru" ? "ru-RU" : "en-US";
+  return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(date);
+}
