@@ -166,3 +166,22 @@ class TelegramLinkToken(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class TelegramUserPreference(Base):
+    """Bot settings of one Telegram user, linked to an account or not.
+
+    Kept apart from ``TelegramLink`` because someone who has not linked an
+    account yet can already pick the bot's language, and one choice covers
+    both of a user's links. Holds no account data: only the Telegram id.
+    """
+
+    __tablename__ = "telegram_user_preferences"
+
+    telegram_user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    #: The language picked with ``/language`` (one of the bot's languages);
+    #: it wins over the Telegram app language.
+    language: Mapped[str] = mapped_column(String(8))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

@@ -42,6 +42,7 @@ from app.models.telegram_link import (
     TelegramLink,
     TelegramLinkToken,
     TelegramReminderWindow,
+    TelegramUserPreference,
 )
 from app.models.token_revocation import RevokedToken, SessionCutoff
 from app.models.user import User
@@ -83,6 +84,7 @@ __all__ = [
     "TelegramLinkToken",
     "TelegramInterviewReminder",
     "TelegramReminderWindow",
+    "TelegramUserPreference",
     "OutboxEvent",
     "OutboxStatus",
     "AnalysisStatus",

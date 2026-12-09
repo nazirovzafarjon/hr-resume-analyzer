@@ -381,7 +381,7 @@ def test_texts_have_the_same_keys_in_every_language():
     from app.bot.texts import TEXTS
 
     keys = set(TEXTS["uz"])
-    for lang in ("ru", "en"):
+    for lang in ("kiril", "ru", "en"):
         assert set(TEXTS[lang]) == keys, lang
 
 
@@ -395,6 +395,9 @@ def test_status_hides_deactivated_accounts(client, user, telegram_on, db_session
 def test_language_normalisation():
     assert linking.normalize_language("ru-RU") == "ru"
     assert linking.normalize_language("de") == "uz"
+    assert linking.normalize_language("uz-Cyrl") == "kiril"
+    assert linking.normalize_language("uz_Cyrl_UZ") == "kiril"
+    assert linking.normalize_language("kiril") == "kiril"
     assert linking.normalize_language(None) == "uz"
 
 

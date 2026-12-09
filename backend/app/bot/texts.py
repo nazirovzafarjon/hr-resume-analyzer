@@ -1,4 +1,4 @@
-"""Bot replies in the three interface languages (uz, ru, en).
+"""Bot replies in its four languages: uz, kiril (Uzbek in Cyrillic), ru, en.
 
 Texts are HTML (the bot sends with ``parse_mode=HTML``); anything inserted
 into them must be escaped by the caller.
@@ -35,6 +35,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "/interviews — bugungi va kelgusi suhbatlar (HR)\n"
             "/stats — statistika (HR)\n"
             "/settings — xabarnoma sozlamalari\n"
+            "/language — bot tili\n"
             "/status — ulangan akkauntlar\n"
             "/unlink — Telegramni akkauntlardan uzish\n"
             "/help — yordam"
@@ -235,6 +236,242 @@ TEXTS: dict[str, dict[str, str]] = {
         "btn_open_app": "👤 Arizani ochish",
         "btn_webapp_hr": "📱 CRM'ni ochish",
         "btn_webapp_candidate": "📱 Kabinetni ochish",
+        "btn_language": "🌐 Til · Язык · Language",
+        "language_pick": "🌐 <b>Bot tilini tanlang</b>\nJavoblar va bildirishnomalar shu tilda keladi.",
+        "language_saved": "✅ Bot tili: <b>{language}</b>",
+    },
+    "kiril": {
+        "welcome": (
+            "👋 Ассалому алайкум! Бу <b>YolLab</b> боти.\n\n"
+            "Бот орқали аризалар ва уларнинг ҳолати ҳақида хабар оласиз. "
+            "Улаш учун сайтга киринг ва <b>Созламалар → Telegram</b> (HR) ёки "
+            "<b>Профиль → Telegram</b> (номзод) бўлимидаги «Telegramни улаш» тугмасини босинг.\n\n"
+            "{site}"
+        ),
+        "linked_hr": "✅ Telegram HR аккаунтингизга уланди: <b>{email}</b>.\nЯнги аризалар ҳақида шу ерга хабар келади.",
+        "linked_candidate": "✅ Telegram номзод аккаунтингизга уланди: <b>{email}</b>.\nАризаларингиз ҳолати ўзгарганда шу ерга хабар келади.",
+        "token_invalid": "⚠️ Ҳавола нотўғри ёки аллақачон ишлатилган. Сайтдан янги ҳавола олинг.",
+        "token_expired": "⌛ Ҳаволанинг муддати тугаган. Сайтдан янги ҳавола олинг.",
+        "token_inactive": "⛔ Аккаунт фаол эмас ёки emailи тасдиқланмаган.",
+        "status_header": "🔗 Уланган аккаунтлар:",
+        "status_hr": "• HR: <b>{email}</b>",
+        "status_candidate": "• Номзод: <b>{email}</b>",
+        "status_none": "Ҳали ҳеч қандай аккаунт уланмаган. /start ни босинг.",
+        "unlinked": "🔌 Telegram аккаунтлардан узилди. Энди хабар келмайди.",
+        "unlink_none": "Узиладиган аккаунт йўқ.",
+        "help": (
+            "Командалар:\n"
+            "/start — бошлаш\n"
+            "/applications — аризалар (HR: фильтр, қидирув, AI таҳлил; номзод: ўз аризаларингиз)\n"
+            "/new — кўриб чиқилмаган аризалар (HR)\n"
+            "/jobs — вакансиялар ва ариза формаси ҳаволалари (HR)\n"
+            "/interviews — бугунги ва келгуси суҳбатлар (HR)\n"
+            "/stats — статистика (HR)\n"
+            "/settings — хабарнома созламалари\n"
+            "/language — бот тили\n"
+            "/status — уланган аккаунтлар\n"
+            "/unlink — Telegramни аккаунтлардан узиш\n"
+            "/help — ёрдам"
+        ),
+        "status_changed": "📌 <b>Ариза ҳолати янгиланди</b>\n\n<b>{position}</b> — {company}\n{emoji} {status}",
+        "application_received": "📨 <b>Аризангиз қабул қилинди</b>\n\n<b>{position}</b> — {company}\nҲолат ўзгарганда шу ерга хабар бераман.",
+        "btn_details": "🔎 Батафсил",
+        "btn_open_site": "🌐 Кабинетда очиш",
+        "btn_back": "‹ Рўйхатга",
+        "btn_prev": "‹ Олдинги",
+        "btn_next": "Кейинги ›",
+        "apps_header": "📋 <b>Аризаларингиз</b> ({total} та) — {page}/{pages}",
+        "apps_empty": "Ҳали ариза топширмагансиз. Сайтда вакансияга ариза беришда аккаунтингизга кирган бўлинг — шунда ариза шу ерда кўринади.",
+        "apps_not_candidate": "Бу команда номзодлар учун. Сайтда <b>Профиль → Telegram</b> бўлимидан номзод аккаунтингизни уланг.",
+        "app_not_found": "Ариза топилмади.",
+        "app_submitted": "Юборилган: {date}",
+        "app_next_interview": "🗓 Суҳбат: <b>{date}</b>",
+        "app_timeline": "<b>Жараён:</b>",
+        "new_application": "🆕 <b>Янги ариза</b>\n\n<b>{position}</b> — {company}\n👤 {name}\n🕒 {date}",
+        "btn_open_crm": "🌐 CRM'да очиш",
+        "hr_new_header": "🆕 <b>Кўриб чиқилмаган аризалар</b> ({total} та) — {page}/{pages}",
+        "hr_new_empty": "Кўриб чиқилмаган ариза йўқ. 🎉",
+        "hr_not_hr": "Бу команда HR учун. Сайтда <b>Созламалар → Telegram</b> бўлимидан HR аккаунтингизни уланг.",
+        "hr_app_status": "Ҳолат: <b>{status}</b>",
+        "hr_ai_score": "🤖 AI мослик: <b>{score}%</b>",
+        "hr_ai_none": "🤖 AI таҳлили ҳали ўтказилмаган",
+        "hr_ai_running": "🤖 AI таҳлили давом этмоқда",
+        "hr_ai_failed": "🤖 AI таҳлили амалга ошмади",
+        "hr_confirm": "👤 <b>{name}</b> — {position}\n\nҲолат «<b>{status}</b>» га ўзгартирилсинми? Бу якуний қарор; номзод Telegram'га уланган бўлса, унга хабар боради.",
+        "hr_status_set": "✅ Ҳолат ўзгартирилди: <b>{status}</b>",
+        "btn_confirm": "✅ Ҳа, тасдиқлайман",
+        "btn_cancel": "‹ Бекор қилиш",
+        "reminder_title": "⏰ <b>Суҳбат эслатмаси</b>",
+        "reminder_day": "Суҳбатга 24 соатдан кам вақт қолди.",
+        "reminder_hour": "Суҳбат 1 соатдан кейин бошланади.",
+        "settings_header": "⚙️ <b>Хабарнома созламалари</b>\nТугмани босиб ёқинг ёки ўчиринг.",
+        "settings_none": "Созлаш учун аввал аккаунтингизни уланг. /start ни босинг.",
+        "settings_hr": "<b>HR</b>",
+        "settings_candidate": "<b>Номзод</b>",
+        "pref_status": "Ариза ҳолати ўзгариши",
+        "pref_new_applications": "Янги аризалар",
+        "pref_reminders": "Суҳбат эслатмалари",
+        "btn_schedule": "🗓 Суҳбат белгилаш",
+        "iv_heading": "🗓 <b>Суҳбат белгилаш</b>\n👤 {name} — {position}",
+        "iv_pick_day": "Кунни танланг (вақт: {tz}):",
+        "iv_pick_time": "<b>{day}</b> — бошланиш вақтини танланг:",
+        "iv_duration": "⏱ Давомийлиги: {minutes} дақиқа",
+        "iv_minutes": "{minutes} дақ",
+        "iv_interviewer": "🎙 Суҳбатдош: {name}",
+        "iv_review_hint": "Давомийликни танланг ва тасдиқланг.",
+        "btn_iv_confirm": "✅ Суҳбатни белгилаш",
+        "btn_back_step": "‹ Орқага",
+        "btn_to_card": "‹ Аризага",
+        "iv_scheduled": "✅ <b>Суҳбат белгиланди</b>",
+        "iv_reminders_hint": "Telegram уланган бўлса, суҳбатдан 24 соат ва 1 соат олдин сизга ва номзодга эслатма боради.",
+        "iv_closed": "Бу ариза ёпилган — суҳбат белгилаб бўлмайди.",
+        "iv_slot_gone": "⌛ Бу вақт энди мавжуд эмас. Бошқасини танланг.",
+        "btn_add_link": "🔗 Учрашув ҳаволасини қўшиш",
+        "btn_change_link": "🔗 Ҳаволани ўзгартириш",
+        "iv_link_prompt": "🔗 Учрашув ҳаволасини юборинг (Zoom, Google Meet, https://…).\nБекор қилиш: /cancel",
+        "iv_link_invalid": "⚠️ Бу ҳаволага ўхшамайди. https:// билан бошланадиган ҳавола юборинг ёки /cancel.",
+        "iv_link_saved": "✅ <b>Ҳавола сақланди</b>",
+        "iv_not_found": "Суҳбат топилмади ёки у аллақачон ўтган.",
+        "pref_interviews": "Суҳбатлар: ўзгаришлар ва эслатмалар",
+        "iv_update_scheduled": "🗓 <b>Сиз суҳбатга таклиф қилиндингиз</b>",
+        "iv_update_rescheduled": "🔁 <b>Суҳбат вақти ўзгарди</b>",
+        "iv_update_cancelled": "❌ <b>Суҳбат бекор қилинди</b>",
+        "iv_update_link": "🔗 <b>Суҳбат ҳаволаси қўшилди</b>",
+        "iv_update_previous": "Аввалги вақт: <s>{date}</s>",
+        "btn_reschedule": "🔁 Вақтини ўзгартириш",
+        "btn_iv_cancel": "❌ Суҳбатни бекор қилиш",
+        "iv_reschedule_heading": "🔁 <b>Суҳбат вақтини ўзгартириш</b>\n👤 {name} — {position}\nҲозирги вақт: {date}",
+        "btn_iv_reschedule_confirm": "✅ Янги вақтни сақлаш",
+        "iv_rescheduled": "✅ <b>Суҳбат вақти ўзгартирилди</b>",
+        "iv_cancel_confirm": "Суҳбатни бекор қиласизми?\n\n👤 <b>{name}</b> — {position}\n🗓 {date}\n\nНомзод Telegram улаган бўлса, унга хабар боради.",
+        "btn_iv_cancel_confirm": "❌ Ҳа, бекор қилиш",
+        "btn_keep": "‹ Йўқ, қолдириш",
+        "iv_cancelled": "❌ Суҳбат бекор қилинди.",
+        "iv_change_hint": "Номзод Telegram улаган бўлса, ўзгариш ҳақида унга хабар боради.",
+        "filter_all": "Ҳаммаси",
+        "hr_list_header": "📥 <b>Аризалар: {title}</b> ({total} та) — {page}/{pages}",
+        "hr_list_job": "💼 {position} — {company}",
+        "hr_list_search": "🔎 Қидирув: «{query}»",
+        "hr_list_empty": "Бу рўйхатда ариза йўқ.",
+        "btn_pick_job": "💼 Вакансия",
+        "btn_search": "🔎 Қидириш",
+        "hr_jobs_header": "💼 <b>Вакансияни танланг</b>\nРўйхат шу вакансия аризалари билан чекланади.",
+        "hr_jobs_empty": "Сизда ҳали вакансия йўқ.",
+        "btn_all_jobs": "Барча вакансиялар",
+        "hr_search_prompt": "🔎 Номзоднинг исми ёки emailидан бир қисмини юборинг.\nБекор қилиш: /cancel",
+        "hr_search_short": "⚠️ Камида 2 та белги юборинг ёки /cancel.",
+        "btn_analyze_all": "🤖 Янгиларини AI таҳлилига юбориш ({count})",
+        "ai_all_confirm": "🤖 <b>{count} та янги ариза</b> AI таҳлилига юборилсинми?\n\nТаҳлил сизнинг AI провайдерингиз орқали ўтади. Тугагач, натижа ҳақида битта хабар келади.",
+        "btn_ai_all_confirm": "✅ Ҳа, юбориш",
+        "ai_all_started": "✅ {count} та ариза AI таҳлилига юборилди. Тугагач, хабар бераман.",
+        "ai_all_none": "Таҳлил қилинмаган янги ариза қолмади.",
+        "ai_all_limit": "Бир мартада кўпи билан {limit} та ариза юборилади.",
+        "btn_resume": "📄 Резюме",
+        "resume_missing": "⚠️ Бу ариза учун резюме файли топилмади.",
+        "resume_caption": "📄 {name} — {position}",
+        "btn_form": "📝 Форма жавоблари",
+        "form_header": "📝 <b>Форма жавоблари</b>\n👤 {name} — {position}",
+        "form_empty": "Бу ариза форма орқали юборилмаган — жавоблар йўқ.",
+        "btn_ai_start": "🤖 AI таҳлилига юбориш",
+        "btn_ai_rerun": "🔁 Қайта таҳлил",
+        "btn_ai_summary": "📊 AI хулосаси",
+        "ai_started": "🤖 AI таҳлили бошланди. Тугагач, хабар бераман.",
+        "ai_running": "⏳ Бу ариза ҳозир таҳлил қилинмоқда.",
+        "ai_already": "Бу ариза аллақачон таҳлил қилинган. Қайта таҳлил учун «🔁 Қайта таҳлил» ни босинг.",
+        "ai_no_provider": "⚠️ AI провайдер созланмаган. Сайтда <b>Созламалар → AI провайдер</b> бўлимида уланг.",
+        "ai_key_failed": "⚠️ AI провайдер калитидан фойдаланиб бўлмади. Сайтдаги AI созламаларини текширинг.",
+        "ai_daily_limit": "⚠️ Шу ойдаги {limit} та бепул AI CV текшируви тугади. Кейинги ойда янгиланади ёки сайтда <b>Созламалар → AI провайдер</b> бўлимида ўз провайдерингизни уланг.",
+        "ai_done_title": "🤖 <b>AI таҳлили тугади</b>",
+        "ai_failed_title": "⚠️ <b>AI таҳлили амалга ошмади</b>",
+        "ai_recommendation": "Тавсия: <b>{value}</b>",
+        "ai_rec_strong_hire": "Албатта олиш керак",
+        "ai_rec_hire": "Олиш мумкин",
+        "ai_rec_weak_hire": "Иккиланиб",
+        "ai_rec_do_not_hire": "Тавсия этилмайди",
+        "ai_summary_title": "📊 <b>AI хулосаси</b>\n👤 {name} — {position}",
+        "ai_sec_strengths": "<b>✅ Кучли томонлари</b>",
+        "ai_sec_gaps": "<b>❌ Етишмаётган талаблар</b>",
+        "ai_sec_risks": "<b>⚠️ Хавфлар</b>",
+        "ai_no_resume_text": "ℹ️ Резюме матнини ўқиб бўлмади — таҳлил фақат форма жавобларига асосланган.",
+        "ai_none": "Бу ариза ҳали таҳлил қилинмаган.",
+        "ai_batch_done": "🤖 <b>AI таҳлили тугади</b>\n\nЖами: {total}\n✅ Муваффақиятли: {ok}\n⚠️ Хато: {failed}\n➖ Ўтказиб юборилди: {skipped}",
+        "btn_to_list": "📥 Аризаларга ўтиш",
+        "pref_analysis": "AI таҳлил натижалари",
+        "btn_my_candidate_apps": "👤 Менинг аризаларим (номзод)",
+        "cancelled": "Бекор қилинди.",
+        "nothing_to_cancel": "Бекор қиладиган нарса йўқ.",
+        "error": "Хатолик юз берди. Бироздан кейин қайта уриниб кўринг.",
+        "home_greeting": "👋 Ассалому алайкум, <b>{name}</b>!",
+        "home_hint": "Керакли бўлимни танланг ёки /help ни босинг.",
+        "btn_home_hr_apps": "📥 Аризалар",
+        "btn_home_new": "🆕 Янги аризалар",
+        "btn_home_my_apps": "📋 Менинг аризаларим",
+        "btn_home_settings": "⚙️ Созламалар",
+        "unknown": "🤔 Буни тушунмадим. Командалар рўйхати: /help",
+        "resume_send_failed": "⚠️ Резюме файлини юбориб бўлмади (файл жуда катта ёки топилмади). Уни сайтдан очинг.",
+        "btn_home_jobs": "💼 Вакансиялар",
+        "btn_home_interviews": "🗓 Суҳбатлар",
+        "btn_home_stats": "📊 Статистика",
+        "jobs_header": "💼 <b>Вакансиялар</b> ({total} та) — {page}/{pages}",
+        "jobs_counts": "{total} та ариза, {new} та янги",
+        "job_not_found": "Вакансия топилмади.",
+        "job_created": "Яратилган: {date}",
+        "job_applications": "📥 Аризалар: <b>{total}</b>",
+        "job_ai": "🤖 Таҳлил қилинган: {count} · ўртача мослик {score}%",
+        "job_interviews": "🗓 Келгуси суҳбатлар: {count}",
+        "job_form": "🔗 Ариза формаси:\n<code>{url}</code>",
+        "job_no_form": "🔗 Ариза формаси ҳали эълон қилинмаган (сайтда вакансия саҳифасидан эълон қилинг).",
+        "btn_job_apps": "📥 Аризалар ({count})",
+        "btn_job_new": "🆕 Янгилар ({count})",
+        "btn_open_form": "🔗 Формани очиш",
+        "iv_list_header": "🗓 <b>Суҳбатлар: {tab}</b> ({total} та) — {page}/{pages}",
+        "iv_tab_today": "Бугун",
+        "iv_tab_tomorrow": "Эртага",
+        "iv_tab_week": "7 кун",
+        "iv_tab_past": "Натижасиз",
+        "iv_list_empty_upcoming": "Бу даврда суҳбат йўқ.",
+        "iv_list_empty_past": "Натижаси белгиланмаган ўтган суҳбат йўқ. 🎉",
+        "iv_status": "Ҳолат: <b>{status}</b>",
+        "iv_status_upcoming": "Кутилмоқда",
+        "iv_status_awaiting": "Ўтди, натижа белгиланмаган",
+        "iv_status_completed": "Ўтказилди",
+        "iv_status_cancelled": "Бекор қилинган",
+        "iv_notes": "<b>📝 Изоҳлар:</b>",
+        "btn_iv_done": "✅ Ўтди деб белгилаш",
+        "btn_iv_note": "📝 Изоҳ қўшиш",
+        "iv_done_too_early": "⏳ Суҳбат ҳали бошланмаган — уни кейин белгиланг.",
+        "iv_marked_done": "✅ Суҳбат ўтказилди деб белгиланди.",
+        "iv_note_prompt": "📝 Изоҳни юборинг (кўпи билан 1000 белги). У мавжуд изоҳларга қўшилади.\nБекор қилиш: /cancel",
+        "iv_note_empty": "⚠️ Бўш изоҳ. Матн юборинг ёки /cancel.",
+        "iv_note_long": "⚠️ Изоҳ жуда узун (кўпи билан {limit} белги). Қисқартириб юборинг ёки /cancel.",
+        "iv_note_saved": "📝 Изоҳ қўшилди.",
+        "stats_header": "📊 <b>Статистика — охирги {days} кун</b>",
+        "stats_applications": "📥 Янги аризалар: <b>{count}</b> ({change} олдинги даврга нисбатан)",
+        "stats_interviews": "🗓 Белгиланган суҳбатлар: <b>{count}</b> ({change})",
+        "stats_totals": "<b>Жами:</b> {jobs} та вакансия · {applications} та ариза",
+        "stats_ai": "🤖 AI таҳлил қилинган: {count} · ўртача мослик {score}%",
+        "stats_top": "<b>🏆 Энг кўп ариза келган вакансиялар:</b>",
+        "stats_days": "{days} кун",
+        "linked_replaced": "ℹ️ Бу Telegram аввал <b>{email}</b> аккаунтига уланган эди — у энди узилди. Битта Telegramга бир вақтда битта HR ва битта номзод аккаунти уланади.",
+        "home_pick_role": "Қайси аккаунт билан ишлайсиз?",
+        "home_menu_hr": "💼 <b>HR менюси</b> — {email}",
+        "home_menu_candidate": "👤 <b>Номзод менюси</b> — {email}",
+        "btn_role_hr": "💼 HR",
+        "btn_role_candidate": "👤 Номзод",
+        "btn_switch_hr": "🔄 HR менюсига ўтиш",
+        "btn_switch_candidate": "🔄 Номзод менюсига ўтиш",
+        "unlink_pick": "🔌 Telegramни қайси аккаунтдан узамиз?",
+        "btn_unlink_all": "🔌 Иккаласидан ҳам",
+        "unlinked_hr": "🔌 Telegram HR аккаунтидан узилди — у бўйича энди хабар келмайди.",
+        "unlinked_candidate": "🔌 Telegram номзод аккаунтидан узилди — у бўйича энди хабар келмайди.",
+        "btn_home": "🏠 Бош меню",
+        "btn_to_job": "‹ Вакансияга",
+        "btn_open_app": "👤 Аризани очиш",
+        "btn_webapp_hr": "📱 CRM'ни очиш",
+        "btn_webapp_candidate": "📱 Кабинетни очиш",
+        "btn_language": "🌐 Тил · Язык · Language",
+        "language_pick": "🌐 <b>Бот тилини танланг</b>\nЖавоблар ва билдиришномалар шу тилда келади.",
+        "language_saved": "✅ Бот тили: <b>{language}</b>",
     },
     "ru": {
         "welcome": (
@@ -264,6 +501,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "/interviews — собеседования на сегодня и далее (HR)\n"
             "/stats — статистика (HR)\n"
             "/settings — настройки уведомлений\n"
+            "/language — язык бота\n"
             "/status — подключённые аккаунты\n"
             "/unlink — отключить Telegram от аккаунтов\n"
             "/help — помощь"
@@ -464,6 +702,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "btn_open_app": "👤 Открыть заявку",
         "btn_webapp_hr": "📱 Открыть CRM",
         "btn_webapp_candidate": "📱 Открыть кабинет",
+        "btn_language": "🌐 Til · Язык · Language",
+        "language_pick": "🌐 <b>Выберите язык бота</b>\nОтветы и уведомления будут приходить на этом языке.",
+        "language_saved": "✅ Язык бота: <b>{language}</b>",
     },
     "en": {
         "welcome": (
@@ -493,6 +734,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "/interviews — today's and upcoming interviews (HR)\n"
             "/stats — stats (HR)\n"
             "/settings — notification settings\n"
+            "/language — bot language\n"
             "/status — connected accounts\n"
             "/unlink — disconnect Telegram from your accounts\n"
             "/help — help"
@@ -693,7 +935,19 @@ TEXTS: dict[str, dict[str, str]] = {
         "btn_open_app": "👤 Open the application",
         "btn_webapp_hr": "📱 Open the CRM",
         "btn_webapp_candidate": "📱 Open my account",
+        "btn_language": "🌐 Til · Язык · Language",
+        "language_pick": "🌐 <b>Choose the bot language</b>\nReplies and notifications will come in this language.",
+        "language_saved": "✅ Bot language: <b>{language}</b>",
     },
+}
+
+
+#: Each language in its own name and script, for the ``/language`` buttons.
+LANGUAGE_NAMES: dict[str, str] = {
+    "uz": "🇺🇿 O'zbekcha",
+    "kiril": "🇺🇿 Ўзбекча",
+    "ru": "🇷🇺 Русский",
+    "en": "🇬🇧 English",
 }
 
 
@@ -714,6 +968,17 @@ STATUS_LABELS: dict[str, dict[str, str]] = {
         "accepted": "Ariza qabul qilindi",
         "rejected": "Ariza yopildi",
         "withdrawn": "Ariza qaytarib olindi",
+    },
+    "kiril": {
+        "submitted": "Ариза юборилди",
+        "ai_review": "Резюме таҳлил қилинмоқда",
+        "hr_review": "HR кўриб чиқмоқда",
+        "interview_invited": "Суҳбатга таклиф",
+        "interview_scheduled": "Суҳбат белгиланди",
+        "decision_pending": "Қарор кутилмоқда",
+        "accepted": "Ариза қабул қилинди",
+        "rejected": "Ариза ёпилди",
+        "withdrawn": "Ариза қайтариб олинди",
     },
     "ru": {
         "submitted": "Заявка отправлена",
@@ -762,6 +1027,16 @@ TIMELINE_LABELS: dict[str, dict[str, str]] = {
         "decision_accepted": "Ariza qabul qilindi",
         "decision_rejected": "Ariza yopildi",
         "decision_withdrawn": "Ariza qaytarib olindi",
+    },
+    "kiril": {
+        "submitted": "Ариза юборилди",
+        "resume_review": "Резюме таҳлили",
+        "hr_review": "HR кўриб чиқиши",
+        "interview": "Суҳбат",
+        "decision": "Якуний қарор",
+        "decision_accepted": "Ариза қабул қилинди",
+        "decision_rejected": "Ариза ёпилди",
+        "decision_withdrawn": "Ариза қайтариб олинди",
     },
     "ru": {
         "submitted": "Заявка отправлена",
@@ -813,6 +1088,15 @@ HR_STATUS_LABELS: dict[str, dict[str, str]] = {
         "rejected": "Rad etilgan",
         "withdrawn": "Qaytarib olingan",
     },
+    "kiril": {
+        "new": "Янги",
+        "reviewing": "Кўриб чиқилмоқда",
+        "shortlisted": "Танланган",
+        "interview": "Суҳбат",
+        "hired": "Ишга олинди",
+        "rejected": "Рад этилган",
+        "withdrawn": "Қайтариб олинган",
+    },
     "ru": {
         "new": "Новая",
         "reviewing": "На проверке",
@@ -847,6 +1131,13 @@ HR_ACTION_LABELS: dict[str, dict[str, str]] = {
         "hired": "🎉 Ishga olish",
         "rejected": "❌ Rad etish",
     },
+    "kiril": {
+        "reviewing": "👀 Кўриб чиқишни бошлаш",
+        "shortlisted": "⭐ Танлаш",
+        "interview": "📅 Суҳбатга",
+        "hired": "🎉 Ишга олиш",
+        "rejected": "❌ Рад этиш",
+    },
     "ru": {
         "reviewing": "👀 Начать проверку",
         "shortlisted": "⭐ В отбор",
@@ -873,6 +1164,7 @@ WEEKDAYS: dict[str, tuple[str, ...]] = {
     "uz": ("Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"),
     "ru": ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"),
     "en": ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+    "kiril": ("Ду", "Се", "Чо", "Па", "Жу", "Ша", "Як"),
 }
 
 

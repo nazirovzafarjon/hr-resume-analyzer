@@ -19,19 +19,28 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import or_
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.crud import candidate_account as candidate_crud
 from app.crud import user as user_crud
 from app.models.candidate_account import CandidateAccount
-from app.models.telegram_link import TelegramAccountKind, TelegramLink, TelegramLinkToken
+from app.models.telegram_link import (
+    TelegramAccountKind,
+    TelegramLink,
+    TelegramLinkToken,
+    TelegramUserPreference,
+)
 from app.models.user import User
 from app.services import audit
 from app.services.audit import AuditAction, AuditContext, AuditResource
 
-#: Languages the bot speaks; anything else falls back to Uzbek.
-SUPPORTED_LANGUAGES = ("uz", "ru", "en")
+#: Languages the bot speaks, in the order ``/language`` offers them; anything
+#: else falls back to Uzbek. ``kiril`` is Uzbek in Cyrillic script, the code
+#: the CRM and the landing page use: Telegram has no such app language, so
+#: only ``/language`` (or a ``uz-Cyrl`` tag) selects it.
+SUPPORTED_LANGUAGES = ("uz", "kiril", "ru", "en")
 
 Owner = User | CandidateAccount
 
@@ -87,7 +96,10 @@ def hash_token(raw_token: str) -> str:
 
 def normalize_language(language_code: str | None) -> str:
     """Reduce Telegram's ``language_code`` (e.g. ``ru-RU``) to a bot language."""
-    code = (language_code or "").split("-")[0].lower()
+    tag = (language_code or "").replace("_", "-").lower()
+    if tag.startswith("uz-cyrl"):
+        return "kiril"
+    code = tag.split("-")[0]
     return code if code in SUPPORTED_LANGUAGES else "uz"
 
 
@@ -274,14 +286,50 @@ def owner_of(db: Session, link: TelegramLink) -> Owner | None:
     return candidate_crud.get_by_id(db, link.candidate_account_id)
 
 
+def chosen_language(db: Session, telegram_user_id: int) -> str | None:
+    """The language this Telegram user picked with ``/language``, if any."""
+    language = (
+        db.query(TelegramUserPreference.language)
+        .filter(TelegramUserPreference.telegram_user_id == telegram_user_id)
+        .scalar()
+    )
+    return language if language in SUPPORTED_LANGUAGES else None
+
+
+def choose_language(db: Session, telegram_user_id: int, language: str) -> str:
+    """Store the bot language a Telegram user picked; it wins over the app's.
+
+    The user's links follow at once, so notifications switch language too
+    (``touch`` keeps them in step afterwards). Raises ``ValueError`` for a
+    language the bot does not speak.
+    """
+    if language not in SUPPORTED_LANGUAGES:
+        raise ValueError(f"unsupported bot language: {language!r}")
+    statement = pg_insert(TelegramUserPreference).values(
+        telegram_user_id=telegram_user_id, language=language
+    )
+    db.execute(
+        statement.on_conflict_do_update(
+            index_elements=[TelegramUserPreference.telegram_user_id],
+            set_={"language": language, "updated_at": _utcnow()},
+        )
+    )
+    db.query(TelegramLink).filter(TelegramLink.telegram_user_id == telegram_user_id).update(
+        {TelegramLink.language: language}, synchronize_session=False
+    )
+    db.commit()
+    return language
+
+
 def touch(db: Session, telegram_user_id: int, chat_id: int, language_code: str | None = None) -> None:
     """Record activity and re-enable a chat that had blocked and unblocked the bot.
 
-    Also keeps the notification language in step with the user's Telegram
-    language: notifications are sent in the stored one, while the bot's own
-    replies follow Telegram's current one, so a language changed after
-    linking would otherwise leave the two speaking different languages.
-    Telegram does not always send a language; then the stored one stays.
+    Also keeps the notification language in step with the bot's: the bot
+    passes the language picked with ``/language`` here, or Telegram's
+    current app language when none was picked, so a language changed after
+    linking does not leave replies and notifications speaking different
+    languages. Telegram does not always send a language; then the stored
+    one stays.
     """
     values = {
         TelegramLink.last_seen_at: _utcnow(),
