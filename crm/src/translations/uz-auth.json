@@ -29,6 +29,12 @@
     "googleSignInFailed": "Google orqali kirib bo'lmadi. Qaytadan urinib ko'ring.",
     "googlePopupBlocked": "Google oynasi ochilmadi. Iltimos, pop-up oynalarga ruxsat berib, qaytadan urinib ko'ring.",
     "googleCancelled": "Google orqali kirish bekor qilindi.",
+    "googleInAppBrowser": {
+      "message": "Google orqali kirish Telegram kabi ilovalarning ichki brauzerida ishlamaydi (Google buni xavfsizlik uchun bloklaydi). Sahifani Safari yoki Chrome'da oching: ilovadagi ⋯ menyudan «Brauzerda ochish»ni tanlang yoki havolani nusxalab brauzerga qo'ying. Email orqali esa shu yerning o'zida kirish mumkin.",
+      "openBrowser": "Brauzerda ochish",
+      "copyLink": "Havolani nusxalash",
+      "copied": "Havola nusxalandi"
+    },
     "googleCallback": {
       "title": "Kirish yakunlanmoqda",
       "subtitle": "Bir oz kuting…",
