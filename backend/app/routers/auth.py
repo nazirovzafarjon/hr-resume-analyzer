@@ -43,6 +43,7 @@ from app.schemas.ai_provider import (
     AIProviderConfigUpdate,
     AIProviderTestRequest,
     AIProviderTestResult,
+    AIUsageResponse,
 )
 from app.services.ai import provider as ai_provider_service
 from app.services import auth as auth_service
@@ -551,6 +552,15 @@ def get_my_ai_provider(
 ) -> AIProviderConfigResponse:
     """Return which AI provider the user's analyses use (no secrets)."""
     return ai_provider_service.get_status(db, current_user.id)
+
+
+@router.get("/me/ai-usage", response_model=AIUsageResponse)
+def get_my_ai_usage(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> AIUsageResponse:
+    """This month's AI limits and what is left (the indicator on every page)."""
+    return ai_provider_service.get_usage(db, current_user.id)
 
 
 @router.put("/me/ai-provider", response_model=AIProviderConfigResponse)

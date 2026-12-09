@@ -10,6 +10,9 @@ import { CV_ACCEPT } from "../../utils/cvUpload";
 import type { CandidateDetail } from "../../types/candidate";
 import type { JobInput } from "../../types/job";
 import CvBatchList from "./CvBatchList";
+import AICostHint from "../ai/AICostHint";
+import { refreshAIUsage } from "../../hooks/useAIUsage";
+import { useAIActionCost } from "../../hooks/useAIActionCost";
 import CvDraftForm from "./CvDraftForm";
 import {
   MAX_CV_BATCH,
@@ -105,6 +108,9 @@ export default function CvUploadModal({ onClose, jobs, defaultJobId, onSaved, on
   const savedCount = countBy(items, "saved");
   const doneCount = countBy(items, "ready", "saved", "failed", "expired");
   const busy = running || saving;
+  // What reading the queued files uses of this month's CV checks. Never
+  // blocks: past the limit the drafts are simply filled in by hand.
+  const uploadCost = useAIActionCost("cvUpload", Math.max(queuedCount, 1));
   // Drafts belong to the vacancy they were read for.
   const jobLocked = items.some((item) => ["reading", "waiting", "ready", "saved"].includes(item.status));
   const reviewing = items.find((item) => item.id === reviewId && item.status === "ready" && item.draft) ?? null;
@@ -202,6 +208,8 @@ export default function CvUploadModal({ onClose, jobs, defaultJobId, onSaved, on
         if (!next || !(await readOne(job, next.id))) break;
       }
     } finally {
+      // Each AI read used half a CV check.
+      void refreshAIUsage();
       if (mountedRef.current) {
         setRunning(false);
         setStopping(false);
@@ -507,6 +515,7 @@ export default function CvUploadModal({ onClose, jobs, defaultJobId, onSaved, on
             ? c("batch.costHint", { count: queuedCount, units: queuedCount / 2 })
             : c("costHint")}
         </p>
+        {!running && <AICostHint cost={uploadCost} />}
       </div>
     </Modal>
   );

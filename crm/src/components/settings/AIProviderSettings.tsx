@@ -13,6 +13,7 @@ import PasswordInput from "../auth/PasswordInput";
 import AuthMessage from "../auth/AuthMessage";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { useNotify } from "../../contexts/ToastContext";
+import { refreshAIUsage } from "../../hooks/useAIUsage";
 import {
   getAIProvider,
   removeAIProvider,
@@ -130,6 +131,8 @@ export default function AIProviderSettings() {
     setBusy("save");
     try {
       apply(await saveAIProvider(input));
+      // Own key on or off: the limit in the header changes with it.
+      void refreshAIUsage();
       notify.success(s("saved"), s("savedMessage"));
     } catch (error) {
       setFeedback({ kind: "error", text: getErrorMessage(error) });
@@ -157,6 +160,7 @@ export default function AIProviderSettings() {
     setBusy("remove");
     try {
       apply(await removeAIProvider());
+      void refreshAIUsage();
       setFeedback(null);
       notify.info(s("removed"), s("removedMessage"));
     } catch (error) {

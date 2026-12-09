@@ -10,6 +10,7 @@ vi.mock("../../services/settingsService", () => ({
   saveAIProvider: vi.fn(),
   removeAIProvider: vi.fn(),
   testAIProvider: vi.fn(),
+  getAIUsage: vi.fn(() => Promise.reject(new Error("offline"))),
 }));
 
 const base: Status = {

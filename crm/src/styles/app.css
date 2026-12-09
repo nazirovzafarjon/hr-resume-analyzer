@@ -4310,3 +4310,95 @@
   gap: var(--space-sm);
   margin-top: var(--space-md);
 }
+
+/* ---------------------------------------------------------------------------
+   AI limit: header pill, dashboard card, cost line next to AI buttons
+   ------------------------------------------------------------------------ */
+.ai-usage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface-sunken);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.ai-usage-pill:hover {
+  background-color: var(--color-surface);
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.ai-usage-pill strong { color: var(--color-text); font-weight: 600; }
+.ai-usage-pill-part + .ai-usage-pill-part::before {
+  content: "·";
+  margin-right: 6px;
+  color: var(--color-text-subtle);
+}
+
+.ai-usage-pill--low {
+  border-color: var(--color-warning-border);
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.ai-usage-pill--empty {
+  border-color: var(--color-error-border);
+  background-color: var(--color-error-bg);
+  color: var(--color-error-text);
+}
+
+.ai-usage-pill--low strong,
+.ai-usage-pill--empty strong { color: inherit; }
+
+.ai-cost-hint {
+  margin: var(--space-sm) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.ai-cost-hint--warning { color: var(--color-warning-text); }
+.ai-cost-hint--error { color: var(--color-error-text); }
+.ai-cost-hint a { color: var(--color-link); text-decoration: underline; }
+.job-form-ai-cost { text-align: right; }
+
+.ai-usage-card { margin-bottom: var(--space-lg); }
+.ai-usage-card-lead { margin: 0 0 var(--space-xs); color: var(--color-text); font-weight: 600; }
+
+.ai-usage-meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-lg);
+}
+
+.ai-usage-meter-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-xs);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.ai-usage-meter-head > span:first-child { color: var(--color-text); font-weight: 600; }
+.ai-usage-meter-sub { margin: var(--space-xs) 0 0; color: var(--color-text-muted); font-size: var(--text-xs); }
+.ai-usage-meter--low .progress-bar-fill { background-color: var(--color-warning); }
+.ai-usage-meter--empty .progress-bar-fill { background-color: var(--color-danger); }
+.ai-usage-card-costs { margin: var(--space-md) 0 0; }
+
+/* Narrow screens: the numbers stay, the words go (the link's label keeps them). */
+@media (max-width: 1100px) {
+  .ai-usage-pill-text { display: none; }
+}
+
+@media (max-width: 700px) {
+  .ai-usage-pill-part + .ai-usage-pill-part { display: none; }
+  .job-form-ai-cost { text-align: left; }
+}
