@@ -382,6 +382,30 @@
   flex-shrink: 0;
 }
 
+/* In-app browser (Telegram, Instagram, ...): Google sign-in is blocked there. */
+.auth-inapp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: 14px 16px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-sunken);
+}
+
+.auth-inapp__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-muted, var(--color-text-subtle));
+}
+
+.auth-inapp__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm, 8px);
+}
+
 .auth-divider {
   display: flex;
   align-items: center;

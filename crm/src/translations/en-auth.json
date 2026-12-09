@@ -29,6 +29,12 @@
     "googleSignInFailed": "Google sign-in failed. Please try again.",
     "googlePopupBlocked": "Google sign-in could not open. Please allow pop-ups and try again.",
     "googleCancelled": "Google sign-in was cancelled.",
+    "googleInAppBrowser": {
+      "message": "Google sign-in does not work in the built-in browser of apps like Telegram (Google blocks it for security). Open this page in Safari or Chrome: choose \"Open in browser\" from the app's ⋯ menu, or copy the link and paste it into your browser. You can still sign in with email right here.",
+      "openBrowser": "Open in browser",
+      "copyLink": "Copy link",
+      "copied": "Link copied"
+    },
     "googleCallback": {
       "title": "Completing sign-in",
       "subtitle": "Please wait a moment…",
