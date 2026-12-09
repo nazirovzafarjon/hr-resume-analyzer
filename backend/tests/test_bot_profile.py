@@ -20,10 +20,13 @@ HANDLERS = (Path(profile.__file__).parent / "handlers.py").read_text(encoding="u
 
 
 def test_every_bot_language_has_a_full_profile():
-    assert set(profile.LANGUAGES) == set(SUPPORTED_LANGUAGES)
+    # Telegram app languages get a profile; kiril has no app language, but a
+    # chat that picks it with /language gets the "/" menu in it.
+    assert set(profile.LANGUAGES) == set(SUPPORTED_LANGUAGES) - {"kiril"}
     assert profile.DEFAULT_LANGUAGE in profile.LANGUAGES
-    for texts in (profile.SHORT_DESCRIPTIONS, profile.DESCRIPTIONS, profile.COMMANDS):
+    for texts in (profile.SHORT_DESCRIPTIONS, profile.DESCRIPTIONS):
         assert set(texts) == set(profile.LANGUAGES)
+    assert set(profile.COMMANDS) == set(SUPPORTED_LANGUAGES)
 
 
 def test_texts_fit_telegram_limits():
@@ -31,6 +34,7 @@ def test_texts_fit_telegram_limits():
     for language in profile.LANGUAGES:
         assert 0 < len(profile.SHORT_DESCRIPTIONS[language]) <= profile.SHORT_DESCRIPTION_LIMIT
         assert 0 < len(profile.DESCRIPTIONS[language]) <= profile.DESCRIPTION_LIMIT
+    for language in profile.COMMANDS:
         for name, text in profile.COMMANDS[language].items():
             assert re.fullmatch(r"[a-z0-9_]{1,32}", name)
             assert 0 < len(text) <= profile.COMMAND_DESCRIPTION_LIMIT
@@ -38,7 +42,7 @@ def test_texts_fit_telegram_limits():
 
 def test_every_language_lists_the_same_commands_and_each_has_a_handler():
     names = list(profile.COMMANDS[profile.DEFAULT_LANGUAGE])
-    for language in profile.LANGUAGES:
+    for language in profile.COMMANDS:
         assert list(profile.COMMANDS[language]) == names
     for name in names:
         handled = "CommandStart()" in HANDLERS if name == "start" else f'Command("{name}")' in HANDLERS

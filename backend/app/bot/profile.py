@@ -10,6 +10,10 @@ description picture still have to be uploaded there (see docs/brand/README.md).
 
 Each piece is read back first and written only when it differs: Telegram
 rate-limits these calls, and the bot restarts on every deploy.
+
+A language picked with ``/language`` wins over the app language, so that
+chat gets its own "/" menu in it (``set_chat_commands``), Uzbek in Cyrillic
+included, which Telegram has no app language for.
 """
 
 from __future__ import annotations
@@ -18,7 +22,7 @@ import logging
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import BotCommand
+from aiogram.types import BotCommand, BotCommandScopeChat
 
 logger = logging.getLogger("app.bot")
 
@@ -33,6 +37,8 @@ NAME = "YolLab"
 #: The texts Telegram shows when the user's app language has none of its own
 #: (``language_code`` left out), like ``normalize_language`` falls back to Uzbek.
 DEFAULT_LANGUAGE = "uz"
+#: Telegram app languages with a profile of their own. The bot speaks one more,
+#: ``kiril``, which only ``/language`` selects (``COMMANDS`` covers it too).
 LANGUAGES = ("uz", "ru", "en")
 
 #: Shown on the bot's profile and when the bot is shared ("About" in BotFather).
@@ -81,6 +87,7 @@ COMMANDS = {
         "interviews": "Suhbatlar (HR)",
         "stats": "Statistika (HR)",
         "settings": "Bildirishnoma sozlamalari",
+        "language": "Bot tili",
         "status": "Ulangan akkauntlar",
         "unlink": "Akkauntni uzish",
         "help": "Yordam",
@@ -93,6 +100,7 @@ COMMANDS = {
         "interviews": "Собеседования (HR)",
         "stats": "Статистика (HR)",
         "settings": "Настройки уведомлений",
+        "language": "Язык бота",
         "status": "Подключённые аккаунты",
         "unlink": "Отключить аккаунт",
         "help": "Помощь",
@@ -105,9 +113,23 @@ COMMANDS = {
         "interviews": "Interviews (HR)",
         "stats": "Statistics (HR)",
         "settings": "Notification settings",
+        "language": "Bot language",
         "status": "Connected accounts",
         "unlink": "Disconnect account",
         "help": "Help",
+    },
+    "kiril": {
+        "start": "Бош меню",
+        "applications": "Аризалар",
+        "new": "Янги аризалар (HR)",
+        "jobs": "Вакансиялар (HR)",
+        "interviews": "Суҳбатлар (HR)",
+        "stats": "Статистика (HR)",
+        "settings": "Билдиришнома созламалари",
+        "language": "Бот тили",
+        "status": "Уланган аккаунтлар",
+        "unlink": "Аккаунтни узиш",
+        "help": "Ёрдам",
     },
 }
 
@@ -128,6 +150,20 @@ async def configure_profile(bot: Bot) -> None:
         await _step("about", code, _sync_about, bot, code, SHORT_DESCRIPTIONS[language])
         await _step("description", code, _sync_description, bot, code, DESCRIPTIONS[language])
         await _step("commands", code, _sync_commands, bot, code, commands(language))
+
+
+async def set_chat_commands(bot: Bot, chat_id: int, language: str) -> bool:
+    """Show one chat's "/" menu in the language picked there with ``/language``.
+
+    Returns whether Telegram took it; a failure only leaves the menu in the
+    app language, so it is logged and the language change still stands.
+    """
+    try:
+        await bot.set_my_commands(commands(language), scope=BotCommandScopeChat(chat_id=chat_id))
+    except TelegramAPIError as exc:
+        logger.warning("Could not set the chat's command menu (%s): %s", language, exc)
+        return False
+    return True
 
 
 async def _step(what: str, code: str | None, sync, *args) -> None:

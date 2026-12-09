@@ -175,6 +175,7 @@ def test_settings_from_a_menu_return_to_it(hr):
         "cfg:hr:new_applications:hr",
         "cfg:hr:reminders:hr",
         "cfg:hr:analysis:hr",
+        "lang:open:hr",
         "home:hr",
     ]
     assert reply.buttons[-1][0]["text"] == HOME
