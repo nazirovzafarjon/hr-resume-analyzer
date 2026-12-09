@@ -4,18 +4,30 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from contextvars import ContextVar
 from functools import partial
-from typing import Callable
+from typing import Any, Awaitable, Callable
 
-from aiogram import F, Router
+from aiogram import BaseMiddleware, F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import (
+    CallbackQuery,
+    FSInputFile,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+    TelegramObject,
+    User,
+)
 
 from app.bot import actions
+from app.bot.profile import set_chat_commands
 from app.bot.texts import t
+from app.core.database import SessionLocal
+from app.services.telegram import linking
 from app.services.telegram.linking import TelegramProfile
 
 logger = logging.getLogger(__name__)
@@ -25,6 +37,54 @@ router = Router(name="linking")
 router.message.filter(F.chat.type == "private")
 router.callback_query.filter(F.message.chat.type == "private")
 
+#: The language the sender of the update being handled picked with /language
+#: (``None``: none picked, follow the Telegram app). Set per update by
+#: ``ChosenLanguage``; ``asyncio.to_thread`` carries it into the actions.
+_chosen_language: ContextVar[str | None] = ContextVar("bot_chosen_language", default=None)
+
+
+def _load_chosen_language(telegram_user_id: int) -> str | None:
+    with SessionLocal() as db:
+        return linking.chosen_language(db, telegram_user_id)
+
+
+class ChosenLanguage(BaseMiddleware):
+    """Look up the sender's /language choice once per update.
+
+    A failed lookup is logged and the update is handled in the Telegram app
+    language, as before /language existed: the bot never goes silent over it.
+    """
+
+    async def __call__(
+        self,
+        handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
+        event: TelegramObject,
+        data: dict[str, Any],
+    ) -> Any:
+        user = data.get("event_from_user")
+        chat = data.get("event_chat")
+        chosen = None
+        # The router answers private chats only; skip the lookup for the rest.
+        if user is not None and chat is not None and chat.type == "private":
+            try:
+                chosen = await asyncio.to_thread(_load_chosen_language, user.id)
+            except Exception:  # noqa: BLE001 -- fall back to the app language
+                logger.exception("Loading the bot language failed")
+        token = _chosen_language.set(chosen)
+        try:
+            return await handler(event, data)
+        finally:
+            _chosen_language.reset(token)
+
+
+router.message.outer_middleware(ChosenLanguage())
+router.callback_query.outer_middleware(ChosenLanguage())
+
+
+def _language(user: User | None) -> str | None:
+    """The language to answer ``user`` in: the one picked with /language, else the app's."""
+    return _chosen_language.get() or (user.language_code if user else None)
+
 
 def _profile(message: Message, user=None) -> TelegramProfile:
     user = user or message.from_user
@@ -33,7 +93,7 @@ def _profile(message: Message, user=None) -> TelegramProfile:
         chat_id=message.chat.id,
         username=user.username,
         first_name=user.first_name,
-        language_code=user.language_code,
+        language_code=_language(user),
     )
 
 
@@ -68,6 +128,9 @@ async def on_start(message: Message, command: CommandObject, state: FSMContext) 
         logger.exception("Bot /start failed")
         text, buttons = t(profile.language_code, "error"), []
     await message.answer(text, reply_markup=_keyboard(buttons), disable_web_page_preview=True)
+    chosen = _chosen_language.get()
+    if chosen:
+        await set_chat_commands(message.bot, message.chat.id, chosen)
 
 
 @router.callback_query(F.data.startswith("home:"))
@@ -181,6 +244,45 @@ async def on_settings(message: Message) -> None:
     await message.answer(reply.text, reply_markup=_keyboard(reply.buttons), disable_web_page_preview=True)
 
 
+@router.message(Command("language"))
+async def on_language(message: Message) -> None:
+    if message.from_user is None:
+        return
+    profile = _profile(message)
+    reply = await _run(profile, actions.language_page, profile)
+    await message.answer(reply.text, reply_markup=_keyboard(reply.buttons), disable_web_page_preview=True)
+
+
+@router.callback_query(F.data.startswith("lang:"))
+async def on_language_callback(query: CallbackQuery) -> None:
+    """Language buttons.
+
+    * ``lang:open[:<role>]`` -- show the choices (the button in /settings)
+    * ``lang:<code>[:<role>]`` -- pick a language; the reply, the menus and
+      the "/" command list switch to it at once
+    """
+    if query.message is None:
+        await _answer(query)
+        return
+    profile = _profile(query.message, query.from_user)
+    parts = query.data.split(":")
+    if len(parts) not in (2, 3):
+        await _answer(query)
+        return
+    if parts[1] == actions.LANGUAGE_OPEN:
+        reply = await _run(profile, actions.language_page, profile, *parts[2:])
+        await _show(query, reply)
+        return
+    try:
+        reply, chosen = await asyncio.to_thread(actions.choose_language, profile, *parts[1:])
+    except Exception:  # noqa: BLE001 -- never leave the user without an answer
+        logger.exception("Saving the bot language failed")
+        reply, chosen = actions.Reply(t(profile.language_code, "error"), [actions.home_row(profile.language_code)]), None
+    await _show(query, reply)
+    if chosen:
+        await set_chat_commands(query.bot, query.message.chat.id, chosen)
+
+
 @router.callback_query(F.data.startswith("cfg:"))
 async def on_settings_callback(query: CallbackQuery) -> None:
     """Settings buttons.
@@ -244,7 +346,7 @@ async def on_cancel(message: Message, state: FSMContext) -> None:
     await state.set_state(None)
     await _close_question(message, state)
     key = "cancelled" if waiting else "nothing_to_cancel"
-    lang = message.from_user.language_code
+    lang = _language(message.from_user)
     await message.answer(t(lang, key), reply_markup=_home_markup(lang))
 
 
@@ -257,7 +359,7 @@ async def on_cancel_callback(query: CallbackQuery, state: FSMContext) -> None:
     waiting = await state.get_state()
     await state.set_state(None)
     key = "cancelled" if waiting else "nothing_to_cancel"
-    await _show(query, actions.Reply(t(query.from_user.language_code, key)))
+    await _show(query, actions.Reply(t(_language(query.from_user), key)))
 
 
 @router.message(MeetingLink.waiting, F.text, ~F.text.startswith("/"))
@@ -518,7 +620,7 @@ async def _send(query: CallbackQuery, reply: "actions.Reply") -> None:
             await query.message.answer_document(FSInputFile(path, filename=filename), caption=reply.text)
         except Exception:  # noqa: BLE001 -- e.g. over Telegram's 50 MB limit, file gone
             logger.exception("Sending a resume file to Telegram failed")
-            await query.message.answer(t(query.from_user.language_code, "resume_send_failed"))
+            await query.message.answer(t(_language(query.from_user), "resume_send_failed"))
     else:
         await query.message.answer(
             reply.text, reply_markup=_keyboard(reply.buttons), disable_web_page_preview=True
@@ -550,7 +652,7 @@ async def on_unknown(message: Message) -> None:
     """An unknown command or a stray message gets a pointer to /help and the menu."""
     if message.from_user is None:
         return
-    lang = message.from_user.language_code
+    lang = _language(message.from_user)
     await message.answer(t(lang, "unknown"), reply_markup=_home_markup(lang))
 
 
