@@ -5,13 +5,18 @@ jobs through the same endpoints (see ``dependencies.auth.AccessScope``).
 Another user's job looks exactly like a missing one (404) to a regular HR user.
 """
 
+import logging
 import math
 import time
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.rate_limit import SlidingWindowLimiter
 from app.crud import job as job_crud
 from app.crud import job_draft as job_draft_crud
 from app.crud import application_form as application_form_crud
@@ -30,12 +35,14 @@ from app.schemas.job import (
     JobCreate,
     JobResponse,
     JobUpdate,
+    RequirementFileText,
 )
 from app.services.ai import monitoring as ai_monitoring
 from app.services.ai import provider as ai_provider_service
 from app.services import application_form as application_form_service
 from app.services import audit
 from app.services import notifications
+from app.services import requirement_file
 from app.services.audit import AuditAction, AuditContext, AuditResource
 from app.services.ai.job_analyzer import (
     AIServiceError,
@@ -44,7 +51,20 @@ from app.services.ai.job_analyzer import (
 )
 
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
+
+#: Requirement files read per HR user per minute (each may run OCR).
+REQUIREMENT_FILES_PER_MINUTE = 10
+_requirement_file_limiter = SlidingWindowLimiter(
+    max_events=REQUIREMENT_FILES_PER_MINUTE, window_seconds=60
+)
+
+
+def reset_rate_limits() -> None:
+    """Forget recorded uploads (used by the test suite)."""
+    _requirement_file_limiter.reset()
 
 
 def _get_owned_job(db: Session, job_id: int, scope: AccessScope) -> Job:
@@ -264,6 +284,77 @@ def reset_application_form(
     _job, form = _get_owned_application_form(db, job_id, scope)
     application_form_crud.delete_form(db, form)
     return None
+
+
+def _shown_file_name(filename: str | None) -> str:
+    name = Path((filename or "").replace("\\", "/")).name
+    return "".join(ch for ch in name if ch.isprintable())[:255] or "file"
+
+
+@router.post(
+    "/requirement-file",
+    response_model=RequirementFileText,
+    responses={
+        413: {"description": "Over 10 MB, or an image over 40 megapixels"},
+        415: {"description": "Not PDF, DOCX, TXT, PNG, JPG or WEBP (or the bytes do not match)"},
+        422: {"description": "No text found, damaged, password-protected or too slow to read"},
+        429: {"description": "Too many files in a minute"},
+        503: {"description": "All readers busy (Retry-After), or OCR not installed"},
+    },
+)
+async def read_requirement_file(
+    file: UploadFile = File(..., description="PDF, DOCX, TXT, PNG, JPG or WEBP, max 10 MB"),
+    scope: AccessScope = Depends(get_access_scope),
+):
+    """Return the text of a vacancy's requirement file. Stores nothing.
+
+    Scans and images are read by OCR. Errors carry a ``code`` next to
+    ``detail`` (``empty``, ``too_large``, ``legacy_doc``, ``unsupported``,
+    ``mismatch``, ``image_too_large``, ``no_text``, ``unreadable``,
+    ``encrypted``, ``timeout``, ``busy``, ``ocr_unavailable``).
+    """
+    key = str(scope.user.id)
+    if not _requirement_file_limiter.check(key):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="You are uploading files too quickly. Please wait a moment and try again.",
+            headers={
+                "Retry-After": str(max(1, math.ceil(_requirement_file_limiter.retry_after(key))))
+            },
+        )
+    content = await file.read(requirement_file.MAX_FILE_BYTES + 1)
+    started = time.monotonic()
+    try:
+        result = await run_in_threadpool(
+            requirement_file.extract, file.filename or "", file.content_type or "", content
+        )
+    except requirement_file.RequirementFileError as exc:
+        logger.info(
+            "Requirement file refused: code=%s size=%s user_id=%s", exc.code, len(content), scope.user.id
+        )
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.message, "code": exc.code},
+            headers={"Retry-After": "5"} if exc.code == "busy" else None,
+        )
+    logger.info(
+        "Requirement file read: kind=%s ocr=%s pages=%s chars=%s ms=%s user_id=%s",
+        result.kind,
+        result.ocr,
+        result.pages_read,
+        len(result.text),
+        round((time.monotonic() - started) * 1000),
+        scope.user.id,
+    )
+    return RequirementFileText(
+        text=result.text,
+        file_name=_shown_file_name(file.filename),
+        kind=result.kind,
+        ocr=result.ocr,
+        pages=result.pages,
+        pages_read=result.pages_read,
+        truncated=result.truncated,
+    )
 
 
 @router.post("/analyze", response_model=JobAIAnalysisResult)

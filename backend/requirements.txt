@@ -29,6 +29,10 @@ python-multipart
 pytest
 pypdf2
 
+# PDF text and page rendering for vacancy requirement files (PDFium, run in a
+# capped separate process by app/services/document_reader.py)
+pypdfium2
+
 # Background task processing & caching (Celery + Redis)
 celery
 redis
