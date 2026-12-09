@@ -78,5 +78,42 @@
     "disconnected": "Telegram uzildi",
     "connectFailed": "Havola yaratib bo'lmadi",
     "disconnectFailed": "Uzib bo'lmadi"
+  },
+  "aiUsage": {
+    "title": "AI limiti",
+    "ownKeyShort": "O'z kalitingiz",
+    "ownKeyNoLimit": "O'z kalitingiz, limit yo'q",
+    "notSetUpShort": "AI ulanmagan",
+    "notSetUp": "AI ulanmagan: Sozlamalarda AI provayderingiz va kalitingizni ulang.",
+    "unlimitedShort": "Cheksiz",
+    "unlimited": "AI uchun oylik limit yo'q.",
+    "cvShort": "CV",
+    "jobsShort": "vakansiya",
+    "cvLeft": "{limit} ta CV tekshiruvidan {left} tasi qoldi",
+    "jobsLeft": "{limit} ta AI vakansiyadan {left} tasi qoldi",
+    "resetsOn": "{date} kuni yangilanadi.",
+    "openSettings": "AI sozlamalari",
+    "connect": "AI ni ulash",
+    "liftLimit": "Limitsiz ishlash",
+    "card": {
+      "cvChecks": "AI CV tekshiruvlari",
+      "jobAnalyses": "AI bilan vakansiya yaratish",
+      "left": "{limit} tadan {left} tasi qoldi",
+      "used": "Bu oy {limit} tadan {used} tasi ishlatildi",
+      "costs": "To'liq AI CV tekshiruvi {check} ta, yuklangan CV ni AI o'qishi {upload} ta sarflaydi. Nomzodlarning arizalari avtomatik tekshiriladi va ular ham limitdan ketadi. O'z AI kalitingiz bilan limit yo'q.",
+      "ownKeyText": "AI so'rovlari o'z provayderingiz va kalitingiz orqali ishlaydi, shuning uchun YolLab oylik limit qo'ymaydi. Provayderingizning o'z limitlari va narxlari amal qiladi.",
+      "notSetUpText": "Ungacha AI vakansiya tahlili va CV tekshiruvi o'chiq. Vakansiya yaratish va CV larni qo'lda kiritish ishlayveradi."
+    },
+    "cost": {
+      "jobLeft": "AI tahlili 1 ta AI vakansiya yaratishni sarflaydi. Bu oy qoldi: {limit} tadan {left}.",
+      "cvLeft": "AI tekshiruvi 1 ta CV tekshiruvini sarflaydi. Bu oy qoldi: {limit} tadan {left}.",
+      "uploadLeft": "Bu oy qolgan CV tekshiruvlari: {limit} tadan {left}.",
+      "uploadPartly": "Bu oy faqat {left} ta CV tekshiruvi qoldi: AI bu {count} ta CV dan dastlabki {fit} tasini o'qiydi, qolganlarini qo'lda to'ldirasiz.",
+      "uploadLimitReached": "Bu oylik bepul CV tekshiruvlari tugadi: CV lar AI siz yuklanadi va ma'lumotlarni qo'lda to'ldirasiz. Limitsiz ishlash uchun o'z AI kalitingizni ulang.",
+      "uploadWithoutAi": "AI ulanmagan: CV lar AI siz yuklanadi va ma'lumotlarni qo'lda to'ldirasiz.",
+      "jobLimitReached": "Bu oylik bepul AI vakansiya yaratish limiti tugadi. AI siz davom eting yoki limitsiz ishlash uchun o'z AI kalitingizni ulang.",
+      "cvLimitReached": "Bu oylik bepul AI CV tekshiruvlari tugadi. Keyingi oy yangilanadi yoki limitsiz ishlash uchun o'z AI kalitingizni ulang.",
+      "notSetUp": "AI hali ulanmagan."
+    }
   }
 }

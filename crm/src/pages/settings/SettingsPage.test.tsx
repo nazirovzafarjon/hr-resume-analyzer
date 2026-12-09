@@ -11,6 +11,7 @@ vi.mock("../../services/settingsService", () => ({
   removeProfileImage: vi.fn(),
   changePassword: vi.fn(),
   profileImageUrl: (path: string | null) => path,
+  getAIUsage: vi.fn(() => Promise.reject(new Error("offline"))),
 }));
 
 import * as settingsService from "../../services/settingsService";

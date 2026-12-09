@@ -54,6 +54,8 @@ from app.schemas.ai_provider import (
     AIProviderConfigUpdate,
     AIProviderTestRequest,
     AIProviderTestResult,
+    AIUsageQuota,
+    AIUsageResponse,
 )
 from app.services.ai.job_analyzer import (
     AIProviderAuthError,
@@ -633,6 +635,48 @@ def get_status(db: Session, user_id: int) -> AIProviderConfigResponse:
         required=settings.REQUIRE_USER_AI_CONFIG,
         supported_providers=list(AI_PROVIDER_BASE_URLS),
         base_url=config.base_url if config else None,
+    )
+
+
+def get_usage(db: Session, user_id: int) -> AIUsageResponse:
+    """What the always-visible AI limit shows (reads no secrets, decrypts nothing).
+
+    ``remaining`` counts finished and running runs, exactly as the quota
+    checks before an AI call do, so a button the CRM disables at 0 matches
+    what the server would refuse.
+    """
+    config = config_crud.get_config(db, user_id)
+    if config is not None and config.is_active:
+        return AIUsageResponse(mode="custom")
+    if settings.REQUIRE_USER_AI_CONFIG:
+        return AIUsageResponse(mode="unavailable")
+
+    platform = {"source": "default"}
+    cv_limit = platform_cv_limit()
+    job_limit = platform_job_limit()
+    cv_checks = AIUsageQuota()
+    if cv_limit is not None:
+        units = remaining_cv_units(db, user_id, platform) or 0
+        cv_checks = AIUsageQuota(
+            limit=cv_limit,
+            used=cv_checks_used_this_month(db, user_id),
+            remaining=units / CV_CHECK_UNITS,
+        )
+    job_analyses = AIUsageQuota()
+    if job_limit is not None:
+        job_analyses = AIUsageQuota(
+            limit=job_limit,
+            used=job_analyses_used_this_month(db, user_id),
+            remaining=remaining_job_analyses(db, user_id, platform),
+        )
+    limited = cv_limit is not None or job_limit is not None
+    return AIUsageResponse(
+        mode="platform",
+        cv_checks=cv_checks,
+        job_analyses=job_analyses,
+        resets_at=_month_bounds_utc(db, user_id)[1] if limited else None,
+        cv_check_cost=CV_CHECK_UNITS / CV_CHECK_UNITS,
+        cv_upload_cost=CV_PARSE_UNITS / CV_CHECK_UNITS,
     )
 
 

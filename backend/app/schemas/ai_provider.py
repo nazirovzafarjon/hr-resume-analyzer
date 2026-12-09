@@ -90,3 +90,34 @@ class AIProviderConfigResponse(BaseModel):
     #: UTC timestamp when the current monthly platform quota resets; ``None``
     #: when the user is not on a limited platform tier.
     quota_resets_at: datetime | None = None
+
+
+class AIUsageQuota(BaseModel):
+    """One monthly free-tier allowance (CV checks or AI job creations)."""
+
+    #: Per calendar month; ``None`` when unlimited.
+    limit: int | None = None
+    #: Used by successful runs this month (CV checks in steps of 0.5).
+    used: float = 0
+    #: What may still start now: finished and running runs both count, so
+    #: this is what the server will accept. ``None`` when unlimited.
+    remaining: float | None = None
+
+
+class AIUsageResponse(BaseModel):
+    """GET /api/auth/me/ai-usage: the AI limit shown on every HR page.
+
+    ``mode`` says whose key pays for the AI: ``custom`` (the user's own key,
+    no limits from us), ``platform`` (our key, the free-tier limits below) or
+    ``unavailable`` (AI needs the user's own key and none is set up).
+    """
+
+    mode: Literal["custom", "platform", "unavailable"]
+    cv_checks: AIUsageQuota | None = None
+    job_analyses: AIUsageQuota | None = None
+    #: UTC time the monthly limits start again; ``None`` when not limited.
+    resets_at: datetime | None = None
+    #: CV checks one action costs: a full AI check, and the AI read of an
+    #: HR-uploaded CV.
+    cv_check_cost: float = 1
+    cv_upload_cost: float = 0.5

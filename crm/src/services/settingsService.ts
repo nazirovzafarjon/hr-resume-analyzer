@@ -3,6 +3,7 @@ import type { AuthResponse } from "../types/auth";
 import type {
   AIProviderInput,
   AIProviderSettings,
+  AIUsage,
   AIProviderTestResult,
   ChangePasswordInput,
   ProfileUpdateInput,
@@ -91,6 +92,11 @@ export function removeProfileImage(): Promise<UserProfile> {
 /** GET /api/auth/me/ai-provider — the user's provider status (no secrets). */
 export function getAIProvider(): Promise<AIProviderSettings> {
   return apiRequest<AIProviderSettings>("/auth/me/ai-provider", { auth: true });
+}
+
+/** GET /api/auth/me/ai-usage — this month's AI limits and what is left. */
+export function getAIUsage(): Promise<AIUsage> {
+  return apiRequest<AIUsage>("/auth/me/ai-usage", { auth: true });
 }
 
 /** PUT /api/auth/me/ai-provider — save provider, model and (encrypted) key. */

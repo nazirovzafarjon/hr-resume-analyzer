@@ -34,6 +34,9 @@ import { Skeleton, SkeletonText } from "../../components/ui/Skeleton";
 import BrandLoader from "../../components/ui/BrandLoader";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { useNotify } from "../../contexts/ToastContext";
+import { refreshAIUsage } from "../../hooks/useAIUsage";
+import { useAIActionCost } from "../../hooks/useAIActionCost";
+import AICostHint from "../../components/ai/AICostHint";
 import type {
   AIRecommendationType,
   CandidateDetail,
@@ -158,6 +161,8 @@ export default function ApplicationDetailsPage() {
           return;
         }
         setApplication(fresh);
+        // The run finished: a completed one used a CV check.
+        void refreshAIUsage();
         if (awaitingResult.current) {
           awaitingResult.current = false;
           if (fresh.analysis_status === "failed") {
@@ -182,6 +187,9 @@ export default function ApplicationDetailsPage() {
 
   /** True while a run is being requested or is queued/running on a worker. */
   const analysisBusy = analyzing || analysisStatus === "analyzing";
+  // A full AI check uses one of this month's CV checks: off when none are left.
+  const cvCheckCost = useAIActionCost("cvCheck");
+  const analysisDisabled = analysisBusy || cvCheckCost.blocked;
 
   const handleNotifyCandidate = async () => {
     if (!application) return;
@@ -218,7 +226,7 @@ export default function ApplicationDetailsPage() {
   };
 
   const handleRunAnalysis = async (force = false) => {
-    if (!application) return;
+    if (!application || cvCheckCost.blocked) return;
     setAnalyzing(true);
     setActionError(null);
     notify.info(t("toast.analysisStarted") || "AI analysis started");
@@ -253,6 +261,7 @@ export default function ApplicationDetailsPage() {
       setActionError(msg);
       notify.error(t("toast.analysisFailed") || "AI analysis failed", msg);
     } finally {
+      void refreshAIUsage();
       setAnalyzing(false);
     }
   };
@@ -383,7 +392,7 @@ export default function ApplicationDetailsPage() {
             <Button
               variant="secondary"
               onClick={() => handleRunAnalysis(true)}
-              disabled={analysisBusy}
+              disabled={analysisDisabled}
               icon={<RefreshCw size={14} />}
             >
               {analyzing ? (t("common.loading") || "Retrying…") : (t("common.retry") || "Retry AI Analysis")}
@@ -432,7 +441,7 @@ export default function ApplicationDetailsPage() {
             <Button
               variant="secondary"
               onClick={() => handleRunAnalysis(true)}
-              disabled={analysisBusy}
+              disabled={analysisDisabled}
               icon={<Sparkles size={15} />}
             >
               {analyzing
@@ -441,6 +450,7 @@ export default function ApplicationDetailsPage() {
                   ? (t("applications.reAnalyze") || "Re-analyze with AI")
                   : (t("applications.runAnalysis") || "Run AI Analysis")}
             </Button>
+            <AICostHint cost={cvCheckCost} />
           </div>
         </Card>
       </div>
@@ -493,7 +503,7 @@ export default function ApplicationDetailsPage() {
               <Button
                 variant="secondary"
                 onClick={() => handleRunAnalysis(true)}
-                disabled={analysisBusy}
+                disabled={analysisDisabled}
                 icon={<RefreshCw size={14} />}
               >
                 {analyzing ? (t("common.loading") || "Analyzing…") : (t("applications.refreshAnalysis") || "Refresh Analysis")}
@@ -520,7 +530,7 @@ export default function ApplicationDetailsPage() {
               <Button
                 variant="primary"
                 onClick={() => handleRunAnalysis(true)}
-                disabled={analysisBusy}
+                disabled={analysisDisabled}
                 icon={<Sparkles size={15} />}
               >
                 {t("applications.runAnalysis") || "Run AI Analysis"}
