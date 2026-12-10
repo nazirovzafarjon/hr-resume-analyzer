@@ -1,0 +1,70 @@
+# Direct dependencies of the backend image (API, Celery worker/beat, bot).
+#
+# Not installed directly: requirements.txt is the lock compiled from this file,
+# every package (transitive ones included) pinned with its sha256 hashes, and
+# the Dockerfile and CI install it with --require-hashes. To add or change a
+# dependency, edit this file and re-lock on the image's Python (README.md,
+# "Python dependencies"):
+#   pip-compile --generate-hashes --allow-unsafe --strip-extras requirements.in
+
+# Web framework
+fastapi
+uvicorn[standard]
+
+# HTTP client (Google OAuth token/userinfo exchange in app.services.google_auth,
+# and the Resend transactional-email REST API in app.services.email)
+httpx
+
+# Database
+sqlalchemy
+psycopg2-binary
+alembic
+
+# Configuration & validation
+pydantic
+pydantic-settings
+email-validator
+
+# Authentication & security
+# JWT signing/verification (HS256). Replaces python-jose, which is unmaintained
+# and pulls in the vulnerable `ecdsa` package (CVE-2024-23342).
+PyJWT
+# Fernet encryption of HR users' own AI provider keys (app.core.encryption)
+cryptography
+bcrypt
+python-multipart
+
+# Testing
+pytest
+pypdf2
+
+# PDF text and page rendering for vacancy requirement files (PDFium, run in a
+# capped separate process by app/services/document_reader.py)
+pypdfium2
+
+# Background task processing & caching (Celery + Redis)
+celery
+redis
+# Celery monitoring dashboard (the `flower` service in docker-compose.yml, port 5555)
+flower
+
+# PostgreSQL DBAPI driver
+psycopg[binary]
+
+# Export generation
+openpyxl
+reportlab
+python-docx
+# python-docx's XML parser. 6.2.1 (2026-11-29) shipped without Python 3.15
+# Linux wheels, so pip fell back to building it from source and failed (no
+# libxml2/libxslt headers in the image). Later releases are allowed again.
+lxml>=6.2.0,!=6.2.1
+
+# Observability & Monitoring (Phase 1 Production Foundation)
+prometheus-client
+sentry-sdk[fastapi]
+
+# Telegram bot process (python -m app.bot, the `bot` service in docker-compose)
+aiogram>=3.34.0,<4
+# IANA time zone data for zoneinfo (slim images ship without /usr/share/zoneinfo)
+tzdata
