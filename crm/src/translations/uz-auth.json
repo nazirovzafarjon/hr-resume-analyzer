@@ -14,6 +14,7 @@
     "loginSuccess": "Xush kelibsiz!",
     "registerSuccess": "Hisob muvaffaqiyatli yaratildi!",
     "invalidCredentials": "Noto'g'ri email yoki parol",
+    "tooManyAttempts": "Kirishga juda ko'p muvaffaqiyatsiz urinish bo'ldi. {minutes} daqiqadan keyin qayta urinib ko'ring.",
     "emailExists": "Bu email bilan hisob allaqachon mavjud",
     "passwordTooShort": "Parol kamida 8 belgidan iborat bo'lishi kerak",
     "passwordMismatch": "Parollar mos kelmayapti",

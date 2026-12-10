@@ -89,15 +89,17 @@ ROLE_NOT_AVAILABLE_MESSAGE = "This workspace is not available for your account."
 EMAIL_VERIFICATION_REQUIRED_MESSAGE = "Please verify your email to continue."
 
 # Resend throttling is applied to *every* address (known or not) so the response
-# cannot be used to enumerate accounts. Kept in-process, like the Contact form
-# limiter; back it with a shared store when the API is scaled out.
+# cannot be used to enumerate accounts. Shared by every worker through Redis
+# (app.core.rate_limit).
 _resend_cooldown = SlidingWindowLimiter(
     max_events=1,
     window_seconds=settings.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS,
+    name="hr-verify-resend-cooldown",
 )
 _resend_hourly = SlidingWindowLimiter(
     max_events=settings.EMAIL_VERIFICATION_MAX_PER_HOUR,
     window_seconds=60 * 60,
+    name="hr-verify-resend-hourly",
 )
 
 

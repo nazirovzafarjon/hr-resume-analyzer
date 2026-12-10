@@ -24,6 +24,11 @@ services:
   api:
     environment:
       <<: *public-url
+      # Take the tester's address from the edge's X-Forwarded-For (the edge
+      # sets it to the real client; see deploy/nginx-public/default.conf), so
+      # sign-in lockouts and other per-address limits apply per tester. The
+      # API port is bound to 127.0.0.1, so only the edge and this machine reach it.
+      FORWARDED_ALLOW_IPS: "*"
   worker-ai:
     environment:
       <<: *public-url

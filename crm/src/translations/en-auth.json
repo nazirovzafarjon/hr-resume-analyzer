@@ -14,6 +14,7 @@
     "loginSuccess": "Welcome back!",
     "registerSuccess": "Account created successfully!",
     "invalidCredentials": "Invalid email or password",
+    "tooManyAttempts": "Too many failed sign-in attempts. Try again in {minutes} min.",
     "emailExists": "An account with this email already exists",
     "passwordTooShort": "Password must be at least 8 characters",
     "passwordMismatch": "Passwords do not match",

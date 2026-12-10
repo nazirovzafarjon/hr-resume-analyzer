@@ -67,6 +67,10 @@ os.environ["TELEGRAM_BOT_USERNAME"] = ""
 os.environ["TELEGRAM_WEBHOOK_URL"] = ""
 os.environ["TELEGRAM_WEBHOOK_SECRET"] = ""
 os.environ["FRONTEND_BASE_URL"] = "http://localhost:5173"
+# Rate-limit windows stay in process, so parallel suites (other sessions, CI
+# jobs) sharing one Redis never count each other's requests. The Redis store
+# itself is exercised by tests/test_rate_limit.py with its own key names.
+os.environ["RATE_LIMIT_BACKEND"] = "memory"
 
 from app.core.celery_app import celery_app
 
@@ -83,6 +87,7 @@ from sqlalchemy import text
 from app.core.config import AI_PROVIDER_BASE_URLS
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import create_access_token, decode_access_token, hash_password
+from app.core.rate_limit import reset_all_limiters
 from app.core.token_registry import reset_registry
 from app.crud import email_verification as email_verification_crud
 from app.crud.user import create_user, get_user_by_email
@@ -141,7 +146,9 @@ def _reset_token_registry(_clean_tables):
     reset_registry()
     auth_service.reset_verification_throttle()
     candidate_auth_service.reset_verification_throttle()
+    reset_all_limiters()
     yield
+    reset_all_limiters()
     reset_registry()
     auth_service.reset_verification_throttle()
     candidate_auth_service.reset_verification_throttle()

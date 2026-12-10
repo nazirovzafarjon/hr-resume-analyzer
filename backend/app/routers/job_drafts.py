@@ -35,7 +35,7 @@ from app.schemas.job_draft import (
 router = APIRouter()
 
 SAVES_PER_MINUTE = 30
-_save_limiter = SlidingWindowLimiter(max_events=SAVES_PER_MINUTE, window_seconds=60)
+_save_limiter = SlidingWindowLimiter(max_events=SAVES_PER_MINUTE, window_seconds=60, name="job-draft-save")
 
 
 def reset_rate_limits() -> None:

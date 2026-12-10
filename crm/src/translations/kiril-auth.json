@@ -14,6 +14,7 @@
     "loginSuccess": "Хуш келибсиз!",
     "registerSuccess": "Ҳисоб муваффақиятли яратилди!",
     "invalidCredentials": "Нотўғри email ёки парол",
+    "tooManyAttempts": "Киришга жуда кўп муваффақиятсиз уриниш бўлди. {minutes} дақиқадан кейин қайта уриниб кўринг.",
     "emailExists": "Бу email билан ҳисоб аллақачон мавжуд",
     "passwordTooShort": "Парол камида 8 белгидан иборат бўлиши керак",
     "passwordMismatch": "Пароллар мос келмаяпти",

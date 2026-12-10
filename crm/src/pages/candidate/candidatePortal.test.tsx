@@ -180,6 +180,18 @@ describe("Candidate sign-in", () => {
     expect(await screen.findByText("Incorrect email or password.")).toBeTruthy();
     expect(getCandidateToken()).toBeNull();
   });
+
+  it("tells a locked-out visitor how long to wait", async () => {
+    mocked.loginCandidate.mockRejectedValue(new ApiError(429, "Too many", undefined, 600));
+    render(<CandidateLoginPage />, "/candidate/login");
+    fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "jane@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "wrong" } });
+    fireEvent.submit(screen.getByLabelText("Email").closest("form")!);
+    expect(
+      await screen.findByText("Too many failed sign-in attempts. Try again in 10 min."),
+    ).toBeTruthy();
+    expect(getCandidateToken()).toBeNull();
+  });
 });
 
 describe("Candidate registration", () => {
