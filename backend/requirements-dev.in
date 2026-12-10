@@ -1,0 +1,7 @@
+# Tools CI runs on the backend but the image does not ship (lint, test timeouts).
+# Locked to requirements-dev.txt the same way as requirements.in, and
+# constrained by the runtime lock so shared packages keep one version.
+-c requirements.txt
+
+ruff
+pytest-timeout

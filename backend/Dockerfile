@@ -28,13 +28,18 @@ RUN groupadd -g 10001 appuser && \
 
 WORKDIR /app
 
-# Install Python dependencies first for efficient layer caching
+# Install Python dependencies first for efficient layer caching.
+# requirements.txt is the hashed lock compiled from requirements.in: every
+# package, transitive ones included, at an exact version with its sha256, so
+# each build installs the same files and a tampered or swapped download
+# (index compromise, a new malicious transitive release) fails the build.
 COPY requirements.txt .
 # pip is only needed to install the dependencies: a running API, worker, beat
 # or bot never calls it. Removing it leaves no package manager in the runtime
 # image, and with it the copies pip vendors for itself (urllib3, msgpack,
 # pkg_resources), which were the image's only Python vulnerabilities.
-RUN pip install --no-cache-dir -r requirements.txt \
+RUN pip install --no-cache-dir --require-hashes --no-deps -r requirements.txt \
+    && pip check \
     && pip uninstall -y pip
 
 # Create persistent upload directory with appropriate ownership
