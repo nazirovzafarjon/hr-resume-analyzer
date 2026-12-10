@@ -185,9 +185,7 @@ export default function Sidebar({
       >
         <div className="sidebar-brand">
           <NavLink to={homePath} className="sidebar-brand-link">
-            <BrandMark
-              className={`sidebar-brand-mark${isAdminShell ? " brand-mark--admin" : ""}`}
-            />
+            <BrandMark className="sidebar-brand-mark" />
             <span className="sidebar-brand-text">
               <BrandName className="sidebar-brand-name" />
               <span className="sidebar-brand-tag">
