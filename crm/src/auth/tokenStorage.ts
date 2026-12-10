@@ -1,5 +1,11 @@
 /**
- * Thin localStorage wrapper for the JWT pair.
+ * Thin localStorage wrapper for the access JWT.
+ *
+ * The refresh token is NOT kept here: the API delivers it as an HttpOnly
+ * cookie that page scripts cannot read (backend app/core/refresh_cookie.py,
+ * services/apiClient.ts), so an XSS cannot steal a long-lived credential.
+ * The refresh-token helpers below only carry a token stored by an older
+ * version through its last use; saving a new session removes it.
  *
  * Kept as plain functions (not React state) so the non-React API client can
  * read, rotate and clear the tokens without depending on the auth context. The
@@ -89,9 +95,14 @@ export function getCandidateRefreshToken(): string | null {
   return window.localStorage.getItem(CANDIDATE_REFRESH_TOKEN_KEY);
 }
 
-export function saveCandidateTokens(accessToken: string, refreshToken: string): void {
+/** Persist a candidate session; `refreshToken` is null when it went into the cookie. */
+export function saveCandidateTokens(accessToken: string, refreshToken?: string | null): void {
   window.localStorage.setItem(CANDIDATE_TOKEN_KEY, accessToken);
-  window.localStorage.setItem(CANDIDATE_REFRESH_TOKEN_KEY, refreshToken);
+  if (refreshToken) {
+    window.localStorage.setItem(CANDIDATE_REFRESH_TOKEN_KEY, refreshToken);
+  } else {
+    window.localStorage.removeItem(CANDIDATE_REFRESH_TOKEN_KEY);
+  }
 }
 
 export function clearCandidateTokens(): void {

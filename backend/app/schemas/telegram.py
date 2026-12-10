@@ -41,5 +41,6 @@ class TelegramWebAppSession(BaseModel):
 
     kind: TelegramAccountKind
     access_token: str
-    refresh_token: str
+    # null when it was delivered as an HttpOnly cookie (app.core.refresh_cookie).
+    refresh_token: str | None = None
     token_type: str = "bearer"

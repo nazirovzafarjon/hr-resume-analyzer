@@ -53,7 +53,9 @@ class CandidateLoginRequest(BaseModel):
 
 
 class CandidateRefreshRequest(BaseModel):
-    refresh_token: str = Field(min_length=1)
+    # Left out when the browser holds it in the HttpOnly cookie
+    # (app.core.refresh_cookie).
+    refresh_token: str | None = Field(default=None, min_length=1)
 
 
 class CandidateLogoutRequest(BaseModel):
@@ -76,7 +78,8 @@ class CandidatePasswordChange(BaseModel):
 
 class CandidateTokens(BaseModel):
     access_token: str
-    refresh_token: str
+    # null when it was delivered as an HttpOnly cookie (app.core.refresh_cookie).
+    refresh_token: str | None = None
     token_type: str = "bearer"
 
 

@@ -37,6 +37,7 @@ from jwt import InvalidTokenError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core import refresh_cookie
 from app.core.database import get_db
 from app.core.security import TOKEN_PURPOSE_CANDIDATE_ACCESS, decode_token_for_purpose
 from app.crud import candidate_account as candidate_crud
@@ -197,27 +198,40 @@ def resend_verification(payload: CandidateForgotPasswordRequest, db: Session = D
 
 
 @router.post("/auth/refresh", response_model=CandidateTokens)
-def refresh(payload: CandidateRefreshRequest, db: Session = Depends(get_db)) -> CandidateTokens:
-    """Exchange a candidate refresh token for a new pair (single use)."""
+def refresh(
+    request: Request,
+    payload: CandidateRefreshRequest | None = None,
+    db: Session = Depends(get_db),
+) -> CandidateTokens:
+    """Exchange a candidate refresh token (body or HttpOnly cookie) for a new pair (single use)."""
+    refresh_token = refresh_cookie.presented_refresh_token(
+        request, payload.refresh_token if payload else None, refresh_cookie.CANDIDATE
+    )
     try:
-        return candidate_auth.refresh(db, payload.refresh_token)
+        if not refresh_token:
+            raise candidate_auth.CandidateAuthError("Invalid or expired refresh token")
+        return candidate_auth.refresh(db, refresh_token)
     except candidate_auth.CandidateAuthError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
 
 
 @router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(
+    request: Request,
     payload: CandidateLogoutRequest | None = None,
     db: Session = Depends(get_db),
     candidate: CandidateAccount = Depends(get_current_candidate),
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
 ) -> None:
-    """Revoke the current access token (and the refresh token when sent)."""
+    """Revoke the current access token (and the refresh token: body or HttpOnly cookie)."""
     try:
         access_payload = decode_token_for_purpose(credentials.credentials, TOKEN_PURPOSE_CANDIDATE_ACCESS)
     except (InvalidTokenError, AttributeError):  # already validated by the dependency
         return None
-    candidate_auth.logout(db, access_payload, payload.refresh_token if payload else None)
+    refresh_token = refresh_cookie.presented_refresh_token(
+        request, payload.refresh_token if payload else None, refresh_cookie.CANDIDATE
+    )
+    candidate_auth.logout(db, access_payload, refresh_token)
     return None
 
 
