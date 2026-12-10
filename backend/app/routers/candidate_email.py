@@ -37,7 +37,9 @@ webhook_router = APIRouter()
 #: Link requests per client address per minute (tokens are unguessable; this
 #: only keeps a scraper or a stuck client from hammering the database).
 LINK_REQUESTS_PER_MINUTE = 30
-_link_limiter = SlidingWindowLimiter(max_events=LINK_REQUESTS_PER_MINUTE, window_seconds=60)
+_link_limiter = SlidingWindowLimiter(
+    max_events=LINK_REQUESTS_PER_MINUTE, window_seconds=60, name="candidate-email-link"
+)
 #: Largest webhook body accepted (Resend events are a few KB).
 MAX_WEBHOOK_BODY_BYTES = 256 * 1024
 

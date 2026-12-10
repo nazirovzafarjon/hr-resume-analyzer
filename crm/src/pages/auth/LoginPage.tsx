@@ -12,7 +12,7 @@ import { isValidEmail } from "../../utils/validate";
 import { login } from "../../services/authService";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../contexts/LanguageContext";
-import { ApiError, getErrorMessage } from "../../utils/apiError";
+import { ApiError, getErrorMessage, retryAfterMinutes } from "../../utils/apiError";
 
 type FormErrors = {
   email?: string;
@@ -75,7 +75,9 @@ export default function LoginPage() {
         navigate("/verify-email", { state: { email: email.trim() } });
         return;
       }
-      if (error instanceof ApiError && error.status === 401) {
+      if (error instanceof ApiError && error.status === 429) {
+        setServerError(t("auth.tooManyAttempts", { minutes: retryAfterMinutes(error) }));
+      } else if (error instanceof ApiError && error.status === 401) {
         setServerError(t("auth.invalidCredentials") || "Invalid email or password.");
       } else {
         setServerError(getErrorMessage(error));

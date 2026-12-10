@@ -1315,6 +1315,13 @@ New HR and candidate registrations undergo two-phase verification:
 3. Verification (`POST /api/auth/verify-email`) verifies the hash, moves the user into `users`, marks `is_email_verified = True`, and issues session tokens.
 4. Resend requests enforce cooldowns (`EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS = 60s`) and hourly limits (`EMAIL_VERIFICATION_MAX_PER_HOUR = 5`).
 
+### Sign-in Brute-Force Protection & Rate Limits
+- **Account lockout**: `LOGIN_MAX_FAILURES_PER_ACCOUNT` (5) wrong passwords for one email within `LOGIN_FAILURE_WINDOW_SECONDS` (15 min) lock that email on `POST /api/auth/login` and `POST /api/candidate/auth/login` (HR and candidate accounts are counted separately). Unknown emails are locked exactly like real ones, so the answer never reveals whether an account exists; the email is kept only as a SHA-256 hash.
+- **Address lockout**: `LOGIN_MAX_FAILURES_PER_IP` (30) wrong passwords from one address across any emails lock that address (password spraying, credential stuffing).
+- A locked request gets **429 with `Retry-After`** before the password is checked (no bcrypt work). Locks expire on their own, so nobody can lock a victim out permanently; a correct password clears the account's count.
+- **Shared limits**: every limiter (sign-in, verification resends, Contact form, CV uploads, support messages, ...) lives in Redis (`RATE_LIMIT_BACKEND=redis`), so all uvicorn workers and API containers share one count and a restart does not reset it. If Redis does not answer within 0.5 s the limiter falls back to per-worker counting for 30 s and logs a warning; it never fails open.
+- **Edge cap**: production nginx also allows each address 10 sign-in requests per minute (burst 10) before the API is reached.
+
 ---
 
 ## External Integrations

@@ -58,7 +58,7 @@ router = APIRouter()
 #: Requirement files read per HR user per minute (each may run OCR).
 REQUIREMENT_FILES_PER_MINUTE = 10
 _requirement_file_limiter = SlidingWindowLimiter(
-    max_events=REQUIREMENT_FILES_PER_MINUTE, window_seconds=60
+    max_events=REQUIREMENT_FILES_PER_MINUTE, window_seconds=60, name="job-requirement-file"
 )
 
 

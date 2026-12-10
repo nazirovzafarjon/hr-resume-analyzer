@@ -49,6 +49,7 @@ from app.services.ai import provider as ai_provider_service
 from app.services import auth as auth_service
 from app.services import audit
 from app.services import email_verification as email_verification_service
+from app.services import login_throttle
 from app.services import profile as profile_service
 from app.services.audit import AuditAction, AuditContext, AuditResource
 from app.services.google_auth import GoogleAuthError
@@ -120,13 +121,28 @@ def login(
     db: Session = Depends(get_db),
     audit_ctx: AuditContext = Depends(get_audit_context),
 ) -> Token:
-    """Authenticate credentials and return an access token."""
+    """Authenticate credentials and return an access token.
+
+    Repeated wrong passwords lock the email and the client address for a while
+    (429 with Retry-After; see app.services.login_throttle).
+    """
+    email = str(payload.email)
+    try:
+        login_throttle.ensure_allowed(login_throttle.HR, email, audit_ctx.ip_address)
+    except login_throttle.LoginThrottledError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.message,
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
     user = auth_service.authenticate_user(db, payload.email, payload.password)
     if user is None:
+        login_throttle.record_failure(login_throttle.HR, email, audit_ctx.ip_address)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
         )
+    login_throttle.record_success(login_throttle.HR, email)
     # An unverified account must confirm its email before it can enter the HR
     # panel; the frontend redirects to the verification screen.
     if not user.is_email_verified:
