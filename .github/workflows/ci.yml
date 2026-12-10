@@ -154,6 +154,11 @@ jobs:
           cd crm
           npm run build
 
+      # The Content-Security-Policy (crm/nginx.conf) runs no inline script, so
+      # one in the built HTML would simply not run in production.
+      - name: Check the build has no inline scripts (CSP)
+        run: sh .github/scripts/check-no-inline-scripts.sh crm/dist
+
   landing-ci:
     name: Landing Frontend CI (Typecheck & Build)
     runs-on: ubuntu-latest
@@ -261,7 +266,11 @@ jobs:
           curl -sI http://localhost:8080/og-image.png | grep -qi '^x-content-type-options: nosniff'
           curl -sI http://localhost:8080/sitemap.xml | grep -qi '^cache-control: public, max-age=3600'
           curl -sI http://localhost:8080/ru/ | grep -qi '^x-frame-options: SAMEORIGIN'
+          check /boot.js 200
+          # Strict script policy on pages: own origin only, never inline.
+          curl -sI http://localhost:8080/ru/ | grep -i '^content-security-policy:' | grep -q "script-src 'self';"
           docker rm -f landing-nginx
+          sh ../.github/scripts/check-no-inline-scripts.sh dist
 
   deploy-config:
     name: Production config (compose, nginx)

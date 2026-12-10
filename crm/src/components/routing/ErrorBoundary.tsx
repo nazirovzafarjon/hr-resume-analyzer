@@ -16,7 +16,7 @@ const LANGUAGE_STORAGE_KEY = "resume-analyzer-language";
  * LanguageProvider) on purpose, so it can still catch a provider that itself
  * throws during mount. That means it cannot call useLanguage() — instead it
  * reads the persisted language preference directly from localStorage, the
- * same technique index.html's inline theme/language bootstrap script uses.
+ * same technique the theme/language bootstrap (public/theme-boot.js) uses.
  */
 const COPY: Record<string, { title: string; message: string; reload: string }> = {
   en: {
