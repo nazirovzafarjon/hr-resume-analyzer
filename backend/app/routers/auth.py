@@ -3,7 +3,7 @@
 Register, login, logout, forgot/reset password.
 """
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 import logging
@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.errors import EmailVerificationRequiredError
+from app.core import refresh_cookie
 from app.dependencies.audit import get_audit_context
 from app.core.roles import available_roles
 from app.dependencies.auth import CurrentSession, get_current_session, get_current_user
@@ -206,6 +207,7 @@ async def google_login(
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(
+    request: Request,
     payload: LogoutRequest | None = Body(default=None),
     db: Session = Depends(get_db),
     session: CurrentSession = Depends(get_current_session),
@@ -213,13 +215,16 @@ def logout(
 ) -> None:
     """End the session.
 
-    The presented access token is revoked (and the refresh token, when sent
-    in the body), so the session and its workspace cannot be resumed; the
+    The presented access token is revoked (and the refresh token, from the
+    body or the HttpOnly cookie), so the session and its workspace cannot be resumed; the
     client discards both. Signing in again starts over, including the
     workspace choice for accounts that have several.
     """
     current_user = session.user
-    auth_service.logout(current_user, session.payload, payload.refresh_token if payload else None)
+    refresh_token = refresh_cookie.presented_refresh_token(
+        request, payload.refresh_token if payload else None, refresh_cookie.HR
+    )
+    auth_service.logout(current_user, session.payload, refresh_token)
     audit.record(
         db,
         AuditAction.LOGOUT,
@@ -383,14 +388,26 @@ def skip_reset(
 
 
 @router.post("/refresh", response_model=Token)
-def refresh(payload: RefreshTokenRequest, db: Session = Depends(get_db)) -> Token:
+def refresh(
+    request: Request,
+    payload: RefreshTokenRequest | None = Body(default=None),
+    db: Session = Depends(get_db),
+) -> Token:
     """Exchange a refresh token for a new access/refresh pair.
+
+    The token comes from the body or, for the CRM, from the HttpOnly cookie
+    (app.core.refresh_cookie), which then also receives the new one.
 
     The presented refresh token is single-use; replaying it fails with a 401,
     which the API client answers by sending the user back to the login page.
     """
+    refresh_token = refresh_cookie.presented_refresh_token(
+        request, payload.refresh_token if payload else None, refresh_cookie.HR
+    )
     try:
-        return auth_service.refresh_access_token(db, payload.refresh_token)
+        if not refresh_token:
+            raise ValueError("Invalid or expired refresh token")
+        return auth_service.refresh_access_token(db, refresh_token)
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

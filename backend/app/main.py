@@ -22,6 +22,7 @@ from app.core.celery_app import check_celery_broker_health
 from app.core.config import settings
 from app.core.database import SessionLocal, engine
 from app.core.errors import EMAIL_VERIFICATION_REQUIRED, EmailVerificationRequiredError
+from app.core.refresh_cookie import RefreshCookieMiddleware
 from app.core.logging_config import configure_logging
 from app.core.metrics import PrometheusMiddleware, metrics_endpoint_response
 from app.core.migrations import prepare_schema
@@ -301,6 +302,9 @@ def create_app() -> FastAPI:
         for origin in settings.BACKEND_CORS_ORIGINS.split(",")
         if origin.strip()
     ]
+    # Inside CORS (added before it), so its Set-Cookie rides on responses
+    # that still get the CORS headers. See app.core.refresh_cookie.
+    app.add_middleware(RefreshCookieMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cors_origins,

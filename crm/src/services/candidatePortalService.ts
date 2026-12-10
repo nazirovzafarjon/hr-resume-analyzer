@@ -39,10 +39,11 @@ export function loginCandidateWithGoogle(code: string, redirectUri?: string): Pr
 }
 
 /** POST /api/candidate/auth/refresh — rotate the candidate refresh token. */
-export function refreshCandidateTokens(refreshToken: string): Promise<CandidateTokens> {
+export function refreshCandidateTokens(refreshToken?: string | null): Promise<CandidateTokens> {
   return apiRequest("/candidate/auth/refresh", {
     method: "POST",
-    body: { refresh_token: refreshToken },
+    // Without a token in hand the HttpOnly cookie carries it.
+    body: refreshToken ? { refresh_token: refreshToken } : {},
   });
 }
 
@@ -63,7 +64,7 @@ export function logoutCandidate(refreshToken: string | null): Promise<void> {
   return apiRequest("/candidate/auth/logout", {
     ...candidate,
     method: "POST",
-    body: { refresh_token: refreshToken },
+    body: refreshToken ? { refresh_token: refreshToken } : undefined,
   });
 }
 

@@ -8,6 +8,7 @@ import {
   resendCandidateVerification,
   verifyCandidateEmail,
 } from "../../../services/candidatePortalService";
+import { ApiError } from "../../../utils/apiError";
 
 /**
  * /candidate/verify-email — the email-verification gate for the Candidate
@@ -36,9 +37,15 @@ export default function CandidateVerifyEmailPage() {
     // Rotating the refresh token re-reads the account: the new access token
     // carries the current verification claim (the /profile endpoint is gated
     // while unverified, so it cannot be used for this check).
-    const refresh = getCandidateRefreshToken();
-    if (!refresh) return null;
-    const tokens = await refreshCandidateTokens(refresh);
+    let tokens;
+    try {
+      // The HttpOnly cookie carries the refresh token (a stored one only
+      // remains from a session signed in before the cookie).
+      tokens = await refreshCandidateTokens(getCandidateRefreshToken());
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) return null;
+      throw error;
+    }
     if (!emailVerifiedFromToken(tokens.access_token)) return null;
     signIn(tokens);
     return CANDIDATE_HOME;

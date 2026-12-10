@@ -117,6 +117,56 @@ describe("token refresh in the API client", () => {
   });
 });
 
+describe("refresh token in an HttpOnly cookie", () => {
+  function recordInits() {
+    const inits: { url: string; init: RequestInit }[] = [];
+    const replies: Reply[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        inits.push({ url, init });
+        const [status, body] = replies.shift() ?? [500, {}];
+        return new Response(JSON.stringify(body), { status });
+      }),
+    );
+    return { inits, replies };
+  }
+
+  it("asks for the cookie on every request and lets the browser send it", async () => {
+    const { inits, replies } = recordInits();
+    replies.push([200, {}]);
+    await apiRequest("/auth/me", { auth: true });
+    expect(inits[0].init.credentials).toBe("include");
+    expect((inits[0].init.headers as Record<string, string>)["X-Refresh-Token-Transport"]).toBe("cookie");
+  });
+
+  it("refreshes from the cookie without sending a token from page storage", async () => {
+    saveTokens("old-access", null);
+    const { inits, replies } = recordInits();
+    replies.push([401, {}], [200, { access_token: "new-access", refresh_token: null }], [200, { ok: true }]);
+
+    await expect(apiRequest("/jobs", { auth: true })).resolves.toEqual({ ok: true });
+
+    const refresh = inits[1];
+    expect(refresh.url).toMatch(/\/auth\/refresh$/);
+    expect(refresh.init.credentials).toBe("include");
+    expect(JSON.parse(refresh.init.body as string)).toEqual({});
+    expect(getToken()).toBe("new-access");
+    expect(getRefreshToken()).toBeNull();
+  });
+
+  it("spends a refresh token left in storage once, then keeps only the cookie", async () => {
+    saveTokens("old-access", "legacy-refresh");
+    const { inits, replies } = recordInits();
+    replies.push([401, {}], [200, { access_token: "new-access", refresh_token: null }], [200, { ok: true }]);
+
+    await apiRequest("/jobs", { auth: true });
+
+    expect(JSON.parse(inits[1].init.body as string)).toEqual({ refresh_token: "legacy-refresh" });
+    expect(getRefreshToken()).toBeNull();
+  });
+});
+
 describe("global loading activity", () => {
   /** A fetch that stays pending until the test settles it. */
   function pendingFetch() {
