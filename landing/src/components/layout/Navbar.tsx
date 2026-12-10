@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Menu as MenuIcon, X } from "lucide-react";
 import Logo from "../ui/Logo";
-import ThemeMenu from "../ui/ThemeMenu";
+import ThemeToggle from "../ui/ThemeToggle";
 import LanguageMenu from "../ui/LanguageMenu";
 import { useI18n } from "../../i18n";
 import { appLinks } from "../../lib/config";
@@ -17,8 +17,9 @@ const DESKTOP_QUERY = "(min-width: 1200px)";
  *
  * Visitors with a CRM session see "Open workspace" instead of the log in /
  * sign up pair; the CRM itself re-validates the session on arrival. The
- * "Candidate portal" entry is always there: candidates often arrive through a
- * company's application link and need an obvious way back to their portal.
+ * candidate portal is deliberately not in the bar: next to "Log in" it made
+ * first-time visitors unsure which door was theirs. Candidates reach it from
+ * the "For candidates" section, the final call to action and the footer.
  */
 export default function Navbar() {
   const { t, homeHref } = useI18n();
@@ -82,10 +83,7 @@ export default function Navbar() {
 
         <div className="navbar-actions">
           <LanguageMenu />
-          <ThemeMenu />
-          <a className="btn btn--ghost" href={appLinks.candidateLogin}>
-            {t.nav.candidatePortal}
-          </a>
+          <ThemeToggle />
           {signedIn ? (
             <a className="btn" href={appLinks.workspace}>
               {t.nav.openWorkspace}
@@ -131,12 +129,9 @@ export default function Navbar() {
           </nav>
           <div className="mobile-menu-prefs">
             <LanguageMenu align="start" />
-            <ThemeMenu align="start" />
+            <ThemeToggle />
           </div>
           <div className="mobile-menu-cta">
-            <a className="btn btn--secondary btn--lg" href={appLinks.candidateLogin}>
-              {t.nav.candidatePortal}
-            </a>
             {signedIn ? (
               <a className="btn btn--lg" href={appLinks.workspace}>
                 {t.nav.openWorkspace}

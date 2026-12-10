@@ -279,10 +279,58 @@ figure {
   color: var(--color-text);
 }
 
-.icon-button--text {
+/* Language selector: `[flag] UZ ⌄`, the same trigger as the CRM header. */
+.language-selector-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
   font-size: var(--text-sm);
   font-weight: var(--font-semibold);
+  white-space: nowrap;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.language-selector-trigger:hover,
+.language-selector-trigger[aria-expanded="true"] {
+  background-color: var(--color-surface-sunken);
+  color: var(--color-text);
+}
+
+.language-selector-trigger > svg {
+  flex-shrink: 0;
+}
+
+/* SVG flag (LanguageFlag): one 3:2 box for every language. */
+.language-flag {
+  display: block;
+  flex-shrink: 0;
+  width: 21px;
+  height: 14px;
+  border-radius: 2px;
+  /* A hairline keeps white bands visible on light and dark surfaces. */
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+
+.language-selector-trigger .language-flag {
+  margin-right: var(--space-2xs);
+}
+
+.language-selector-code {
+  /* UZ, ЎЗ, RU and EN keep the trigger the same width. */
+  min-width: 2.4ch;
   letter-spacing: var(--tracking-wide);
+}
+
+.language-selector-caret {
+  color: var(--color-text-muted);
 }
 
 /* ---------------------------------------------------------------------------
