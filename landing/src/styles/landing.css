@@ -134,7 +134,8 @@
   padding-block: var(--space-lg);
 }
 
-.mobile-menu-prefs .icon-button {
+.mobile-menu-prefs .icon-button,
+.mobile-menu-prefs .language-selector-trigger {
   border-color: var(--color-border);
   height: 40px;
   min-width: 40px;
@@ -1650,6 +1651,30 @@
   margin-top: var(--space-lg);
   color: var(--color-text-muted);
   font-size: var(--text-lg);
+}
+
+/* "Start hiring" + "Log in" share one frame so the company path reads as one
+   choice; the candidate link next to it stays a separate door. */
+.cta-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-sm);
+  padding: 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: calc(var(--radius-md) + 6px);
+  background: color-mix(in srgb, var(--color-surface-sunken) 70%, transparent);
+}
+
+/* Keep the lone candidate button at its own height beside the taller frame. */
+.final-cta .hero-actions {
+  align-items: center;
+}
+
+@media (max-width: 479px) {
+  .cta-group {
+    flex: 1 1 100%;
+  }
 }
 
 /* ---------------------------------------------------------------------------
