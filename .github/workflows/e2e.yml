@@ -1,0 +1,74 @@
+name: End-to-end tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Same policy as CI: one run per pull request, every main commit on its own.
+concurrency:
+  group: e2e-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  hiring-flow:
+    name: E2E (Playwright, hiring flow)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Read runtime versions from the Dockerfiles
+        id: versions
+        run: sh .github/scripts/runtime-versions.sh
+
+      # The real API, Celery worker and CRM images (built from this commit),
+      # with the AI provider and Resend replaced by e2e/mock-services and no
+      # outside DNS for the backend (see e2e/docker-compose.yml).
+      - name: Build and start the E2E stack
+        run: docker compose -f e2e/docker-compose.yml up -d --build --wait --wait-timeout 300
+
+      - name: Set up Node.js (version of crm/Dockerfile)
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ steps.versions.outputs.crm_node }}
+          cache: 'npm'
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install Playwright and Chromium
+        working-directory: e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Typecheck the tests
+        working-directory: e2e
+        run: npm run typecheck
+
+      - name: Run the end-to-end tests
+        working-directory: e2e
+        run: npx playwright test
+
+      - name: Stack logs (on failure)
+        if: failure()
+        run: docker compose -f e2e/docker-compose.yml logs --no-color --tail=300 > e2e-stack.log; tail -n 200 e2e-stack.log
+
+      - name: Upload the report, traces and logs (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+            e2e-stack.log
+          retention-days: 7
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f e2e/docker-compose.yml down -v

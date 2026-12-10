@@ -1,0 +1,134 @@
+# End-to-end test stack: the real API, Celery worker and CRM images, behind one
+# nginx origin, with the AI provider and Resend replaced by mock-services.
+#
+#   docker compose -f e2e/docker-compose.yml up -d --build --wait
+#   (cd e2e && npm ci && npx playwright install --with-deps chromium && npx playwright test)
+#   docker compose -f e2e/docker-compose.yml down -v
+#
+# Its own compose project and no fixed container names, so it runs next to the
+# development stack. Nothing here is fit for production: throwaway secrets, a
+# mock AI that accepts any key, and a mail catcher instead of Resend.
+name: yollab-e2e
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql://postgres:postgres@postgres:5432/yollab_e2e
+  REDIS_URL: redis://redis:6379/0
+  CELERY_BROKER_URL: redis://redis:6379/0
+  CELERY_RESULT_BACKEND: redis://redis:6379/1
+  UPLOAD_DIR: /app/uploads
+  APP_ENV_FILE: ""
+  SECRET_KEY: e2e-test-secret-key-not-for-any-real-deployment-0123456789
+  FRONTEND_BASE_URL: http://localhost:${E2E_PORT:-8095}
+  BACKEND_CORS_ORIGINS: http://localhost:${E2E_PORT:-8095}
+  # Platform AI provider -> the mock (OpenAI-compatible API).
+  AI_PROVIDER: openai
+  AI_BASE_URL: http://mock:8080/v1
+  AI_API_KEY: e2e-mock-key
+  AI_MODEL: e2e-model
+  AI_MAX_RETRIES: "0"
+  REQUIRE_USER_AI_CONFIG: "false"
+  # Transactional email -> the mail catcher.
+  RESEND_API_KEY: e2e-mock-key
+  RESEND_API_URL: http://mock:8080/emails
+  EMAIL_FROM: YolLab E2E <e2e@example.com>
+  EMAIL_MAX_RETRIES: "0"
+
+# Hermetic: the backend resolves only compose service names (Docker's embedded
+# DNS); every outside lookup fails, so nothing can reach a real AI provider or
+# Resend, and email-domain checks answer "unknown" instead of depending on the
+# internet.
+x-no-outside-dns: &no-outside-dns
+  dns: [127.0.0.1]
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: yollab_e2e
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d yollab_e2e"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mock:
+    image: python:3.15-slim
+    command: ["python", "-u", "/srv/server.py"]
+    volumes:
+      - ./mock-services/server.py:/srv/server.py:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ../backend
+    <<: *no-outside-dns
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      mock: { condition: service_healthy }
+    environment:
+      <<: *backend-env
+    volumes:
+      - uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health/liveness"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  worker:
+    build: ../backend
+    <<: *no-outside-dns
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      <<: *backend-env
+    volumes:
+      - uploads:/app/uploads
+    command: ["celery", "-A", "app.core.celery_app", "worker", "-Q", "ai_analysis,batch_analysis,notifications,exports,default", "-c", "2", "-l", "info"]
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10"]
+      interval: 10s
+      timeout: 15s
+      retries: 12
+
+  crm:
+    build:
+      context: ../crm
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_LANDING_URL: http://localhost:${E2E_PORT:-8095}
+
+  edge:
+    image: nginx:1.31-alpine
+    depends_on:
+      api: { condition: service_healthy }
+      crm: { condition: service_healthy }
+      worker: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${E2E_PORT:-8095}:80"
+    volumes:
+      - ./edge.conf:/etc/nginx/conf.d/default.conf:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  uploads:

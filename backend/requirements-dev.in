@@ -5,3 +5,5 @@
 
 ruff
 pytest-timeout
+# Coverage measurement and the CI threshold (pyproject.toml [tool.coverage])
+pytest-cov

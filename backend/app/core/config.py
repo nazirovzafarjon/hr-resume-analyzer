@@ -79,6 +79,10 @@ class Settings(BaseSettings):
     # stays fully usable in development: reset links are written to the server
     # log instead of being emailed.
     RESEND_API_KEY: str = ""
+    # Resend send-email endpoint. Only the end-to-end test stack changes it
+    # (e2e/docker-compose.yml points it at a local mail catcher); production
+    # keeps the default.
+    RESEND_API_URL: str = "https://api.resend.com/emails"
     # Verified from-address. The `onboarding@resend.dev` sandbox sender ships
     # with every Resend account but may only deliver to the address the account
     # was registered with; use a verified custom domain for real users.
