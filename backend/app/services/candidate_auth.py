@@ -60,6 +60,7 @@ EMAIL_VERIFICATION_SENT_MESSAGE = (
 _resend_limiter = SlidingWindowLimiter(
     max_events=1,
     window_seconds=settings.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS,
+    name="candidate-verify-resend",
 )
 
 

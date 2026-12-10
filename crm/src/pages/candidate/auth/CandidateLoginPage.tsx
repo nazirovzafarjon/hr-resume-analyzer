@@ -12,7 +12,7 @@ import { safeNext } from "../../../components/candidate/safeNext";
 import { useCandidateAuth } from "../../../context/CandidateAuthContext";
 import { useLanguage } from "../../../contexts/LanguageContext";
 import { loginCandidate } from "../../../services/candidatePortalService";
-import { ApiError, getErrorMessage } from "../../../utils/apiError";
+import { ApiError, getErrorMessage, retryAfterMinutes } from "../../../utils/apiError";
 import { isValidEmail } from "../../../utils/validate";
 
 /** /candidate/login — Candidate Portal sign-in (separate from the HR login). */
@@ -53,9 +53,13 @@ export default function CandidateLoginPage() {
       }
       navigate(safeNext(next), { replace: true });
     } catch (error) {
-      setServerError(
-        error instanceof ApiError && error.status === 401 ? error.message : getErrorMessage(error),
-      );
+      if (error instanceof ApiError && error.status === 429) {
+        setServerError(t("auth.tooManyAttempts", { minutes: retryAfterMinutes(error) }));
+      } else {
+        setServerError(
+          error instanceof ApiError && error.status === 401 ? error.message : getErrorMessage(error),
+        );
+      }
     } finally {
       setLoading(false);
     }

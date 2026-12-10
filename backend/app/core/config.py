@@ -5,7 +5,7 @@ or real environment variables.
 """
 
 import os
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlparse
 
 from pydantic import Field, field_validator
@@ -58,6 +58,18 @@ class Settings(BaseSettings):
     EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS: int = 60
     # Maximum verification codes that may be issued for one address per hour.
     EMAIL_VERIFICATION_MAX_PER_HOUR: int = 5
+    # Where rate-limit windows live (app.core.rate_limit): "redis" shares them
+    # across every worker and instance (falls back to per-worker counting while
+    # Redis is down); "memory" keeps them in process (tests, single process).
+    RATE_LIMIT_BACKEND: Literal["redis", "memory"] = "redis"
+    # Password sign-in brute-force guard (HR panel and candidate portal; see
+    # app.services.login_throttle). Wrong passwords for one email within the
+    # window lock that email (known or not, so nothing is enumerated); wrong
+    # passwords from one IP across any emails lock that IP. Both answer 429
+    # with Retry-After and unlock by themselves once the window passes.
+    LOGIN_MAX_FAILURES_PER_ACCOUNT: int = Field(default=5, ge=1)
+    LOGIN_MAX_FAILURES_PER_IP: int = Field(default=30, ge=1)
+    LOGIN_FAILURE_WINDOW_SECONDS: int = Field(default=15 * 60, ge=1)
     # Base URL of the frontend, used to build the absolute reset link that is
     # emailed to the user (e.g. http://localhost:5173/reset-password?token=...).
     FRONTEND_BASE_URL: str = "http://localhost:5173"
