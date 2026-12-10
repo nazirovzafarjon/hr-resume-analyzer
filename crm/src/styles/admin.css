@@ -4,15 +4,9 @@
    adds the few patterns the admin pages need on top.
    ------------------------------------------------------------------------ */
 
-/* Shell identity: a distinct brand mark and an "Admin" chip in the header so
-   an administrator always knows which workspace they are acting in. */
-.brand-mark--admin .brand-mark-letter {
-  fill: var(--color-text);
-}
-
-.brand-mark--admin .brand-mark-fold {
-  fill: var(--color-primary);
-}
+/* Shell identity: an "Admin" chip in the header so an administrator always
+   knows which workspace they are acting in. The brand mark is shared with the
+   HR workspace. */
 
 .app-shell--admin .header-title-block {
   flex-direction: row;

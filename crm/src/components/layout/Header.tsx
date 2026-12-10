@@ -135,9 +135,7 @@ export default function Header({
         className="header-brand"
         aria-label={t("app.name")}
       >
-        <BrandMark
-          className={`header-brand-mark${variant === "admin" ? " brand-mark--admin" : ""}`}
-        />
+        <BrandMark className="header-brand-mark" />
       </Link>
 
       <div className="header-title-block">
