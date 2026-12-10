@@ -59,10 +59,12 @@ export default function AIProviderSettings() {
   const [busy, setBusy] = useState<"save" | "test" | "remove" | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // Shown after someone tries the own-key option while it is not offered yet.
+  const [ownKeyNotice, setOwnKeyNotice] = useState(false);
 
   function apply(next: AIProviderSettings) {
     setStatus(next);
-    setMode(next.required ? "custom" : next.source);
+    setMode(next.required || (next.source === "custom" && next.user_config_enabled) ? "custom" : "default");
     setProvider(next.provider ?? "");
     setModelId(next.model_id ?? "");
     setBaseUrl(next.base_url ?? "");
@@ -97,6 +99,14 @@ export default function AIProviderSettings() {
   const keepsSavedKey = status.configured && status.provider === provider;
 
   function handleModeChange(nextMode: Mode) {
+    // Own API keys are not available yet: say so instead of showing the form.
+    // (The server refuses saving one too, this only keeps the UI honest.)
+    if (nextMode === "custom" && !status?.user_config_enabled) {
+      setFeedback(null);
+      setOwnKeyNotice(true);
+      return;
+    }
+    setOwnKeyNotice(false);
     setMode(nextMode);
     setFeedback(null);
     setErrors({});
@@ -242,6 +252,11 @@ export default function AIProviderSettings() {
                     jobLimit: status.monthly_job_limit ?? "∞",
                     resetsAt,
                   })}
+                </p>
+              )}
+              {ownKeyNotice && (
+                <p className="alert alert--warning" role="alert">
+                  {s("ownKeyUnavailable")}
                 </p>
               )}
               <div className="ai-provider-actions">
