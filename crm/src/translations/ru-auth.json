@@ -1,5 +1,13 @@
 {
   "auth": {
+    "roleSwitch": {
+      "label": "Выберите, как продолжить",
+      "hr": "Продолжить как HR",
+      "candidate": "Продолжить как кандидат",
+      "caption": "Продолжить как",
+      "hrShort": "HR",
+      "candidateShort": "Кандидат"
+    },
     "login": "Войти",
     "register": "Создать аккаунт",
     "logout": "Выйти",
