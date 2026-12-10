@@ -22,6 +22,7 @@ const base: Status = {
   updated_at: null,
   can_save: true,
   required: false,
+  user_config_enabled: true,
   supported_providers: ["openrouter", "groq", "gemini"],
   base_url: null,
   monthly_cv_limit: null,
@@ -69,10 +70,19 @@ describe("AIProviderSettings status", () => {
       monthly_job_limit: 2,
       job_analyses_used_this_month: 0,
     });
-    const customToggle = await screen.findByRole("button", { name: "Custom API Key (Unlimited)" });
+    const customToggle = await screen.findByRole("button", { name: "Custom API Key" });
     fireEvent.click(customToggle);
     expect(document.querySelector('input[type="password"]')).not.toBeNull();
     expect(screen.getByText(/no monthly limits/)).toBeTruthy();
+  });
+
+  it("says own API keys are not available yet and never shows the key form while they are off", async () => {
+    renderWith({ user_config_enabled: false, monthly_cv_limit: 100, monthly_job_limit: 3 });
+    const customToggle = await screen.findByRole("button", { name: "Custom API Key" });
+    fireEvent.click(customToggle);
+    fireEvent.click(await screen.findByRole("button", { name: "Use my own API key" }));
+    expect(document.querySelector('input[type="password"]')).toBeNull();
+    expect((await screen.findAllByText(/not available yet/)).length).toBeGreaterThan(0);
   });
 
   it("shows the user's own provider without exposing the key", async () => {

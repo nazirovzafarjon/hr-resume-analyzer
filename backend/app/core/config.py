@@ -167,11 +167,17 @@ class Settings(BaseSettings):
     # without their own configuration fall back to the platform provider.
     # Users who saved their own configuration always use it, either way.
     REQUIRE_USER_AI_CONFIG: bool = True
+    # Whether HR users may connect their own AI provider / API key at all.
+    # Off for now ("coming soon"): the save/test endpoints refuse, a key saved
+    # earlier is ignored and everyone is on the platform key and its monthly
+    # free limits. Because nobody can configure a provider while this is off,
+    # REQUIRE_USER_AI_CONFIG has no effect then (see ``user_ai_config_required``).
+    USER_AI_CONFIG_ENABLED: bool = False
     # Free tier of the platform provider: how many CV analyses and AI job
     # analyses one HR user may run per calendar month with the platform key
     # (users with their own provider are never limited). 0 = unlimited.
-    PLATFORM_AI_MONTHLY_CV_LIMIT: int = Field(default=20, ge=0)
-    PLATFORM_AI_MONTHLY_JOB_LIMIT: int = Field(default=2, ge=0)
+    PLATFORM_AI_MONTHLY_CV_LIMIT: int = Field(default=100, ge=0)
+    PLATFORM_AI_MONTHLY_JOB_LIMIT: int = Field(default=3, ge=0)
     # IANA time zone whose 1st-of-month midnight resets the monthly limits above.
     PLATFORM_AI_LIMIT_TIMEZONE: str = "Asia/Tashkent"
     # Maximum number of retry attempts for transient failures (429, 503, network).
@@ -301,6 +307,11 @@ class Settings(BaseSettings):
             if normalized in {"release", "production", "prod"}:
                 return False
         return value
+
+    @property
+    def user_ai_config_required(self) -> bool:
+        """True when every HR must bring their own provider (needs the feature on)."""
+        return self.REQUIRE_USER_AI_CONFIG and self.USER_AI_CONFIG_ENABLED
 
     def ai_provider_config(self) -> dict[str, Any]:
         """Return resolved AI provider configuration with backward compatibility.

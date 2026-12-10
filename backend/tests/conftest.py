@@ -50,6 +50,9 @@ os.environ["EMAIL_RETRY_BASE_DELAY"] = "0"
 # Existing tests exercise the platform-fallback provider; the tests for the
 # "every HR must configure their own AI" mode switch it on explicitly.
 os.environ["REQUIRE_USER_AI_CONFIG"] = "false"
+# Own-provider settings are off by default in production ("coming soon"); the
+# suite turns them on and tests the off state explicitly (test_ai_free_limits.py).
+os.environ["USER_AI_CONFIG_ENABLED"] = "true"
 os.environ["AI_API_KEY"] = "sk-test-mock-platform-key"
 os.environ["OPENROUTER_API_KEY"] = "sk-test-mock-platform-key"
 os.environ["AI_CREDENTIAL_ENCRYPTION_KEY"] = "7nDjrhPPT4Ie0rBTPRUQ_AL9V4XYmBv2ygD13uNJx5Q="

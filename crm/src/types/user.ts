@@ -65,6 +65,8 @@ export type AIProviderSettings = {
   can_save: boolean;
   /** True when AI features need the user's own provider (no platform fallback). */
   required: boolean;
+  /** False while connecting an own provider/API key is switched off ("coming soon"). */
+  user_config_enabled: boolean;
   supported_providers: AIProviderName[];
   /** Base URL used for the provider's API (user-supplied for generic). */
   base_url: string | null;
