@@ -11,6 +11,7 @@ import Contact from "../components/sections/Contact";
 import FinalCta from "../components/sections/FinalCta";
 import { useDocumentMeta } from "../hooks/useDocumentMeta";
 import { useSectionReveal } from "../hooks/useSectionReveal";
+import { useSmoothScroll } from "../hooks/useSmoothScroll";
 import { useI18n } from "../i18n";
 
 /**
@@ -24,6 +25,7 @@ export default function LandingPage() {
   const { t } = useI18n();
   useDocumentMeta(t.meta.title, t.meta.description);
   useSectionReveal();
+  useSmoothScroll();
 
   return (
     <>
