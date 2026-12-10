@@ -130,7 +130,7 @@ export default function ResetPasswordPage() {
     if (!token) return;
 
     const nextErrors: FormErrors = {};
-    const passwordError = getPasswordError(newPassword);
+    const passwordError = getPasswordError(newPassword, t);
     if (passwordError) {
       nextErrors.newPassword = passwordError;
     }

@@ -109,7 +109,23 @@
     "verificationLinkSent": "Tasdiqlash havolasini {email} manziliga yubordik. Pochta qutingizni tekshiring va bu siz ekanligingizni tasdiqlab, hisobingizni faollashtirish uchun havolani bosing.",
     "verificationLinkNotSent": "Tasdiqlash havolasini {email} manziliga hali yubora olmadik. Uni qayta so'rash uchun quyidagi «Kodni qayta yuborish» tugmasini bosing.",
     "confirmLinkScannerNotice": "Hisobingizni yaratishni yakunlash uchun quyidagi tasdiqlash tugmasini bosing. Bu qadam sizni havolalarni avtomatik ochadigan skanerlardan himoya qiladi.",
-    "footerNote": "Barcha huquqlar himoyalangan."
+    "footerNote": "Barcha huquqlar himoyalangan.",
+    "passwordMinLength": "Parol kamida {min} ta belgidan iborat bo'lishi kerak.",
+    "passwordMaxLength": "Parol ko'pi bilan {max} ta belgidan iborat bo'lishi kerak.",
+    "showPassword": "Parolni ko'rsatish",
+    "hidePassword": "Parolni yashirish",
+    "orContinueWithEmail": "yoki email orqali davom eting",
+    "creatingAccount": "Hisob yaratilmoqda…",
+    "registerCheckEmail": "Deyarli tayyor: hisobni yaratishni yakunlash uchun emailingizni tasdiqlang.",
+    "reopenVerification": "Tasdiqlashni ochish",
+    "fieldValid": "To'g'ri",
+    "passwordRules": {
+      "title": "Parol talablari",
+      "minLength": "Kamida {min} ta belgi",
+      "maxLength": "Ko'pi bilan {max} ta belgi",
+      "met": "talab bajarildi",
+      "notMet": "talab bajarilmadi"
+    }
   },
   "workspace": {
     "chooseTitle": "Ish maydonini tanlang",

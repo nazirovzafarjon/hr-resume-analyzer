@@ -232,7 +232,8 @@ export default function SettingsPage() {
   async function handleChangePassword() {
     setPasswordFeedback(null);
     const nextCurrentError = currentPassword ? null : t("auth.currentPasswordRequired") || "Current password is required.";
-    const nextNewError = getPasswordError(newPassword);
+    // Changing a password only needs a non-empty value (UserPasswordChange).
+    const nextNewError = getPasswordError(newPassword, t, 1);
     const nextConfirmError =
       confirmPassword === newPassword ? null : t("auth.passwordMismatch") || "Passwords do not match.";
     setCurrentPasswordError(nextCurrentError);
@@ -538,7 +539,7 @@ export default function SettingsPage() {
                 error={newPasswordError || undefined}
               />
               <div style={{ marginTop: "var(--space-sm)" }}>
-                <PasswordRequirements password={newPassword} />
+                <PasswordRequirements password={newPassword} minLength={1} />
               </div>
             </div>
             <PasswordInput
