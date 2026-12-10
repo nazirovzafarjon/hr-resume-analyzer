@@ -70,7 +70,7 @@ const SESSIONS: Record<SessionKind, SessionStore> = {
   candidate: {
     getToken: getCandidateToken,
     getRefreshToken: getCandidateRefreshToken,
-    save: (access, refresh) => (refresh ? saveCandidateTokens(access, refresh) : clearCandidateTokens()),
+    save: (access, refresh) => saveCandidateTokens(access, refresh),
     clear: clearCandidateTokens,
     refreshPath: "/candidate/auth/refresh",
     unauthorizedEvent: "candidate:unauthorized",
@@ -91,6 +91,16 @@ type RefreshOutcome =
   | { status: "unavailable" };
 
 /**
+ * Every request asks the API to deliver refresh tokens as an HttpOnly cookie
+ * (backend app/core/refresh_cookie.py) instead of in the JSON body, so page
+ * scripts — and therefore an XSS — never hold a long-lived credential. The
+ * cookie is scoped to the auth endpoints and sent by the browser itself;
+ * `credentials: "include"` lets that also work when the API is on another
+ * origin (the Vite dev server).
+ */
+const REFRESH_TRANSPORT_HEADER = { "X-Refresh-Token-Transport": "cookie" } as const;
+
+/**
  * In-flight refresh, shared by every caller in this tab.
  *
  * When a page fires several protected requests with an expired access token,
@@ -104,7 +114,7 @@ const refreshInFlight: Record<SessionKind, Promise<RefreshOutcome> | null> = {
 };
 
 /**
- * Exchange the stored refresh token for a new pair.
+ * Exchange the refresh token (HttpOnly cookie) for a new access token.
  *
  * Implemented with plain fetch on purpose: calling `refreshTokens()` in
  * authService would route back through this module (authService imports it),
@@ -121,15 +131,18 @@ async function performRefresh(kind: SessionKind, rejectedAccessToken: string | n
   if (current && current !== rejectedAccessToken) {
     return { status: "ok", accessToken: current };
   }
-  const refreshToken = store.getRefreshToken();
-  if (!refreshToken) return { status: "rejected" };
+  // A refresh token still in localStorage comes from a session signed in
+  // before the cookie: spend it once (the answer moves the new one into the
+  // cookie, and saving drops the stored copy). Otherwise the cookie is used.
+  const legacyRefreshToken = store.getRefreshToken();
 
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${store.refreshPath}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh_token: refreshToken }),
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...REFRESH_TRANSPORT_HEADER },
+      body: JSON.stringify(legacyRefreshToken ? { refresh_token: legacyRefreshToken } : {}),
     });
   } catch {
     // Network/CORS failure: leave the session alone and let the caller retry.
@@ -208,7 +221,7 @@ async function sendRequest<T>(path: string, options: RequestOptions): Promise<T>
     // Multipart bodies must NOT get a JSON Content-Type: the browser has to
     // set its own (with the form boundary), so only JSON requests set it.
     const isFormData = options.formData && options.body instanceof FormData;
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { ...REFRESH_TRANSPORT_HEADER };
     if (!isFormData) {
       headers["Content-Type"] = "application/json";
     }
@@ -217,6 +230,7 @@ async function sendRequest<T>(path: string, options: RequestOptions): Promise<T>
     }
     return fetch(`${API_BASE_URL}${path}`, {
       method: options.method ?? "GET",
+      credentials: "include",
       headers,
       body:
         options.body === undefined

@@ -123,9 +123,13 @@ class SkipResetRequest(BaseModel):
 
 
 class RefreshTokenRequest(BaseModel):
-    """Payload for exchanging a refresh token for a new access token."""
+    """Payload for exchanging a refresh token for a new access token.
 
-    refresh_token: str = Field(min_length=1)
+    ``refresh_token`` may be left out when the browser holds it in the
+    HttpOnly cookie instead (see app.core.refresh_cookie).
+    """
+
+    refresh_token: str | None = Field(default=None, min_length=1)
 
 
 class ResetTokenInfo(BaseModel):

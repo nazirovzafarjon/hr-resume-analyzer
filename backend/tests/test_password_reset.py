@@ -358,7 +358,10 @@ class TestTokenRefresh:
         assert response.status_code == 401
 
     def test_refresh_requires_a_token(self, client):
-        assert client.post("/api/auth/refresh", json={}).status_code == 422
+        # Neither in the body nor in the HttpOnly cookie: the session is over.
+        assert client.post("/api/auth/refresh", json={}).status_code == 401
+        assert client.post("/api/auth/refresh").status_code == 401
+        assert client.post("/api/auth/refresh", json={"refresh_token": ""}).status_code == 422
 
 
 class TestResetServiceLayer:

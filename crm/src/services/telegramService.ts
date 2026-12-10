@@ -49,7 +49,8 @@ export function deleteTelegramLink(kind: TelegramKind): Promise<void> {
 export type TelegramWebAppSession = {
   kind: TelegramKind;
   access_token: string;
-  refresh_token: string;
+  /** null: delivered as an HttpOnly cookie instead (backend app/core/refresh_cookie.py). */
+  refresh_token: string | null;
   token_type: string;
 };
 

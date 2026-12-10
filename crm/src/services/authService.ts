@@ -158,10 +158,11 @@ export function verifyResetToken(input: SkipResetInput): Promise<ResetTokenInfo>
  * This request deliberately carries no bearer token, so a rejection surfaces as
  * a plain ApiError(401) rather than triggering the client's sign-out broadcast.
  */
-export function refreshTokens(refreshToken: string): Promise<AuthResponse> {
+export function refreshTokens(refreshToken?: string | null): Promise<AuthResponse> {
   return apiRequest<AuthResponse>("/auth/refresh", {
     method: "POST",
-    body: { refresh_token: refreshToken },
+    // Without a token in hand the HttpOnly cookie carries it.
+    body: refreshToken ? { refresh_token: refreshToken } : {},
   });
 }
 
