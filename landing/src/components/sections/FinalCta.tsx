@@ -13,13 +13,16 @@ export default function FinalCta() {
           <h2 id="cta-title">{t.cta.title}</h2>
           <p>{t.cta.subtitle}</p>
           <div className="hero-actions">
-            <a className="btn btn--lg" href={appLinks.register}>
-              {t.cta.primary}
-              <ArrowRight size={18} aria-hidden="true" />
-            </a>
-            <a className="btn btn--secondary btn--lg" href={signedIn ? appLinks.workspace : appLinks.login}>
-              {signedIn ? t.nav.openWorkspace : t.cta.secondary}
-            </a>
+            {/* Company actions share one frame; the candidate link stands apart. */}
+            <div className="cta-group">
+              <a className="btn btn--lg" href={appLinks.register}>
+                {t.cta.primary}
+                <ArrowRight size={18} aria-hidden="true" />
+              </a>
+              <a className="btn btn--secondary btn--lg" href={signedIn ? appLinks.workspace : appLinks.login}>
+                {signedIn ? t.nav.openWorkspace : t.cta.secondary}
+              </a>
+            </div>
             <a className="btn btn--secondary btn--lg" href={appLinks.candidateLogin}>
               {t.cta.candidate}
             </a>

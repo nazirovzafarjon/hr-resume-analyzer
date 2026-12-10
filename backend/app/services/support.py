@@ -38,8 +38,8 @@ from app.services.audit import AuditAction, AuditContext, AuditResource
 PREVIEW_LENGTH = 160
 
 #: Per requester: messages per minute, new conversations per hour.
-_message_limiter = SlidingWindowLimiter(max_events=20, window_seconds=60)
-_conversation_limiter = SlidingWindowLimiter(max_events=5, window_seconds=3600)
+_message_limiter = SlidingWindowLimiter(max_events=20, window_seconds=60, name="support-message")
+_conversation_limiter = SlidingWindowLimiter(max_events=5, window_seconds=3600, name="support-conversation")
 
 
 class SupportError(Exception):

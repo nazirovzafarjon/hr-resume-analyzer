@@ -30,7 +30,7 @@ token, the application is linked to the account.
 
 import logging
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
@@ -64,6 +64,7 @@ from app.schemas.candidate import (
 from app.services import candidate_auth
 from app.services import candidate_notifications
 from app.services import candidate_portal
+from app.services import login_throttle
 from app.services import profile as profile_service
 from app.services import resume_file as resume_file_service
 from app.services.google_auth import GoogleAuthError
@@ -114,12 +115,30 @@ def register(payload: CandidateRegisterRequest, db: Session = Depends(get_db)) -
 
 
 @router.post("/auth/login", response_model=CandidateAuthResult)
-def login(payload: CandidateLoginRequest, db: Session = Depends(get_db)) -> CandidateAuthResult:
-    """Sign in with email and password (401 for wrong credentials or a deactivated account)."""
+def login(
+    payload: CandidateLoginRequest, request: Request, db: Session = Depends(get_db)
+) -> CandidateAuthResult:
+    """Sign in with email and password (401 for wrong credentials or a deactivated account).
+
+    Repeated wrong passwords lock the email and the client address for a while
+    (429 with Retry-After; see app.services.login_throttle).
+    """
+    email = str(payload.email)
+    ip = request.client.host if request.client else None
     try:
-        candidate = candidate_auth.authenticate(db, str(payload.email), payload.password)
+        login_throttle.ensure_allowed(login_throttle.CANDIDATE, email, ip)
+    except login_throttle.LoginThrottledError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.message,
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
+    try:
+        candidate = candidate_auth.authenticate(db, email, payload.password)
     except candidate_auth.CandidateAuthError as exc:
+        login_throttle.record_failure(login_throttle.CANDIDATE, email, ip)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
+    login_throttle.record_success(login_throttle.CANDIDATE, email)
     return _auth_result(candidate, candidate_auth.issue_tokens(candidate))
 
 

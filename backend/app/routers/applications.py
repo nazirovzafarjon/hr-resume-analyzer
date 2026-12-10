@@ -268,7 +268,9 @@ def create_application(
 
 #: CV uploads per HR user per minute (each may call the AI and stores a file).
 CV_UPLOADS_PER_MINUTE = 20
-_cv_upload_limiter = SlidingWindowLimiter(max_events=CV_UPLOADS_PER_MINUTE, window_seconds=60)
+_cv_upload_limiter = SlidingWindowLimiter(
+    max_events=CV_UPLOADS_PER_MINUTE, window_seconds=60, name="cv-upload"
+)
 
 
 def reset_rate_limits() -> None:
