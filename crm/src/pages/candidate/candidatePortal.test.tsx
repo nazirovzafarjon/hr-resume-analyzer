@@ -201,7 +201,7 @@ describe("Candidate registration", () => {
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "jane@example.com" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "short" } });
     fireEvent.submit(screen.getByLabelText("Email").closest("form")!);
-    expect((await screen.findAllByText("Use 8–72 characters.")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Password must be at least 8 characters.")).length).toBeGreaterThan(0);
     expect(mocked.registerCandidate).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import AuthLayout from "../../../components/auth/AuthLayout";
 import AuthCard from "../../../components/auth/AuthCard";
@@ -14,17 +14,9 @@ import { useCandidateAuth } from "../../../context/CandidateAuthContext";
 import { useLanguage } from "../../../contexts/LanguageContext";
 import { registerCandidate } from "../../../services/candidatePortalService";
 import { getErrorMessage } from "../../../utils/apiError";
-import { isValidEmail } from "../../../utils/validate";
-
-const PASSWORD_MIN = 8;
-const PASSWORD_MAX = 72;
-
-type Errors = {
-  fullName?: string;
-  email?: string;
-  password?: string;
-  confirmPassword?: string;
-};
+import { FULL_NAME_MAX_LENGTH } from "../../../utils/validate";
+import { useRegisterForm } from "../../../hooks/useRegisterForm";
+import PasswordRequirements from "../../../components/auth/PasswordRequirements";
 
 /** /candidate/register — create a Candidate Portal account. */
 export default function CandidateRegisterPage() {
@@ -34,41 +26,33 @@ export default function CandidateRegisterPage() {
   const next = searchParams.get("next");
   const { isAuthenticated, signIn } = useCandidateAuth();
 
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [errors, setErrors] = useState<Errors>({});
+  const { values, field, isValid, validateForSubmit, formRef } = useRegisterForm();
   const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const submittingRef = useRef(false);
 
   if (isAuthenticated) return <Navigate to={safeNext(next)} replace />;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const nextErrors: Errors = {};
-    if (!fullName.trim()) nextErrors.fullName = t("portal.profile.nameRequired") || "Full name is required.";
-    if (!isValidEmail(email)) nextErrors.email = t("auth.invalidEmail") || "Enter a valid email address.";
-    if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
-      nextErrors.password = t("portal.auth.passwordRule", { min: PASSWORD_MIN, max: PASSWORD_MAX });
-    }
-    if (!confirmPassword) {
-      nextErrors.confirmPassword = t("auth.confirmPasswordRequired") || "Please confirm your password.";
-    } else if (confirmPassword !== password) {
-      nextErrors.confirmPassword = t("auth.passwordMismatch") || "Passwords do not match.";
-    }
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length) return;
+    if (submittingRef.current) return;
+    if (!validateForSubmit()) return;
+    submittingRef.current = true;
     setLoading(true);
     setServerError(null);
+    const email = values.email.trim();
     try {
-      const result = await registerCandidate({ full_name: fullName.trim(), email: email.trim(), password });
+      const result = await registerCandidate({
+        full_name: values.fullName.trim(),
+        email,
+        password: values.password,
+      });
       signIn(result, result.candidate);
       // A fresh candidate must confirm their email before the portal is usable.
       if (result.candidate.is_email_verified === false) {
         navigate("/candidate/verify-email", {
           replace: true,
-          state: { email: email.trim() },
+          state: { email },
         });
         return;
       }
@@ -76,6 +60,7 @@ export default function CandidateRegisterPage() {
     } catch (error) {
       setServerError(getErrorMessage(error));
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   }
@@ -100,60 +85,54 @@ export default function CandidateRegisterPage() {
       >
         {serverError && <AuthMessage type="error">{serverError}</AuthMessage>}
 
-        <GoogleAuthButton target="candidate" next={next} disabled={loading} />
+        <GoogleAuthButton
+          target="candidate"
+          next={next}
+          disabled={loading}
+          dividerLabel={t("auth.orContinueWithEmail")}
+        />
 
-        <form className="auth-form" onSubmit={handleSubmit} noValidate>
+        <form
+          ref={formRef}
+          className="auth-form"
+          onSubmit={handleSubmit}
+          noValidate
+          aria-busy={loading || undefined}
+        >
           <AuthInput
+            {...field("fullName")}
             label={t("portal.profile.fullName")}
-            value={fullName}
-            onChange={(value) => {
-              setFullName(value);
-              if (errors.fullName) setErrors((prev) => ({ ...prev, fullName: undefined }));
-            }}
+            name="name"
             autoComplete="name"
-            error={errors.fullName}
+            maxLength={FULL_NAME_MAX_LENGTH}
             disabled={loading}
           />
           <AuthInput
+            {...field("email")}
             label={t("auth.email")}
             type="email"
-            value={email}
-            onChange={(value) => {
-              setEmail(value);
-              if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
-            }}
+            name="email"
             placeholder="you@example.com"
             autoComplete="email"
-            error={errors.email}
             disabled={loading}
           />
           <PasswordInput
+            {...field("password")}
             label={t("auth.password")}
-            value={password}
-            onChange={(value) => {
-              setPassword(value);
-              if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
-            }}
+            name="new-password"
             autoComplete="new-password"
-            error={errors.password}
             disabled={loading}
+            description={(id) => <PasswordRequirements id={id} password={values.password} />}
           />
-          <p className="field-hint" style={{ marginTop: "-12px", marginBottom: "4px" }}>
-            {t("portal.auth.passwordRule", { min: PASSWORD_MIN, max: PASSWORD_MAX })}
-          </p>
           <PasswordInput
-            label={t("auth.confirmPassword") || "Confirm password"}
-            value={confirmPassword}
-            onChange={(value) => {
-              setConfirmPassword(value);
-              if (errors.confirmPassword) setErrors((prev) => ({ ...prev, confirmPassword: undefined }));
-            }}
+            {...field("confirmPassword")}
+            label={t("auth.confirmPassword")}
+            name="confirm-password"
             autoComplete="new-password"
-            error={errors.confirmPassword}
             disabled={loading}
           />
-          <AuthButton loading={loading} fullWidth>
-            {t("portal.auth.createAccount")}
+          <AuthButton loading={loading} inactive={!isValid} fullWidth>
+            {loading ? t("auth.creatingAccount") : t("portal.auth.createAccount")}
           </AuthButton>
         </form>
       </AuthCard>
