@@ -1,5 +1,10 @@
 {
   "auth": {
+    "roleSwitch": {
+      "label": "Choose how you continue",
+      "hr": "Continue as HR",
+      "candidate": "Continue as a Candidate"
+    },
     "login": "Log In",
     "register": "Create Account",
     "logout": "Log Out",

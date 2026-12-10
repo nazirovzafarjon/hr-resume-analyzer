@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import AuthLayout from "../../components/auth/AuthLayout";
 import PageMeta from "../../components/seo/PageMeta";
 import AuthCard from "../../components/auth/AuthCard";
+import AuthRoleSwitch from "../../components/auth/AuthRoleSwitch";
 import AuthInput from "../../components/auth/AuthInput";
 import PasswordInput from "../../components/auth/PasswordInput";
 import AuthButton from "../../components/auth/AuthButton";
@@ -152,6 +153,7 @@ export default function RegisterPage() {
     <AuthLayout>
       <PageMeta title={t("auth.register")} />
       <AuthCard
+        header={<AuthRoleSwitch active="hr" mode="register" />}
         title={t("auth.register")}
         subtitle={t("auth.registerSubtitle")}
         footer={

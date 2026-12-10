@@ -165,6 +165,67 @@
   max-width: 520px;
 }
 
+/* ----- HR / Candidate switch above the heading ----- */
+.auth-role-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 0 var(--space-xl);
+  background-color: var(--color-surface-sunken);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.auth-role-switch__option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  color: var(--color-text-muted);
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.auth-role-switch__option svg {
+  flex-shrink: 0;
+}
+
+.auth-role-switch__option:hover:not(.is-active) {
+  color: var(--color-text);
+  background-color: var(--color-surface);
+}
+
+.auth-role-switch__option.is-active {
+  color: var(--color-primary-text);
+  background-color: var(--color-primary-subtle);
+  border-color: var(--color-primary-border);
+}
+
+.auth-role-switch__option:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-primary-ring);
+}
+
+@media (max-width: 400px) {
+  .auth-role-switch__option {
+    gap: 6px;
+    padding: 8px 6px;
+    font-size: 12px;
+  }
+}
+
 .auth-title {
   margin: 0 0 6px;
   font-size: 24px;

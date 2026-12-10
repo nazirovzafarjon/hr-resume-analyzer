@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import AuthLayout from "../../../components/auth/AuthLayout";
 import AuthCard from "../../../components/auth/AuthCard";
+import AuthRoleSwitch from "../../../components/auth/AuthRoleSwitch";
 import AuthInput from "../../../components/auth/AuthInput";
 import PasswordInput from "../../../components/auth/PasswordInput";
 import AuthButton from "../../../components/auth/AuthButton";
@@ -85,6 +86,7 @@ export default function CandidateRegisterPage() {
     <AuthLayout>
       <PageMeta title={t("portal.auth.registerTitle")} />
       <AuthCard
+        header={<AuthRoleSwitch active="candidate" mode="register" next={next} />}
         title={t("portal.auth.registerTitle")}
         subtitle={t("portal.auth.registerSubtitle")}
         footer={
