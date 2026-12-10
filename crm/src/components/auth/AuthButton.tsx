@@ -5,6 +5,12 @@ type AuthButtonProps = {
   /** Shows the spinner and disables the button to prevent double submits. */
   loading?: boolean;
   disabled?: boolean;
+  /**
+   * Looks disabled (aria-disabled) but stays focusable and clickable, so a
+   * press on an incomplete form still submits it and reveals what is missing.
+   * A truly disabled submit button would leave people guessing.
+   */
+  inactive?: boolean;
   type?: "submit" | "button";
   fullWidth?: boolean;
   /** Visual weight. "secondary" is the quieter outline style. */
@@ -24,6 +30,7 @@ export default function AuthButton({
   children,
   loading = false,
   disabled = false,
+  inactive = false,
   type = "submit",
   fullWidth = false,
   variant = "primary",
@@ -34,6 +41,7 @@ export default function AuthButton({
       type={type}
       className={`btn btn--${variant}${fullWidth ? " btn--block" : ""}`}
       disabled={disabled || loading}
+      aria-disabled={inactive && !loading ? true : undefined}
       aria-busy={loading || undefined}
       onClick={onClick}
     >

@@ -24,6 +24,8 @@ type GoogleAuthButtonProps = {
   target?: "hr" | "candidate";
   /** Optional return URL for candidate login redirect. */
   next?: string | null;
+  /** Text of the "or …" divider under the button (sign-in wording by default). */
+  dividerLabel?: string;
 };
 
 /**
@@ -35,6 +37,7 @@ export default function GoogleAuthButton({
   disabled = false,
   target = "hr",
   next,
+  dividerLabel,
 }: GoogleAuthButtonProps) {
   const { t } = useLanguage();
   // Google refuses OAuth inside embedded browsers such as Telegram's
@@ -50,7 +53,7 @@ export default function GoogleAuthButton({
         <GoogleSignInButton disabled={disabled} target={target} next={next} />
       )}
       <div className="auth-divider" role="separator">
-        {t("auth.orSignInWithEmail")}
+        {dividerLabel ?? t("auth.orSignInWithEmail")}
       </div>
     </>
   );
@@ -163,31 +166,32 @@ function GoogleSignInButton({
   );
 }
 
-/** Official Google "G" mark (four-color) per Google's sign-in brand guidelines. */
+/** Google "G" mark (four-colour), as in Google's sign-in branding guidelines. */
 function GoogleLogo() {
   return (
     <svg
       className="google-logo"
-      width="20"
-      height="20"
+      width="18"
+      height="18"
       viewBox="0 0 48 48"
       aria-hidden="true"
+      focusable="false"
     >
       <path
         fill="#EA4335"
-        d="M24 4C19.6 4 15.8 5.8 13.1 8.7l5.3 4.1C20.1 11.2 21.9 10 24 10c4.4 0 8.2 3.2 9 7.5l5.3-4.1C34.9 6.6 29.7 4 24 4z"
+        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
       />
       <path
         fill="#4285F4"
-        d="M24 44c5.6 0 10.8-2.4 14.6-6.2l-5.5-4.3c-2.7 1.9-6 3-9.1 3-3.4 0-6.4-1.2-8.8-3.2l-7.3 5.6C9.2 39.6 16.3 44 24 44z"
-      />
-      <path
-        fill="#34A856"
-        d="M4.4 23.9c-.1.7-.1 1.4 0 2.2l7.6 5.9c-2.2 2.2-5.3 3.7-8.7 4v-5.6L4.4 23.9z"
+        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
       />
       <path
         fill="#FBBC05"
-        d="M12.5 16.5c-.3 1.4-.3 2.8 0 4.2L8.2 24c-1.8-3.5-1.8-7.7 0-11.2l4.3 0z"
+        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
       />
     </svg>
   );

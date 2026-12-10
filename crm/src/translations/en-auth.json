@@ -109,7 +109,23 @@
     "verificationLinkSent": "We've sent a verification link to {email}. Please check your inbox and click the verification link to confirm that it's you and activate your account.",
     "verificationLinkNotSent": "We couldn't send a verification link to {email} yet. Use Resend Code below to request it again.",
     "confirmLinkScannerNotice": "To protect your security against automated link scanners, click the confirmation button below to complete creating your account.",
-    "footerNote": "All rights reserved."
+    "footerNote": "All rights reserved.",
+    "passwordMinLength": "Password must be at least {min} characters.",
+    "passwordMaxLength": "Password must be at most {max} characters.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "orContinueWithEmail": "or continue with email",
+    "creatingAccount": "Creating account…",
+    "registerCheckEmail": "Almost done: confirm your email to finish creating your account.",
+    "reopenVerification": "Open verification",
+    "fieldValid": "Looks good",
+    "passwordRules": {
+      "title": "Password requirements",
+      "minLength": "At least {min} characters",
+      "maxLength": "No more than {max} characters",
+      "met": "requirement met",
+      "notMet": "requirement not met"
+    }
   },
   "workspace": {
     "chooseTitle": "Choose workspace",

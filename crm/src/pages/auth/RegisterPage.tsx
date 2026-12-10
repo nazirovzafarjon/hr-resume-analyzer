@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent, type ReactNode } from "react";
+import { useState, useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AuthLayout from "../../components/auth/AuthLayout";
 import PageMeta from "../../components/seo/PageMeta";
@@ -11,17 +11,11 @@ import AuthMessage from "../../components/auth/AuthMessage";
 import GoogleAuthButton from "../../components/auth/GoogleAuthButton";
 import PasswordRequirements from "../../components/auth/PasswordRequirements";
 import Modal from "../../components/ui/Modal";
-import { getPasswordError, isValidEmail } from "../../utils/validate";
+import { FULL_NAME_MAX_LENGTH } from "../../utils/validate";
+import { useRegisterForm } from "../../hooks/useRegisterForm";
 import { register, resendVerification } from "../../services/authService";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { ApiError, getErrorMessage } from "../../utils/apiError";
-
-type FormErrors = {
-  fullName?: string;
-  email?: string;
-  password?: string;
-  confirmPassword?: string;
-};
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -47,13 +41,11 @@ function withBoldEmail(sentence: string, email: string): ReactNode {
 export default function RegisterPage() {
   const { t } = useLanguage();
   const navigate = useNavigate();
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [errors, setErrors] = useState<FormErrors>({});
+  const { values, field, isValid, validateForSubmit, formRef } = useRegisterForm();
   const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // Guards double submits even before React re-renders the disabled button.
+  const submittingRef = useRef(false);
 
   // Two-phase verification modal state
   const [showVerifyModal, setShowVerifyModal] = useState(false);
@@ -71,48 +63,26 @@ export default function RegisterPage() {
     return () => window.clearInterval(timer);
   }, [resendCooldown]);
 
-  function validate(): FormErrors {
-    const nextErrors: FormErrors = {};
-    if (!fullName.trim()) {
-      nextErrors.fullName = t("auth.nameRequired");
-    }
-    if (!email.trim()) {
-      nextErrors.email = t("auth.emailRequired");
-    } else if (!isValidEmail(email)) {
-      nextErrors.email = t("auth.invalidEmail");
-    }
-    const passwordError = getPasswordError(password);
-    if (passwordError) {
-      nextErrors.password = passwordError;
-    }
-    if (!confirmPassword) {
-      nextErrors.confirmPassword = t("auth.confirmPasswordRequired");
-    } else if (confirmPassword !== password) {
-      nextErrors.confirmPassword = t("auth.passwordMismatch");
-    }
-    return nextErrors;
-  }
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submittingRef.current) return;
+    if (!validateForSubmit()) return;
 
-    const nextErrors = validate();
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
-
+    submittingRef.current = true;
     setLoading(true);
     setServerError(null);
+    const email = values.email.trim();
     try {
       const response = await register({
-        full_name: fullName.trim(),
-        email: email.trim(),
-        password,
+        full_name: values.fullName.trim(),
+        email,
+        password: values.password,
       });
 
       // Two-phase registration: zero tokens issued, open verification modal.
       // When the provider rejected the message the backend reports
       // verification_email_sent=false, so we must not claim it was sent.
-      setRegisteredEmail(response.email || email.trim());
+      setRegisteredEmail(response.email || email);
       setResendError(
         response.verification_email_sent === false
           ? response.email_delivery_error || t("auth.emailDeliveryFailed")
@@ -127,6 +97,7 @@ export default function RegisterPage() {
           : getErrorMessage(error)
       );
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   }
@@ -166,72 +137,63 @@ export default function RegisterPage() {
         }
       >
         {serverError && <AuthMessage type="error">{serverError}</AuthMessage>}
+        {registeredEmail && !showVerifyModal && (
+          <AuthMessage type="success">
+            {t("auth.registerCheckEmail")}{" "}
+            <button
+              type="button"
+              className="auth-link auth-link--button"
+              onClick={() => setShowVerifyModal(true)}
+            >
+              {t("auth.reopenVerification")}
+            </button>
+          </AuthMessage>
+        )}
 
-        <GoogleAuthButton disabled={loading} />
+        <GoogleAuthButton disabled={loading} dividerLabel={t("auth.orContinueWithEmail")} />
 
-        <form className="auth-form" onSubmit={handleSubmit} noValidate>
+        <form
+          ref={formRef}
+          className="auth-form"
+          onSubmit={handleSubmit}
+          noValidate
+          aria-busy={loading || undefined}
+        >
           <AuthInput
+            {...field("fullName")}
             label={t("auth.name")}
-            value={fullName}
-            onChange={(value) => {
-              setFullName(value);
-              if (errors.fullName) {
-                setErrors((prev) => ({ ...prev, fullName: undefined }));
-              }
-            }}
+            name="name"
             placeholder={t("auth.namePlaceholder")}
             autoComplete="name"
-            error={errors.fullName}
+            maxLength={FULL_NAME_MAX_LENGTH}
             disabled={loading}
           />
           <AuthInput
+            {...field("email")}
             label={t("auth.email")}
             type="email"
-            value={email}
-            onChange={(value) => {
-              setEmail(value);
-              if (errors.email) {
-                setErrors((prev) => ({ ...prev, email: undefined }));
-              }
-            }}
+            name="email"
             placeholder="you@company.com"
             autoComplete="email"
-            error={errors.email}
             disabled={loading}
           />
-          <div>
-            <PasswordInput
-              label={t("auth.password")}
-              value={password}
-              onChange={(value) => {
-                setPassword(value);
-                if (errors.password) {
-                  setErrors((prev) => ({ ...prev, password: undefined }));
-                }
-              }}
-              autoComplete="new-password"
-              error={errors.password}
-              disabled={loading}
-            />
-            <div style={{ marginTop: "var(--space-xs)" }}>
-              <PasswordRequirements password={password} />
-            </div>
-          </div>
           <PasswordInput
-            label={t("auth.confirmPassword")}
-            value={confirmPassword}
-            onChange={(value) => {
-              setConfirmPassword(value);
-              if (errors.confirmPassword) {
-                setErrors((prev) => ({ ...prev, confirmPassword: undefined }));
-              }
-            }}
+            {...field("password")}
+            label={t("auth.password")}
+            name="new-password"
             autoComplete="new-password"
-            error={errors.confirmPassword}
+            disabled={loading}
+            description={(id) => <PasswordRequirements id={id} password={values.password} />}
+          />
+          <PasswordInput
+            {...field("confirmPassword")}
+            label={t("auth.confirmPassword")}
+            name="confirm-password"
+            autoComplete="new-password"
             disabled={loading}
           />
-          <AuthButton loading={loading} fullWidth>
-            {loading ? t("common.loading") : t("auth.register")}
+          <AuthButton loading={loading} inactive={!isValid} fullWidth>
+            {loading ? t("auth.creatingAccount") : t("auth.register")}
           </AuthButton>
         </form>
       </AuthCard>
