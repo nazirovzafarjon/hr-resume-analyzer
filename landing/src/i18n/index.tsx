@@ -18,7 +18,7 @@ export const LANGUAGES: { code: Language; label: string; short: string }[] = [
 export const DICTIONARIES: Record<Language, Dictionary> = { en, ru, uz, kiril };
 
 // Shared with the CRM so the choice carries over when both apps share an origin.
-// index.html reads it to send returning visitors from "/" to their language.
+// public/boot.js reads it to send returning visitors from "/" to their language.
 export const LANGUAGE_STORAGE_KEY = "resume-analyzer-language";
 
 type I18nContextValue = {

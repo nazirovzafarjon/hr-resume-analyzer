@@ -15,38 +15,11 @@
     />
     <title>YolLab</title>
     <!--
-      Theme bootstrap. Runs before the CSS/JS bundle so the very first paint
-      already uses the persisted theme (or the OS preference when the user chose
-      "System"). Without this the app would render light for one frame and then
-      flip to dark, which looks like a flash/bug.
-      Kept inline and dependency-free on purpose.
+      Theme bootstrap (public/theme-boot.js), before the CSS/JS bundle so the
+      first paint already uses the persisted theme. A file, not inline: the
+      Content-Security-Policy runs scripts from this origin only.
     -->
-    <script>
-      (function () {
-        try {
-          var stored = localStorage.getItem("resume-analyzer-theme");
-          var theme =
-            stored === "light" || stored === "dark" || stored === "system"
-              ? stored
-              : "system";
-          var resolved = theme;
-          if (theme === "system") {
-            resolved = window.matchMedia("(prefers-color-scheme: dark)").matches
-              ? "dark"
-              : "light";
-          }
-          document.documentElement.setAttribute("data-theme", resolved);
-          document.documentElement.setAttribute("data-theme-preference", theme);
-          var lang = localStorage.getItem("resume-analyzer-language");
-          if (lang) {
-            document.documentElement.lang =
-              lang === "kiril" ? "uz-Cyrl" : lang === "uz" ? "uz" : lang;
-          }
-        } catch (e) {
-          /* localStorage can throw in private mode — fall back to CSS defaults. */
-        }
-      })();
-    </script>
+    <script src="/theme-boot.js"></script>
   </head>
   <body>
     <!--

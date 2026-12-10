@@ -30,7 +30,7 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
  *
  * The first render always assumes "system" so it matches the prerendered
  * markup; the stored preference is read right after hydration. Until then the
- * inline script in index.html has already put the right `data-theme` on <html>,
+ * boot script (public/boot.js) has already put the right `data-theme` on <html>,
  * so nothing is written to the DOM before the real preference is known.
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
