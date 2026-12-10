@@ -3,7 +3,10 @@
     "roleSwitch": {
       "label": "Qanday davom etishni tanlang",
       "hr": "HR sifatida davom etish",
-      "candidate": "Nomzod sifatida davom etish"
+      "candidate": "Nomzod sifatida davom etish",
+      "caption": "Davom etish",
+      "hrShort": "HR sifatida",
+      "candidateShort": "Nomzod sifatida"
     },
     "login": "Kirish",
     "register": "Ro'yxatdan o'tish",
