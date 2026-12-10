@@ -10,7 +10,6 @@ import os
 import shutil
 import time
 import zipfile
-import zlib
 from datetime import timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
@@ -592,25 +591,11 @@ class TestCVParser:
 
 # ---------------------------------------------------------------------------
 # Text extraction: a small file must not inflate to gigabytes
+# (PDFs: tests/test_resume_pdf_text.py)
 # ---------------------------------------------------------------------------
 
 
 class TestDecompressionCaps:
-    def test_a_normal_pdf_stream_still_inflates(self):
-        data = b"BT (Aziz Karimov) Tj ET"
-        assert resume_text._inflate(zlib.compress(data) + b"\r\n") == data
-
-    def test_a_pdf_stream_bomb_is_capped(self):
-        bomb = zlib.compress(b"0" * (resume_text.MAX_INFLATED_BYTES * 4), 9)
-        assert len(resume_text._inflate(bomb)) == resume_text.MAX_INFLATED_BYTES
-
-    def test_many_bomb_streams_stop_at_the_total_budget(self):
-        stream = zlib.compress(b"0" * resume_text.MAX_INFLATED_BYTES, 9)
-        pdf = b"%PDF-1.4\n" + b"".join(b"stream\n" + stream + b"\nendstream\n" for _ in range(40)) + b"%%EOF"
-        started = time.monotonic()
-        assert resume_text._extract_pdf_text(pdf) == ""
-        assert time.monotonic() - started < 5
-
     def test_a_docx_bomb_is_capped(self):
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -618,11 +603,3 @@ class TestDecompressionCaps:
             archive.writestr("word/document.xml", body)
         assert resume_text._extract_docx_text(buffer.getvalue()) == "Aziz Karimov"
 
-
-def test_pdf_text_extraction_decodes_hex_and_literal_strings():
-    """Hex strings in a PDF text operator used to crash with a NameError."""
-    from app.services.resume_text import _extract_pdf_stream_text
-
-    stream = b"BT [<48656C6C6F> (World)] TJ <4A6F686E> Tj ET"
-    text = _extract_pdf_stream_text(stream)
-    assert "Hello" in text and "World" in text and "John" in text

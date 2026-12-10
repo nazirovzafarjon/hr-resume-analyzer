@@ -1,9 +1,10 @@
 """Read the text of a PDF or an image, OCR included, in a process of its own.
 
 ``app.services.requirement_file`` runs this file as a separate, short-lived
-process (``python -I document_reader.py <kind> <path>``) for every PDF or
-image HR uploads as a vacancy's requirement file. Everything that parses the
-untrusted bytes in native code (PDFium, Tesseract and the image libraries
+process (``python -I document_reader.py <kind> <path> [<ocr pages>]``) for
+every PDF or image HR uploads as a vacancy's requirement file, and
+``app.services.resume_text`` does the same for every PDF CV. Everything that
+parses the untrusted bytes in native code (PDFium, Tesseract and the image libraries
 under it) happens here, so a malformed or hostile file can at worst crash or
 stall this process, never the API that started it:
 
@@ -15,11 +16,14 @@ stall this process, never the API that started it:
 
 PDFs are read as text first (PDFium knows the fonts' Unicode maps). A PDF
 with almost no text is a scan: its first pages are rendered as grayscale
-images and read by Tesseract, like an uploaded photo or screenshot.
+images and read by Tesseract, like an uploaded photo or screenshot. The
+optional third argument caps how many scanned pages are read that way
+(``0`` turns OCR off); the default is ``MAX_OCR_PAGES``.
 
 Output, one JSON object on stdout:
 
 * success, exit code 0: ``{"text": str, "pages": int, "pages_read": int, "ocr": bool}``
+  (a text PDF adds ``"truncated": bool``: pages or characters were left out)
 * a known problem, exit code 2: ``{"error": "<code>"}`` with a code from
   ``ERRORS``
 """
@@ -41,6 +45,9 @@ FILE_SIZE_LIMIT_BYTES = 64 * 1024 * 1024
 #: Pages whose text is read from a text PDF, and pages read by OCR from a scan.
 MAX_TEXT_PAGES = 30
 MAX_OCR_PAGES = 5
+#: Most characters of text kept from a PDF: one page can hold megabytes of
+#: tiny text, and the callers keep far less than this.
+MAX_TEXT_CHARS = 400_000
 #: Fewer letters than this in the whole PDF means it is a scan.
 MIN_TEXT_LETTERS = 40
 #: Rendering for OCR: 200 dpi, the longest side at most this many pixels.
@@ -112,7 +119,7 @@ def _write_pgm(bitmap, path: str) -> None:
                 out.write(data[row * stride : row * stride + width])
 
 
-def read_pdf(path: str, workdir: str) -> dict:
+def read_pdf(path: str, workdir: str, ocr_pages: int = MAX_OCR_PAGES) -> dict:
     import pypdfium2 as pdfium
 
     try:
@@ -122,15 +129,26 @@ def read_pdf(path: str, workdir: str) -> dict:
     try:
         pages = len(document)
         texts = []
+        kept = 0
         for index in range(min(pages, MAX_TEXT_PAGES)):
             page = document[index]
-            texts.append(page.get_textpage().get_text_bounded())
+            part = page.get_textpage().get_text_bounded()[: MAX_TEXT_CHARS - kept]
+            texts.append(part)
+            kept += len(part)
+            if kept >= MAX_TEXT_CHARS:
+                break
         text = "\n\n".join(part.strip() for part in texts if part.strip())
-        if _letters(text) >= MIN_TEXT_LETTERS:
-            return {"text": text, "pages": pages, "pages_read": len(texts), "ocr": False}
+        if _letters(text) >= MIN_TEXT_LETTERS or ocr_pages <= 0:
+            return {
+                "text": text,
+                "pages": pages,
+                "pages_read": len(texts),
+                "ocr": False,
+                "truncated": kept >= MAX_TEXT_CHARS or len(texts) < pages,
+            }
 
         ocr_texts = []
-        for index in range(min(pages, MAX_OCR_PAGES)):
+        for index in range(min(pages, ocr_pages, MAX_OCR_PAGES)):
             page = document[index]
             width, height = page.get_size()
             scale = OCR_DPI / 72
@@ -154,13 +172,19 @@ def read_image(path: str) -> dict:
 
 def main(argv: list[str]) -> int:
     _limit_resources()
-    if len(argv) != 3 or argv[1] not in KINDS:
+    if len(argv) not in (3, 4) or argv[1] not in KINDS:
         print(json.dumps({"error": "unreadable"}))
         return 2
     kind, path = argv[1], argv[2]
+    ocr_pages = MAX_OCR_PAGES
+    if len(argv) == 4:
+        if not argv[3].isdigit():
+            print(json.dumps({"error": "unreadable"}))
+            return 2
+        ocr_pages = int(argv[3])
     try:
         with tempfile.TemporaryDirectory(prefix="reader-") as workdir:
-            result = read_pdf(path, workdir) if kind == "pdf" else read_image(path)
+            result = read_pdf(path, workdir, ocr_pages) if kind == "pdf" else read_image(path)
     except ReadError as exc:
         print(json.dumps({"error": exc.code}))
         return 2

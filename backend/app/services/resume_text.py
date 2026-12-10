@@ -1,15 +1,16 @@
 """Best-effort plain-text extraction from stored resume files.
 
-Resumes are stored exactly as the applicant uploaded them (PDF/DOC/DOCX/TXT)
-and the project deliberately carries no third-party document parser, so
-extraction here is dependency-free:
+Resumes are stored exactly as the applicant uploaded them (PDF/DOC/DOCX/TXT):
 
 * ``.txt``  — decoded directly (UTF-8 with a Windows-1252 fallback).
 * ``.docx`` — a ZIP archive; paragraph text is read from ``word/document.xml``
   with the standard library only.
-* ``.pdf``  — text is pulled out of the page content streams (FlateDecode via
-  ``zlib`` plus the text-showing operators ``Tj``/``TJ``). Scanned or
-  image-only PDFs carry no text layer and therefore yield no text.
+* ``.pdf``  — read by PDFium (``pypdfium2``) in ``document_reader``, a separate
+  process with memory, CPU and time caps: the file is an untrusted upload
+  parsed by native code. PDFium applies each font's Unicode map, so Russian
+  and Uzbek (Latin and Cyrillic) CVs exported by Word or Google Docs come out
+  as real text. A scan with almost no text layer has its first
+  ``PDF_OCR_PAGES`` pages read by Tesseract.
 * ``.doc``  — the legacy binary Word format cannot be parsed without a real
   parser; callers get a clear reason and continue without resume text.
 
@@ -19,21 +20,31 @@ the job requirements + application-form answers and the UI can tell HR that the
 uploaded resume could not be read.
 """
 
+import json
+import logging
+import os
 import re
-import zlib
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
 from app.core.config import settings
 
+logger = logging.getLogger(__name__)
+
 #: Hard cap on decoded text (the AI prompt is capped separately).
 MAX_EXTRACTED_CHARS = 200_000
 
-#: Most one PDF stream or the DOCX body may inflate to, and most all of a
-#: PDF's streams may inflate to together. A CV is far smaller; the caps stop a
+#: Most the DOCX body may inflate to. A CV is far smaller; the cap stops a
 #: small "zip bomb" file from inflating to gigabytes in the API process.
 MAX_INFLATED_BYTES = 8 * 1024 * 1024
-MAX_PDF_INFLATED_TOTAL = 32 * 1024 * 1024
+#: Stored files above this size are not read at all (uploads are capped at
+#: 10 MB; this guards against anything else that ends up in the folder).
+MAX_RESUME_FILE_BYTES = 20 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -80,143 +91,104 @@ def _decode_text_file(content: bytes) -> str:
     return content.decode("utf-8", errors="replace")
 
 
-def _unescape_pdf_string(value: bytes) -> str:
-    """Decode a PDF string literal (handles escapes and UTF-16BE)."""
-    out = bytearray()
-    index = 0
-    while index < len(value):
-        byte = value[index]
-        if byte == 0x5C and index + 1 < len(value):  # backslash escape
-            nxt = value[index + 1]
-            mapping = {0x6E: 10, 0x72: 13, 0x74: 9, 0x62: 8, 0x66: 12}
-            if nxt in mapping:
-                out.append(mapping[nxt])
-                index += 2
-                continue
-            if 0x30 <= nxt <= 0x37:  # octal escape (\ddd)
-                digits = ""
-                index += 1
-                while (
-                    index < len(value)
-                    and len(digits) < 3
-                    and 0x30 <= value[index] <= 0x37
-                ):
-                    digits += chr(value[index])
-                    index += 1
-                out.append(int(digits, 8) & 0xFF)
-                continue
-            out.append(nxt)
-            index += 2
-            continue
-        out.append(byte)
-        index += 1
+_PDF_READER = Path(__file__).with_name("document_reader.py")
+#: Seconds the reader process may take for one CV (OCR of a scan included).
+PDF_READER_TIMEOUT_SECONDS = 60
+#: Scanned pages read by OCR: a CV's first pages carry the name and the
+#: experience, and OCR is the costly part.
+PDF_OCR_PAGES = 2
+#: Readers one process (API or worker) runs at once; more wait for a slot.
+MAX_CONCURRENT_PDF_READERS = 2
+_pdf_reader_slots = threading.BoundedSemaphore(MAX_CONCURRENT_PDF_READERS)
 
-    return _decode_pdf_string(bytes(out))
-
-
-def _decode_pdf_string(raw: bytes) -> str:
-    """Decode the raw bytes of a PDF string (UTF-16BE with a BOM, else a single-byte guess)."""
-    if raw.startswith(b"\xfe\xff"):
-        try:
-            return raw.decode("utf-16-be")
-        except UnicodeDecodeError:
-            pass
-    for encoding in ("utf-8", "cp1252", "latin-1"):
-        try:
-            return raw.decode(encoding)
-        except UnicodeDecodeError:
-            continue
-    return raw.decode("utf-8", errors="replace")
-
-
-def _decode_hex_string(hex_digits: bytes) -> str:
-    """Decode a PDF hex string (``<48656C6C6F>``)."""
-    cleaned = re.sub(rb"\s+", b"", hex_digits)
-    if len(cleaned) % 2:
-        cleaned += b"0"
-    try:
-        raw = bytes.fromhex(cleaned.decode("ascii"))
-    except (ValueError, UnicodeDecodeError):
-        return ""
-    return _decode_pdf_string(raw)
-
-
-_PDF_STRING_RE = re.compile(rb"\((?:\\.|[^\\()])*\)", re.DOTALL)
-_PDF_HEX_RE = re.compile(rb"<([0-9A-Fa-f\s]{2,})>")
-_PDF_TJ_ARRAY_RE = re.compile(rb"\[(.*?)\]\s*TJ", re.DOTALL)
-_PDF_TJ_SINGLE_RE = re.compile(
-    rb"(\((?:\\.|[^\\()])*\)|<[0-9A-Fa-f\s]+>)\s*(?:Tj|'|\")", re.DOTALL
+_PDF_DAMAGED = (
+    "The uploaded resume PDF could not be read (it may be damaged); the "
+    "analysis used the application answers only."
+)
+_PDF_ENCRYPTED = (
+    "The uploaded resume PDF is password-protected and could not be read; "
+    "the analysis used the application answers only."
+)
+_PDF_BUSY = (
+    "The uploaded resume could not be read right now; the analysis used the "
+    "application answers only."
 )
 
 
-def _extract_pdf_stream_text(stream: bytes) -> str:
-    """Pull the text-showing operands out of one decompressed PDF stream."""
-    pieces: list[str] = []
-    for array_match in _PDF_TJ_ARRAY_RE.finditer(stream):
-        operand = array_match.group(1)
-        for literal in _PDF_STRING_RE.finditer(operand):
-            pieces.append(_unescape_pdf_string(literal.group(0)[1:-1]))
-        for hex_string in _PDF_HEX_RE.finditer(operand):
-            pieces.append(_decode_hex_string(hex_string.group(1)))
-    for single in _PDF_TJ_SINGLE_RE.finditer(stream):
-        operand = single.group(1)
-        if operand.startswith(b"("):
-            pieces.append(_unescape_pdf_string(operand[1:-1]))
-        else:
-            pieces.append(_decode_hex_string(operand[1:-1]))
-    return " ".join(piece for piece in pieces if piece.strip())
+def _run_pdf_reader(path: Path) -> dict | None:
+    """Run ``document_reader`` on the PDF at ``path`` in its own process group.
 
-
-def _inflate(data: bytes) -> bytes | None:
-    """FlateDecode a PDF stream, tolerating the syntax EOL after the data.
-
-    The trailing ``\\n``/``\\r\\n`` that precedes ``endstream`` belongs to the PDF
-    syntax, but compressed data may legitimately end with those bytes too, so
-    every candidate is tried before giving up.
-    Output stops at ``MAX_INFLATED_BYTES`` (what fits is kept).
+    PDFium parses the untrusted bytes there under memory, CPU and time caps,
+    with no settings or secrets in its environment. Returns the reader's JSON
+    answer, ``{"error": "timeout"}`` when it was killed for taking too long,
+    or ``None`` when it could not run or answered nothing usable (crash or a
+    cap reached).
     """
-    candidates = [data]
-    stripped = data.rstrip(b"\r\n")
-    if stripped != data:
-        candidates.append(stripped)
-    for candidate in candidates:
-        inflater = zlib.decompressobj()
-        try:
-            out = inflater.decompress(candidate, MAX_INFLATED_BYTES)
-        except zlib.error:
-            continue
-        # Complete stream, or capped with input left over: done.
-        if inflater.eof or inflater.unconsumed_tail:
-            return out
-    # Truncated / unusual stream: decompress as much as available.
+    if not _pdf_reader_slots.acquire(timeout=PDF_READER_TIMEOUT_SECONDS):
+        return {"error": "busy"}
     try:
-        partial = zlib.decompressobj().decompress(data, MAX_INFLATED_BYTES)
-    except zlib.error:
+        with tempfile.TemporaryDirectory(prefix="resume-") as workdir:
+            process = subprocess.Popen(
+                [sys.executable, "-I", str(_PDF_READER), "pdf", str(path), str(PDF_OCR_PAGES)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                cwd=workdir,
+                env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": workdir},
+                start_new_session=True,
+            )
+            try:
+                stdout, stderr = process.communicate(timeout=PDF_READER_TIMEOUT_SECONDS)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.communicate()
+                logger.warning("Resume PDF reader timed out: size=%s", path.stat().st_size)
+                return {"error": "timeout"}
+    except OSError:
+        logger.exception("Resume PDF reader could not be started")
         return None
-    return partial or None
+    finally:
+        _pdf_reader_slots.release()
+
+    try:
+        result = json.loads(stdout.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        result = None
+    if not isinstance(result, dict):
+        logger.warning(
+            "Resume PDF reader failed: code=%s stderr=%s",
+            process.returncode,
+            stderr[-300:].decode("utf-8", errors="replace"),
+        )
+        return None
+    return result
 
 
-def _extract_pdf_text(content: bytes) -> str:
-    """Best-effort text extraction from a PDF file's content streams."""
-    pages: list[str] = []
-    inflated_total = 0
-    for match in re.finditer(rb"stream\r?\n(.*?)endstream", content, re.DOTALL):
-        data = match.group(1)
-        # Content streams are usually FlateDecode-compressed; fall back to the
-        # raw bytes for uncompressed streams (or a compression we cannot read).
-        decoded = _inflate(data)
-        if decoded is None:
-            decoded = data.rstrip(b"\r\n")
-        else:
-            inflated_total += len(decoded)
-            if inflated_total > MAX_PDF_INFLATED_TOTAL:
-                break
-        if b"Tj" not in decoded and b"TJ" not in decoded:
-            continue
-        text = _extract_pdf_stream_text(decoded)
-        if text.strip():
-            pages.append(text)
-    return "\n".join(pages)
+def _extract_pdf_text(path: Path) -> tuple[str, bool, str | None]:
+    """``(text, truncated, reason)`` for a PDF CV; ``reason`` explains no text.
+
+    PDFium reads the text with each font's Unicode map, so Cyrillic and
+    Uzbek CVs exported by Word or Google Docs (embedded TrueType subsets)
+    come out as real letters, whatever filters the streams use. A scan with
+    almost no text layer has its first pages read by OCR.
+    """
+    result = _run_pdf_reader(path)
+    if result is None:
+        return "", False, _PDF_DAMAGED
+    error = result.get("error")
+    if error == "encrypted":
+        return "", False, _PDF_ENCRYPTED
+    if error in ("busy", "timeout"):
+        return "", False, _PDF_BUSY
+    if error in ("ocr_failed", "ocr_unavailable"):
+        # A scan that could not be read by OCR: the "no readable text" reason.
+        return "", False, None
+    if error:
+        return "", False, _PDF_DAMAGED
+    text = result.get("text")
+    if not isinstance(text, str):
+        return "", False, _PDF_DAMAGED
+    return text, bool(result.get("truncated")), None
 
 
 _DOCX_PARAGRAPH_RE = re.compile(rb"<w:p[ >].*?</w:p>", re.DOTALL)
@@ -282,20 +254,7 @@ def extract_resume_text(
             )
         )
 
-    try:
-        content = path.read_bytes()
-    except OSError:
-        return ResumeText(
-            unavailable_reason="The uploaded resume file could not be read."
-        )
-
-    if suffix == ".txt":
-        text = _decode_text_file(content)
-    elif suffix == ".docx":
-        text = _extract_docx_text(content)
-    elif suffix == ".pdf":
-        text = _extract_pdf_text(content)
-    else:
+    if suffix not in (".txt", ".docx", ".pdf"):
         return ResumeText(
             unavailable_reason=(
                 "Unsupported resume format; the analysis used the application "
@@ -303,8 +262,32 @@ def extract_resume_text(
             )
         )
 
+    try:
+        if path.stat().st_size > MAX_RESUME_FILE_BYTES:
+            return ResumeText(
+                unavailable_reason=(
+                    "The uploaded resume file is too large to be read; the "
+                    "analysis used the application answers only."
+                )
+            )
+        content = b"" if suffix == ".pdf" else path.read_bytes()
+    except OSError:
+        return ResumeText(
+            unavailable_reason="The uploaded resume file could not be read."
+        )
+
+    cut = False
+    if suffix == ".txt":
+        text = _decode_text_file(content)
+    elif suffix == ".docx":
+        text = _extract_docx_text(content)
+    else:
+        text, cut, reason = _extract_pdf_text(path)
+        if reason:
+            return ResumeText(unavailable_reason=reason)
+
     text = " ".join(text.split())
-    truncated = len(text) > max_chars
+    truncated = cut or len(text) > max_chars
     if truncated:
         text = text[:max_chars]
 
@@ -317,9 +300,3 @@ def extract_resume_text(
             )
         )
     return ResumeText(text=text, truncated=truncated)
-    if raw.startswith(b"\xfe\xff"):
-        try:
-            return raw.decode("utf-16-be")
-        except UnicodeDecodeError:
-            return ""
-    return raw.decode("latin-1")
