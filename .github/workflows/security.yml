@@ -67,28 +67,51 @@ jobs:
         with:
           python-version: ${{ steps.versions.outputs.python }}
           cache: 'pip'
-          cache-dependency-path: 'backend/requirements.txt'
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
 
-      - name: Run Python pip-audit
+      # Blocking: a known vulnerability fails this required check unless it has
+      # a reviewed, dated entry in .github/audit-exceptions.txt (see
+      # .github/scripts/audit-gate.py for the policy). Every audit runs before
+      # the job fails, so one log shows all findings.
+      - name: Run Python pip-audit (the hashed locks, i.e. what ships and what CI runs)
+        id: pip_audit
+        continue-on-error: true
         run: |
-          python -m pip install --upgrade pip
           pip install pip-audit
-          pip-audit --require-hashes --disable-pip -r backend/requirements.txt || echo "::warning::pip-audit reported advisories (see log above)"
+          pip-audit --require-hashes --disable-pip \
+            -r backend/requirements.txt -r backend/requirements-dev.txt \
+            -f json -o "$RUNNER_TEMP/pip-audit.json" || true
+          python .github/scripts/audit-gate.py pip "$RUNNER_TEMP/pip-audit.json" backend
 
       - name: Set up Node.js (version of crm/Dockerfile)
         uses: actions/setup-node@v7
         with:
           node-version: ${{ steps.versions.outputs.crm_node }}
 
+      # npm audit exits non-zero whenever it finds anything; the gate decides
+      # (HIGH/CRITICAL block, LOW/MODERATE are reported).
       - name: Audit CRM npm dependencies
+        id: crm_audit
+        continue-on-error: true
         run: |
-          cd crm
-          npm audit --audit-level=critical || echo "::warning::CRM critical advisories detected (see log above)"
+          (cd crm && npm audit --json > "$RUNNER_TEMP/npm-crm.json") || true
+          python .github/scripts/audit-gate.py npm "$RUNNER_TEMP/npm-crm.json" crm
 
       - name: Audit Landing npm dependencies
+        id: landing_audit
+        continue-on-error: true
         run: |
-          cd landing
-          npm audit --audit-level=critical || echo "::warning::Landing critical advisories detected (see log above)"
+          (cd landing && npm audit --json > "$RUNNER_TEMP/npm-landing.json") || true
+          python .github/scripts/audit-gate.py npm "$RUNNER_TEMP/npm-landing.json" landing
+
+      - name: Fail on blocking advisories
+        if: steps.pip_audit.outcome != 'success' || steps.crm_audit.outcome != 'success' || steps.landing_audit.outcome != 'success'
+        run: |
+          echo "pip-audit: ${{ steps.pip_audit.outcome }}, CRM: ${{ steps.crm_audit.outcome }}, landing: ${{ steps.landing_audit.outcome }}"
+          echo "::error::Known vulnerable dependencies (see the annotations above). Upgrade them, or add a reviewed, dated entry to .github/audit-exceptions.txt"
+          exit 1
 
   container-scan:
     name: Container Vulnerability Scan (Trivy)

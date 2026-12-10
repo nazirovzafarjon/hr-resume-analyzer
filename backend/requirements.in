@@ -36,7 +36,9 @@ python-multipart
 
 # Testing
 pytest
-pypdf2
+# Reads generated PDF exports in tests (pypdf: the maintained successor of the
+# deprecated PyPDF2, whose last release has an unfixed parser DoS, CVE-2023-36464)
+pypdf
 
 # PDF text and page rendering for vacancy requirement files (PDFium, run in a
 # capped separate process by app/services/document_reader.py)

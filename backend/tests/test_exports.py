@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 import pytest
 from openpyxl import load_workbook
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 from docx import Document
 
 from app.models.application import Application, ApplicationStatus, AnalysisStatus, HiringStatus

@@ -1,0 +1,12 @@
+# Reviewed exceptions for the dependency audit gate (.github/scripts/audit-gate.py).
+#
+# A known vulnerability fails CI (Python: any advisory; npm: HIGH or CRITICAL)
+# unless it is listed here. Add a line only when there is no fixed version yet
+# or the vulnerable code path is unreachable here, and say why:
+#
+#   <advisory ID: GHSA-/PYSEC-/CVE-…>  <review by YYYY-MM-DD>  <reason>
+#
+# Keep the review date close (at most ~90 days): once it passes, CI fails
+# again until the exception is fixed, removed or consciously extended.
+#
+# No exceptions at the moment.
