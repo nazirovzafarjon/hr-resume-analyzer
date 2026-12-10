@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import AuthLayout from "../../components/auth/AuthLayout";
 import PageMeta from "../../components/seo/PageMeta";
 import AuthCard from "../../components/auth/AuthCard";
+import AuthRoleSwitch from "../../components/auth/AuthRoleSwitch";
 import AuthInput from "../../components/auth/AuthInput";
 import PasswordInput from "../../components/auth/PasswordInput";
 import AuthButton from "../../components/auth/AuthButton";
@@ -91,6 +92,7 @@ export default function LoginPage() {
     <AuthLayout>
       <PageMeta title={t("auth.login")} />
       <AuthCard
+        header={<AuthRoleSwitch active="hr" mode="login" />}
         title={t("auth.welcomeBack") || "Welcome back"}
         subtitle={t("auth.loginSubtitle") || "Sign in to continue managing your hiring workflow."}
         footer={
