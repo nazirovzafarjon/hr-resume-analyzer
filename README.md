@@ -211,7 +211,8 @@ resume_analyzer/
 │   ├── Dockerfile                 # Production multi-stage Dockerfile for API & Celery workers
 │   ├── alembic.ini                # Alembic migration configuration
 │   ├── pytest.ini                 # Pytest configuration
-│   ├── requirements.txt           # Python dependency specifications
+│   ├── requirements.in            # Direct Python dependencies (edit this)
+│   ├── requirements.txt           # Hashed lock compiled from requirements.in
 │   ├── .env.example               # Backend environment variable template
 │   ├── alembic/                   # Database migration scripts
 │   │   ├── env.py                 # Alembic migration environment
@@ -1473,12 +1474,25 @@ cd backend
 python3 -m venv env
 source env/bin/activate
 
-# Install dependencies
-pip install -r requirements.txt
+# Install dependencies (hashed lock: exact versions, verified downloads)
+pip install --require-hashes --no-deps -r requirements.txt -r requirements-dev.txt
 
 # Create environment configuration
 cp .env.example .env
 # Open .env and adjust DATABASE_URL, SECRET_KEY, and optional credentials
+```
+
+**Python dependencies.** `requirements.in` (runtime) and `requirements-dev.in`
+(CI-only tools) list the direct dependencies; `requirements.txt` and
+`requirements-dev.txt` are locks compiled from them with every package,
+transitive ones included, pinned with its sha256 hashes. The Dockerfile and CI
+install them with `--require-hashes`, so a build never resolves anything new
+and a swapped download fails. Dependabot keeps the locks current; to add or
+change a dependency, edit the `.in` file and re-lock on the image's Python:
+```bash
+docker run --rm -v "$PWD:/w" -w /w python:3.15-slim sh -c "pip install -q pip-tools && \
+  pip-compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url requirements.in && \
+  pip-compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url requirements-dev.in"
 ```
 
 Generate a secure encryption key for `AI_CREDENTIAL_ENCRYPTION_KEY`:
