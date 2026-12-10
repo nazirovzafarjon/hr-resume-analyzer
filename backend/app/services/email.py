@@ -38,7 +38,8 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-#: Resend REST endpoint for sending a single email.
+#: Resend REST endpoint for sending a single email (settings.RESEND_API_URL
+#: overrides it only in the end-to-end test stack).
 RESEND_API_URL = "https://api.resend.com/emails"
 #: Sandbox from-address every Resend account can send from.
 DEFAULT_FROM = "onboarding@resend.dev"
@@ -203,7 +204,7 @@ def _post_email(payload: dict[str, Any], *, context: str) -> EmailDeliveryResult
     while True:
         try:
             response = httpx.post(
-                RESEND_API_URL,
+                settings.RESEND_API_URL or RESEND_API_URL,
                 headers={"Authorization": f"Bearer {api_key}"},
                 json=payload,
                 timeout=settings.EMAIL_REQUEST_TIMEOUT,

@@ -40,6 +40,33 @@ class TestBuildResetLink:
         assert "token=a%20b%2Fc%2Bd%3Fe%3Df" in link
 
 
+class TestResendEndpoint:
+    """RESEND_API_URL: Resend by default, the mail catcher in the E2E stack."""
+
+    def _capture_url(self, monkeypatch) -> dict:
+        captured: dict = {}
+
+        def fake_post(url, **kwargs):
+            captured["url"] = url
+            return httpx.Response(200, json={"id": "email_1"}, request=httpx.Request("POST", url))
+
+        monkeypatch.setattr(settings, "RESEND_API_KEY", "re_test_secret")
+        monkeypatch.setattr(email_service.httpx, "post", fake_post)
+        return captured
+
+    def test_default_is_the_real_resend_endpoint(self, monkeypatch):
+        captured = self._capture_url(monkeypatch)
+        assert settings.RESEND_API_URL == "https://api.resend.com/emails"
+        assert email_service.send_reset_password_email(EMAIL, TOKEN) is True
+        assert captured["url"] == "https://api.resend.com/emails"
+
+    def test_setting_redirects_delivery(self, monkeypatch):
+        captured = self._capture_url(monkeypatch)
+        monkeypatch.setattr(settings, "RESEND_API_URL", "http://mock:8080/emails")
+        assert email_service.send_reset_password_email(EMAIL, TOKEN) is True
+        assert captured["url"] == "http://mock:8080/emails"
+
+
 class TestSendResetPasswordEmail:
     """Outbound request shape, fallbacks and failure handling."""
 

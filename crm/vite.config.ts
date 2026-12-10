@@ -40,5 +40,16 @@ export default defineConfig({
     // full parallel run they can approach the 5s default, which failed
     // correct tests at random.
     testTimeout: 15_000,
+    // `npm run test:coverage` (CI): measured over the app source; the floors
+    // sit a little under the measured totals so coverage cannot slide back.
+    // Raise them as it grows.
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/**/*.d.ts", "src/main.tsx"],
+      reporter: ["text-summary", "json-summary"],
+      // Measured 2026-12-10: statements 46.5, branches 39.6, functions 40.3, lines 47.9.
+      thresholds: { statements: 45, branches: 38, functions: 39, lines: 46 },
+    },
   },
 });

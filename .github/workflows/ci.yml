@@ -97,7 +97,10 @@ jobs:
           SECRET_KEY: ci-test-secret-key-32-chars-long-minimum!
         run: |
           cd backend
-          python -m pytest tests -m "not integration" -q --timeout=120 --durations=15
+          # Coverage floor (measured 90% on 2026-12-10): a little under the total (pyproject.toml
+          # [tool.coverage]); raise it as coverage grows.
+          python -m pytest tests -m "not integration" -q --timeout=120 --durations=15 \
+            --cov --cov-report=term --cov-fail-under=88
 
       - name: Run Celery & Redis Integration Tests
         env:
@@ -147,10 +150,10 @@ jobs:
           cd crm
           npm run typecheck
 
-      - name: Run Vitest unit tests
+      - name: Run Vitest unit tests (with the coverage floors from vite.config.ts)
         run: |
           cd crm
-          npm run test
+          npm run test:coverage
 
       - name: Build CRM production bundle
         run: |

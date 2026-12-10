@@ -1636,7 +1636,38 @@ npm run test
 
 # Run tests in watch mode
 npm run test:watch
+
+# With coverage (what CI runs; floors in vite.config.ts)
+npm run test:coverage
 ```
+
+### Coverage
+CI measures coverage on every pull request and fails when it drops under a
+floor set a little below the measured total: `--cov-fail-under` in
+`.github/workflows/ci.yml` for the backend (`pytest --cov`, settings in
+`backend/pyproject.toml`), `test.coverage.thresholds` in `crm/vite.config.ts`
+for the CRM. Raise the floors as coverage grows; never lower them to merge.
+
+### End-to-End Tests (Playwright)
+`e2e/` drives the core hiring flow through the real CRM, API, Celery worker,
+database and file storage: HR signs up and confirms the email, creates a
+vacancy and its public form, a candidate applies with a CV, HR runs the AI
+analysis and sees the result, and an HR-uploaded CV emails the candidate.
+
+The stack (`e2e/docker-compose.yml`) is its own compose project on port 8095.
+The AI provider and Resend are replaced by `e2e/mock-services` (a fixed
+analysis, and a mail catcher the tests read), and the backend has no outside
+DNS, so a run never reaches a real provider or mailbox.
+
+```bash
+docker compose -f e2e/docker-compose.yml up -d --build --wait
+cd e2e && npm ci && npx playwright install --with-deps chromium
+npx playwright test            # E2E_BASE_URL overrides http://localhost:8095
+cd .. && docker compose -f e2e/docker-compose.yml down -v
+```
+
+The `End-to-end tests` workflow runs the same on every pull request and keeps
+the Playwright report, traces and stack logs of a failed run as an artifact.
 
 ---
 

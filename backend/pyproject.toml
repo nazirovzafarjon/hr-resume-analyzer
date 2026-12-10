@@ -26,3 +26,19 @@ ignore = [
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 addopts = "-q"
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/bot/__main__.py"]
+
+[tool.coverage.report]
+# The CI floor (pytest --cov-fail-under in .github/workflows/ci.yml) stays a
+# little under the measured total: it stops coverage from sliding, it does not
+# chase a number. Raise it when coverage grows.
+skip_covered = true
+show_missing = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+]
