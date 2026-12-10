@@ -16,6 +16,23 @@ limit_req_zone $binary_remote_addr zone=login:10m rate=10r/m;
 limit_req_status 429;
 limit_req_log_level warn;
 
+# Content-Security-Policy of each site (sent by snippets/frame-app.conf and
+# snippets/frame-site.conf; the containers' own CSP is hidden, see
+# snippets/security-headers.conf). Scripts run only from the site's own origin
+# (never inline), so injected markup cannot run code and steal session tokens.
+# Same policies as crm/nginx.conf and landing/security-headers.conf, with the
+# real domains filled in. A map, because only the http level can hold a value
+# that the per-location snippets then reuse.
+#   CRM: + Telegram Mini App SDK, Google sign-in; framed by Telegram Web.
+#   Landing: + the API on ${APP_DOMAIN} for the Contact form; never framed.
+# style-src 'unsafe-inline' covers React style attributes; styles run no code.
+map $host $csp_app {
+    default "default-src 'self'; script-src 'self' https://telegram.org https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://web.telegram.org https://webk.telegram.org https://webz.telegram.org; upgrade-insecure-requests";
+}
+map $host $csp_site {
+    default "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; media-src 'self'; connect-src 'self' https://${APP_DOMAIN}; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests";
+}
+
 upstream backend_api {
     zone backend_api 64k;
     server api:8000 resolve max_fails=3 fail_timeout=10s;
