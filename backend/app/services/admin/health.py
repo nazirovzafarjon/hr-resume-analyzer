@@ -87,8 +87,8 @@ def check_ai_provider(db: Session) -> dict[str, Any]:
     }
     # With REQUIRE_USER_AI_CONFIG every HR uses their own provider, so a
     # missing platform key is expected; judge by recent attempts only.
-    metrics["per_user_credentials_required"] = settings.REQUIRE_USER_AI_CONFIG
-    if not settings.REQUIRE_USER_AI_CONFIG and (not cfg["api_key"] or not cfg["model"]):
+    metrics["per_user_credentials_required"] = settings.user_ai_config_required
+    if not settings.user_ai_config_required and (not cfg["api_key"] or not cfg["model"]):
         return _component(
             "ai_provider",
             "not_configured",

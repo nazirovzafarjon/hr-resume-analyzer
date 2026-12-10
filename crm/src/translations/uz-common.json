@@ -100,7 +100,7 @@
       "jobAnalyses": "AI bilan vakansiya yaratish",
       "left": "{limit} tadan {left} tasi qoldi",
       "used": "Bu oy {limit} tadan {used} tasi ishlatildi",
-      "costs": "To'liq AI CV tekshiruvi {check} ta, yuklangan CV ni AI o'qishi {upload} ta sarflaydi. Nomzodlarning arizalari avtomatik tekshiriladi va ular ham limitdan ketadi. O'z AI kalitingiz bilan limit yo'q.",
+      "costs": "To'liq AI CV tekshiruvi {check} ta, yuklangan CV ni AI o'qishi {upload} ta sarflaydi. Nomzodlarning arizalari avtomatik tekshiriladi va ular ham limitdan ketadi.",
       "ownKeyText": "AI so'rovlari o'z provayderingiz va kalitingiz orqali ishlaydi, shuning uchun YolLab oylik limit qo'ymaydi. Provayderingizning o'z limitlari va narxlari amal qiladi.",
       "notSetUpText": "Ungacha AI vakansiya tahlili va CV tekshiruvi o'chiq. Vakansiya yaratish va CV larni qo'lda kiritish ishlayveradi."
     },
@@ -109,10 +109,10 @@
       "cvLeft": "AI tekshiruvi 1 ta CV tekshiruvini sarflaydi. Bu oy qoldi: {limit} tadan {left}.",
       "uploadLeft": "Bu oy qolgan CV tekshiruvlari: {limit} tadan {left}.",
       "uploadPartly": "Bu oy faqat {left} ta CV tekshiruvi qoldi: AI bu {count} ta CV dan dastlabki {fit} tasini o'qiydi, qolganlarini qo'lda to'ldirasiz.",
-      "uploadLimitReached": "Bu oylik bepul CV tekshiruvlari tugadi: CV lar AI siz yuklanadi va ma'lumotlarni qo'lda to'ldirasiz. Limitsiz ishlash uchun o'z AI kalitingizni ulang.",
+      "uploadLimitReached": "Bu oylik bepul CV tekshiruvlari tugadi: CV lar AI siz yuklanadi va ma'lumotlarni qo'lda to'ldirasiz. Limit keyingi oy yangilanadi.",
       "uploadWithoutAi": "AI ulanmagan: CV lar AI siz yuklanadi va ma'lumotlarni qo'lda to'ldirasiz.",
-      "jobLimitReached": "Bu oylik bepul AI vakansiya yaratish limiti tugadi. AI siz davom eting yoki limitsiz ishlash uchun o'z AI kalitingizni ulang.",
-      "cvLimitReached": "Bu oylik bepul AI CV tekshiruvlari tugadi. Keyingi oy yangilanadi yoki limitsiz ishlash uchun o'z AI kalitingizni ulang.",
+      "jobLimitReached": "Bu oylik bepul AI vakansiya yaratish limiti tugadi. AI siz davom eting; limit keyingi oy yangilanadi.",
+      "cvLimitReached": "Bu oylik bepul AI CV tekshiruvlari tugadi. Keyingi oy yangilanadi.",
       "notSetUp": "AI hali ulanmagan."
     }
   }

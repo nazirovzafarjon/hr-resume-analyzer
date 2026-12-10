@@ -74,6 +74,8 @@ class AIProviderConfigResponse(BaseModel):
     #: True when AI features need the user's own configuration (no platform
     #: fallback; ``REQUIRE_USER_AI_CONFIG``).
     required: bool = False
+    #: False while connecting an own provider is switched off ("coming soon").
+    user_config_enabled: bool = True
     supported_providers: list[str]
     base_url: str | None = None
     #: Free CV analyses per calendar month on the platform provider; ``None``

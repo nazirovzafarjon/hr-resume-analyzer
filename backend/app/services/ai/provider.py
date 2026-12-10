@@ -7,10 +7,13 @@ refuse to run without the config it returns.
 
 Resolution rule (the single place it lives):
 
+0. While ``USER_AI_CONFIG_ENABLED`` is false (own providers are "coming
+   soon") saved custom configurations are ignored: rule 3 applies to all.
 1. The user has an active custom configuration (Settings -> "AI provider")
    -> their provider, their decrypted key and their model. Always, whatever
    ``REQUIRE_USER_AI_CONFIG`` says, and never mixed with platform values.
-2. Otherwise, with ``REQUIRE_USER_AI_CONFIG=true`` (the default) ->
+2. Otherwise, with ``REQUIRE_USER_AI_CONFIG=true`` (the default) and
+   ``USER_AI_CONFIG_ENABLED=true`` ->
    :class:`AIConfigurationRequiredError`, pointing the user to Settings.
 3. Otherwise (``REQUIRE_USER_AI_CONFIG=false``) -> the platform provider from
    the environment (``settings.ai_provider_config()``).
@@ -116,6 +119,23 @@ class AIProviderSettingsError(Exception):
         super().__init__(message)
 
 
+#: Shown when someone tries to connect their own provider while it is off.
+OWN_PROVIDER_UNAVAILABLE = (
+    "Connecting your own AI provider is not available yet. YolLab's built-in AI "
+    "is used for now."
+)
+
+
+def _ensure_user_config_enabled() -> None:
+    """Refuse (403) saving or testing own credentials while the feature is off.
+
+    Enforced on the server, not only hidden in the UI, so a direct API call
+    cannot connect an own key (and so escape the free-tier limits).
+    """
+    if not settings.USER_AI_CONFIG_ENABLED:
+        raise AIProviderSettingsError(OWN_PROVIDER_UNAVAILABLE, status_code=403)
+
+
 def _custom_config(
     provider: str, api_key: str, model_id: str, base_url: str | None = None
 ) -> dict[str, Any]:
@@ -145,9 +165,9 @@ def resolve_for_user(db: Session, user_id: int) -> dict[str, Any]:
             fallback is disabled (``REQUIRE_USER_AI_CONFIG``).
         AIServiceError: The user's custom key exists but cannot be decrypted.
     """
-    config = config_crud.get_config(db, user_id)
+    config = config_crud.get_config(db, user_id) if settings.USER_AI_CONFIG_ENABLED else None
     if config is None or not config.is_active:
-        if settings.REQUIRE_USER_AI_CONFIG:
+        if settings.user_ai_config_required:
             logger.info("AI configuration required but missing: user_id=%s", user_id)
             raise AIConfigurationRequiredError()
         cfg = settings.ai_provider_config()
@@ -206,8 +226,7 @@ class AIMonthlyLimitError(AIServiceError):
             message
             or (
                 f"You've used all {limit} free AI CV checks for this month. They reset "
-                "next month, or connect your own AI provider in Settings → AI provider "
-                "for unlimited checks."
+                "next month."
             ),
             status_code=429,
         )
@@ -221,8 +240,7 @@ class AIMonthlyJobLimitError(AIMonthlyLimitError):
             limit,
             message=(
                 f"You've used all {limit} free AI job creations for this month. They "
-                "reset next month, or connect your own AI provider in Settings → AI "
-                "provider for unlimited AI job creation."
+                "reset next month."
             ),
         )
 
@@ -418,8 +436,7 @@ def remaining_cv_checks(
 def _half_left_message(limit: int) -> str:
     return (
         f"Only half of one of this month's {limit} free AI CV checks is left, and a "
-        "full check needs a whole one. They reset next month, or connect your own AI "
-        "provider in Settings → AI provider for unlimited checks."
+        "full check needs a whole one. They reset next month."
     )
 
 
@@ -613,9 +630,10 @@ def _masked(config: UserAIProviderConfig) -> str:
 def get_status(db: Session, user_id: int) -> AIProviderConfigResponse:
     """Settings view of the user's provider (reads no secrets)."""
     config = config_crud.get_config(db, user_id)
-    active = config is not None and config.is_active
+    # While own providers are switched off a saved key is ignored everywhere.
+    active = settings.USER_AI_CONFIG_ENABLED and config is not None and config.is_active
     # The free tier only applies while the platform provider is in use.
-    on_platform = not active and not settings.REQUIRE_USER_AI_CONFIG
+    on_platform = not active and not settings.user_ai_config_required
     cv_limit = platform_cv_limit() if on_platform else None
     job_limit = platform_job_limit() if on_platform else None
     resets_at = _month_bounds_utc(db, user_id)[1] if (cv_limit or job_limit) else None
@@ -632,7 +650,8 @@ def get_status(db: Session, user_id: int) -> AIProviderConfigResponse:
         masked_api_key=_masked(config) if config else None,
         updated_at=config.updated_at if config else None,
         can_save=encryption_available(),
-        required=settings.REQUIRE_USER_AI_CONFIG,
+        required=settings.user_ai_config_required,
+        user_config_enabled=settings.USER_AI_CONFIG_ENABLED,
         supported_providers=list(AI_PROVIDER_BASE_URLS),
         base_url=config.base_url if config else None,
     )
@@ -645,10 +664,10 @@ def get_usage(db: Session, user_id: int) -> AIUsageResponse:
     checks before an AI call do, so a button the CRM disables at 0 matches
     what the server would refuse.
     """
-    config = config_crud.get_config(db, user_id)
+    config = config_crud.get_config(db, user_id) if settings.USER_AI_CONFIG_ENABLED else None
     if config is not None and config.is_active:
         return AIUsageResponse(mode="custom")
-    if settings.REQUIRE_USER_AI_CONFIG:
+    if settings.user_ai_config_required:
         return AIUsageResponse(mode="unavailable")
 
     platform = {"source": "default"}
@@ -689,6 +708,7 @@ def save_config(
         AIProviderSettingsError: No key given for a new/changed provider, or
             the server cannot encrypt keys.
     """
+    _ensure_user_config_enabled()
     if not encryption_available():
         raise AIProviderSettingsError(
             "Custom AI providers are not enabled on this server.", status_code=503
@@ -776,6 +796,7 @@ async def test_connection(
     Without ``api_key`` the saved key is used (same provider only). Provider
     errors are reduced to a safe message; details are logged without secrets.
     """
+    _ensure_user_config_enabled()
     # Resolve / validate base_url for generic provider.
     base_url = payload.base_url
     if payload.provider == "generic":

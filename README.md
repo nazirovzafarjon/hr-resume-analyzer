@@ -1391,8 +1391,10 @@ New HR and candidate registrations undergo two-phase verification:
 | `BACKEND_CORS_ORIGINS` | string | `http://localhost:5173,http://localhost:5174` | **Yes** | Comma-separated list of allowed browser origins |
 | `AI_CREDENTIAL_ENCRYPTION_KEY` | string | `""` | Optional | 32-byte url-safe base64 Fernet key to encrypt user AI keys |
 | `REQUIRE_USER_AI_CONFIG` | boolean | `true` | No | When true, recruiters must configure their own AI keys |
-| `PLATFORM_AI_DAILY_CV_LIMIT` | integer | `5` | No | Daily AI CV analyses per HR user on the platform key (0 = unlimited) |
-| `PLATFORM_AI_LIMIT_TIMEZONE` | string | `Asia/Tashkent` | No | Time zone whose midnight resets the daily CV limit |
+| `USER_AI_CONFIG_ENABLED` | boolean | `false` | No | Whether HR may connect their own AI key. Off = "not available yet": saving/testing a key is refused (403), a saved key is ignored, `REQUIRE_USER_AI_CONFIG` has no effect |
+| `PLATFORM_AI_MONTHLY_CV_LIMIT` | integer | `100` | No | Free AI CV checks per HR user per calendar month on the platform key (0 = unlimited) |
+| `PLATFORM_AI_MONTHLY_JOB_LIMIT` | integer | `3` | No | Free AI job creations per HR user per calendar month (0 = unlimited) |
+| `PLATFORM_AI_LIMIT_TIMEZONE` | string | `Asia/Tashkent` | No | Time zone whose 1st-of-month midnight resets the monthly limits. Counted from server time and stored runs only; a client's device date is never used |
 | `AI_PROVIDER` | string | `openrouter` | No | Platform fallback AI provider |
 | `AI_MODEL` | string | `""` | No | Platform fallback model identifier |
 | `AI_API_KEY` | string | `""` | No | Platform fallback AI API key |
