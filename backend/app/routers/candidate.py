@@ -302,13 +302,17 @@ def change_password(
 
 
 @router.post("/profile/image", response_model=CandidateProfile)
-async def upload_profile_image(
+def upload_profile_image(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     candidate: CandidateAccount = Depends(get_current_candidate),
 ) -> CandidateProfile:
-    """Upload or replace the profile image (same validation as HR users)."""
-    content = await file.read()
+    """Upload or replace the profile image (same validation as HR users).
+
+    A plain ``def`` (the thread pool): the image work and database write must
+    not run on the event loop.
+    """
+    content = file.file.read()
     try:
         new_path = profile_service.store_profile_image(content, file.content_type)
     except ValueError as exc:

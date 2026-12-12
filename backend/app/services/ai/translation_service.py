@@ -19,7 +19,10 @@ from collections import OrderedDict
 from typing import Any
 
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
+from app.core.database import release_connection
+from app.core.rate_limit import SlidingWindowLimiter
 from app.services.ai import provider as provider_service
 from app.services.ai.job_analyzer import (
     AIInvalidResponseError,
@@ -47,6 +50,28 @@ LANGUAGE_NAMES: dict[str, str] = {
 
 #: Maximum items in server-side translation cache.
 _CACHE_MAX_ITEMS = 1000
+
+#: Provider translations (cache misses) per user in the window. Translation
+#: is not counted against the monthly AI quota, so this keeps a user from
+#: running an unlimited translator on the platform's key. Cache hits are free.
+TRANSLATIONS_PER_USER = 60
+TRANSLATION_WINDOW_SECONDS = 10 * 60
+_translation_limiter = SlidingWindowLimiter(
+    max_events=TRANSLATIONS_PER_USER,
+    window_seconds=TRANSLATION_WINDOW_SECONDS,
+    name="ai-translation",
+)
+
+
+class TranslationLimitError(AIServiceError):
+    """Too many provider translations for one user (HTTP 429)."""
+
+    def __init__(self, retry_after: float) -> None:
+        super().__init__(
+            "Too many translations in a short time. Please wait a few minutes and try again.",
+            status_code=429,
+        )
+        self.retry_after = retry_after
 
 # Thread-safe in-memory LRU-like cache (OrderedDict)
 _translation_cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
@@ -120,6 +145,13 @@ def _parse_translation_response(text: str, model: str | None = None) -> dict[str
     return parsed
 
 
+def _resolve_config(db: Session, user_id: int) -> dict[str, Any]:
+    try:
+        return provider_service.resolve_for_user(db, user_id)
+    finally:
+        release_connection(db)
+
+
 async def translate_analysis_payload(
     payload: dict[str, Any],
     target_language: str,
@@ -150,8 +182,13 @@ async def translate_analysis_payload(
         logger.debug("Translation cache HIT for language=%s", clean_target)
         return cached, True
 
-    # 3. Resolve AI provider configuration for the requesting user
-    cfg = provider_service.resolve_for_user(db, current_user_id)
+    limit_key = str(current_user_id)
+    if not _translation_limiter.check(limit_key):
+        raise TranslationLimitError(_translation_limiter.retry_after(limit_key))
+
+    # 3. Resolve AI provider configuration for the requesting user (thread
+    # pool; the connection is released before the provider is awaited).
+    cfg = await run_in_threadpool(_resolve_config, db, current_user_id)
 
     if not cfg.get("api_key"):
         raise AIServiceError(
