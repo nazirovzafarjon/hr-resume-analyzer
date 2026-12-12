@@ -1396,6 +1396,9 @@ New HR and candidate registrations undergo two-phase verification:
 | `GOOGLE_REDIRECT_URI` | string | `http://localhost:5173/oauth/callback` | Optional | Authorized redirect URI for Google OAuth |
 | `DATABASE_URL` | string | `postgresql://postgres:postgres@localhost:5432/resume_analyzer` | **Yes** | PostgreSQL connection connection URI |
 | `DB_AUTO_MIGRATE` | boolean | `true` | No | Automatically applies pending Alembic migrations at startup |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | integer | `10` / `10` | No | SQLAlchemy connection pool per process |
+| `DB_POOL_TIMEOUT` | number | `10` | No | Seconds to wait for a pooled connection before a 503 |
+| `DB_POOL_RECYCLE` | integer | `1800` | No | Recycle pooled connections older than this (seconds) |
 | `BACKEND_CORS_ORIGINS` | string | `http://localhost:5173,http://localhost:5174` | **Yes** | Comma-separated list of allowed browser origins |
 | `AI_CREDENTIAL_ENCRYPTION_KEY` | string | `""` | Optional | 32-byte url-safe base64 Fernet key to encrypt user AI keys |
 | `FILE_ENCRYPTION_KEY` | string | `""` | **Yes** when `DEBUG=false` | 32-byte url-safe base64 key; every stored file (CVs, avatars, exports) is sealed with AES-256-GCM |

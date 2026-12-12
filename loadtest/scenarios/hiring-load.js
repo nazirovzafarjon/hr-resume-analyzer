@@ -92,7 +92,7 @@ export const options = {
     "http_req_duration{name:public_submit}": ["p(95)<2000", "p(99)<4000"],
     // HR bulk upload: every CV read and saved; reading includes the AI's delay.
     "checks{scenario:hr_cv_batch}": ["rate==1"],
-    cv_parse_ms: ["p(95)<10000"],
+    cv_parse_ms: ["p(95)<15000"], // a fresh stack (CI) reads its first PDFs cold
     "http_req_duration{name:cv_save}": ["p(95)<2000"],
     // AI batch: every application analysed, in reasonable time.
     "checks{scenario:ai_batch}": ["rate==1"],
