@@ -36,6 +36,7 @@ Knobs (environment variables for `docker compose`):
 | `LOAD_APPLY_RATE` | `10` | Peak public applications per second |
 | `LOAD_AI_BATCH_SIZE` | `50` | Applications in the Auto Analyze batch |
 | `LOAD_AI_LATENCY_MS` | `1500` | Mock AI delay per answer |
+| `LOAD_WEB_CONCURRENCY` | `2` | API worker processes (as in production) |
 | `LOAD_PORT` | `8096` | Host port of the stack's edge |
 
 CI: `.github/workflows/load.yml` runs it weekly, by hand (with the two first
@@ -76,7 +77,7 @@ their address there.
 ## Baseline
 
 Measured 2026-12-12 on a developer laptop (Docker Desktop, WSL2, 8 GB for
-Docker); a single API process, as `docker-compose.prod.yml` runs it.
+Docker). First with a single API process, as production ran until then:
 
 | | Default (10/s, batch 50) | 3 × load (30/s, batch 100) |
 | --- | --- | --- |
@@ -97,6 +98,27 @@ latency) but nothing fails. The AI batch throughput is bound by
 `worker-batch -c 4` against the 1.5 s mock: about `4 × 60 / 1.5 ≈ 160` items a
 minute at most, minus database and queue overhead.
 
+#### Several API processes (`WEB_CONCURRENCY`)
+
+PDF reading, encryption and JSON work are CPU-bound, and one Python process
+runs one of them at a time. Production now runs two uvicorn worker processes
+(`WEB_CONCURRENCY=2`, the load stack's default too); same laptop, warm stack:
+
+| | 1 process | 2 processes | 4 processes |
+| --- | --- | --- | --- |
+| Default (10/s): public submit p95 | 45 ms | 46 ms | |
+| Default (10/s): CV reads p95 | 5.9 s | 4.1 s | |
+| Default (10/s): CV save p95 | 156 ms | 223 ms | |
+| 3 × (30/s): public submit p95 / p99 | 3.2 s / 3.8 s | 410 ms / 861 ms | 67 ms / 204 ms |
+| 3 × (30/s): CV reads p95 | 8.2 s | 11.2 s (fresh stack, cold) | 4.7 s |
+| 3 × (30/s): CV save p95 | 2.5 s | 2.05 s (threshold 2 s) | 725 ms |
+| 3 × (30/s): thresholds | 2 failed | 1 failed (CV save, by 50 ms) | all passed |
+
+Each worker process holds about 220 MB after a run. The production API
+container (2 CPUs, 1 GB) fits two; for four, give it 4 CPUs and about 1.5 GB
+first. Database connections grow with it: `WEB_CONCURRENCY × (DB_POOL_SIZE +
+DB_MAX_OVERFLOW)` for the API alone, against Postgres `max_connections` (100).
+
 ### What the first run found (fixed with this test)
 
 - **The API froze under parallel CV uploads.** `parse-cv` and the public
@@ -115,12 +137,15 @@ minute at most, minus database and queue overhead.
   (`429` + `Retry-After`), checked before the body is read; the body accepts at
   most `MAX_FIELDS` parts and only the form's own file fields are read.
 
-### Next steps
+### Follow-ups (done)
 
-- Several API processes (`WEB_CONCURRENCY`) would lift the single-process
-  ceiling. Shared state is already in Postgres and Redis (token registry,
-  limits, support stream); the startup superuser seed still has to be made
-  safe for processes starting together.
 - The other `async` endpoints that touch the database (Google sign-in,
   profile images, AI provider test, job requirement file and AI job analysis,
-  translations, the Resend webhook) should follow the same pattern.
+  translations, the Resend webhook) follow the same pattern (PR #165).
+- Several API processes (`WEB_CONCURRENCY`, above). Shared state was already
+  in Postgres and Redis (token registry, limits, support stream). Startup is
+  serialized by a PostgreSQL advisory lock (the configured superuser was
+  created twice otherwise, and one process died), and `/metrics` sums every
+  process through `PROMETHEUS_MULTIPROC_DIR`. Its `endpoint` label is now the
+  route template: the raw path let anyone add a series per request and put
+  public link tokens into the metrics.

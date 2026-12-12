@@ -4,8 +4,8 @@ Creates the application and wires the routers.
 """
 import logging
 import re
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exception_handlers import http_exception_handler
@@ -23,7 +23,7 @@ from app.core.errors import EMAIL_VERIFICATION_REQUIRED, EmailVerificationRequir
 from app.core.file_storage import Keyring, StorageConfigurationError, get_file_storage
 from app.core.refresh_cookie import RefreshCookieMiddleware
 from app.core.logging_config import configure_logging
-from app.core.metrics import PrometheusMiddleware, metrics_endpoint_response
+from app.core.metrics import PrometheusMiddleware, mark_metrics_process_dead, metrics_endpoint_response
 from app.core.migrations import prepare_schema
 from app.core.request_context import REQUEST_ID_HEADER, RequestContextMiddleware, request_id_from_scope
 from app.core.sentry import init_sentry
@@ -160,12 +160,18 @@ def _ensure_database() -> None:
         from sqlalchemy import create_engine
 
         admin_engine = create_engine(admin_url, pool_pre_ping=True)
-        with admin_engine.connect() as conn:
-            conn.execution_options(isolation_level="AUTOCOMMIT")
-            conn.execute(text(f'CREATE DATABASE "{database_name}"'))
-        admin_engine.dispose()
+        try:
+            with admin_engine.connect() as conn:
+                conn.execution_options(isolation_level="AUTOCOMMIT")
+                conn.execute(text(f'CREATE DATABASE "{database_name}"'))
+        finally:
+            admin_engine.dispose()
         logger.info("Created database %r", database_name)
     except SQLAlchemyError as exc:
+        if _is_duplicate_database(exc):
+            # Another API worker process (WEB_CONCURRENCY) created it first.
+            logger.info("Database %r was created by another process", database_name)
+            return
         logger.exception("Could not create database %r", database_name)
         raise RuntimeError(
             f"Database {database_name!r} is unreachable and could not be created. "
@@ -175,6 +181,38 @@ def _ensure_database() -> None:
             "COLLATION VERSION;` and `ALTER DATABASE template1 REFRESH COLLATION "
             "VERSION;` as a database superuser."
         ) from exc
+
+
+def _is_duplicate_database(exc: SQLAlchemyError) -> bool:
+    """True for PostgreSQL's "database already exists" (SQLSTATE 42P04)."""
+    orig = getattr(exc, "orig", None)
+    # psycopg 3 calls it ``sqlstate``, psycopg2 ``pgcode``.
+    return "42P04" in (getattr(orig, "sqlstate", None), getattr(orig, "pgcode", None))
+
+
+#: Serializes the startup steps that write (schema, configured superuser,
+#: cleanup) when several API worker processes (``WEB_CONCURRENCY``) start at
+#: once. Without it two workers could both create the superuser and one would
+#: die on the unique email.
+STARTUP_LOCK_KEY = 0x52_41_53_54  # "RAST": Resume Analyzer STartup
+
+
+@contextmanager
+def startup_lock() -> Iterator[None]:
+    """Hold a PostgreSQL advisory lock shared by every API process."""
+    with engine.connect() as conn:
+        conn.execute(text("SELECT pg_advisory_lock(:key)"), {"key": STARTUP_LOCK_KEY})
+        conn.commit()
+        try:
+            yield
+        finally:
+            try:
+                conn.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": STARTUP_LOCK_KEY})
+                conn.commit()
+            except SQLAlchemyError:
+                # The lock ends with the session: never return it to the pool.
+                logger.warning("Could not release the startup lock; dropping the connection", exc_info=True)
+                conn.invalidate()
 
 
 class InsecureConfigurationError(RuntimeError):
@@ -294,10 +332,12 @@ def create_app() -> FastAPI:
         _check_insecure_configuration()
         _warn_if_sandbox_sender()
         _ensure_database()
-        _prepare_schema_and_seed_superuser()
-        _cleanup_expired_pending()
+        with startup_lock():
+            _prepare_schema_and_seed_superuser()
+            _cleanup_expired_pending()
         yield
         await close_ai_client()
+        mark_metrics_process_dead()
 
     app = FastAPI(
         title=settings.APP_NAME,

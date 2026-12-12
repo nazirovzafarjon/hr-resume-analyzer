@@ -35,6 +35,12 @@ services:
       # so per-client limits apply per simulated visitor, as in production
       # where nginx sets the header. The API port is not published.
       FORWARDED_ALLOW_IPS: "*"
+      # Worker processes as in docker-compose.prod.yml (LOAD_WEB_CONCURRENCY=1
+      # measures a single process).
+      WEB_CONCURRENCY: ${LOAD_WEB_CONCURRENCY:-2}
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
+    tmpfs:
+      - /tmp/prometheus
 
   # The E2E stack has one worker for every queue; production splits them
   # (docker-compose.prod.yml). Same split and concurrency here, so the AI

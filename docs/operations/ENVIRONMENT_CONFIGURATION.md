@@ -39,6 +39,7 @@ This document provides a comprehensive audit of all configuration variables acro
 | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | 🟢 | Optional | `10` / `10` | Connection pool per process (API, each Celery child). Keep (size + overflow) × busy processes under Postgres `max_connections`. |
 | `DB_POOL_TIMEOUT` | 🟢 | Optional | `10` | Seconds to wait for a pooled connection before failing with 503 (fail fast instead of stalling; see `loadtest/README.md`). |
 | `DB_POOL_RECYCLE` | 🟢 | Optional | `1800` | Replace pooled connections older than this many seconds. |
+| `WEB_CONCURRENCY` | 🟢 | Optional | `2` (prod compose), `1` elsewhere | uvicorn worker processes of the API, each with its own pool. Startup is safe for any number (PostgreSQL advisory lock). With more than one, set `PROMETHEUS_MULTIPROC_DIR` to an empty tmpfs (prod compose does) so `/metrics` sums every process. |
 | `REDIS_URL` | 🟡 | **Mandatory** | `redis://redis:6379/0` | Message broker and caching backend. |
 | `CELERY_BROKER_URL` | 🟡 | Optional | Falls back to `REDIS_URL` | Explicit Celery broker override. |
 | `CELERY_RESULT_BACKEND` | 🟡 | Optional | `redis://redis:6379/1` | Celery task result persistence backend. |

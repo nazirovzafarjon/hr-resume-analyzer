@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import settings
 from app.core.logging_config import JSONFormatter, scrub_log_message
-from app.core.metrics import _normalize_path
+from app.core import metrics
 from app.core.sentry import _before_send, init_sentry
 from app.main import create_app
 
@@ -73,11 +73,66 @@ def test_prometheus_metrics_endpoint():
     assert "celery_task_events_total" in content
 
 
-def test_metric_path_normalization():
-    """Verify numeric IDs and UUIDs are masked to prevent Prometheus cardinality explosions."""
-    assert _normalize_path("/api/applications/123/resume") == "/api/applications/{id}/resume"
-    assert _normalize_path("/api/jobs/42") == "/api/jobs/{id}"
-    assert _normalize_path("/api/interviews/a1b2c3d4e5f60718293a4b5c6d7e8f90") == "/api/interviews/{uuid}"
+def _endpoint_labels() -> set[str]:
+    return {
+        sample.labels["endpoint"]
+        for metric in metrics.HTTP_REQUESTS_TOTAL.collect()
+        for sample in metric.samples
+    }
+
+
+def test_metrics_label_requests_by_route_template_not_raw_path(client):
+    """Public link tokens and IDs never become label values (cardinality, privacy)."""
+    secret_token = "tok_Zx9-secret-link-0001"
+    client.get(f"/api/public/applications/{secret_token}")
+    client.get("/api/jobs/4242")
+    client.get("/uploads/profile/secretfile0001.png")
+
+    labels = _endpoint_labels()
+    assert "/api/public/applications/{token}" in labels
+    assert "/api/jobs/{job_id}" in labels
+    assert not any(
+        secret in label for label in labels for secret in (secret_token, "4242", "secretfile0001")
+    )
+
+
+def test_unmatched_paths_share_one_label(client):
+    """A scanner cannot grow the metrics with one series per random path."""
+    for i in range(5):
+        client.get(f"/no-such-page-{i}")
+
+    labels = _endpoint_labels()
+    assert metrics.UNMATCHED_ENDPOINT in labels
+    assert not any(label.startswith("/no-such-page") for label in labels)
+
+
+def test_metrics_sum_every_process_in_multiprocess_mode(tmp_path, monkeypatch):
+    """With several uvicorn workers a scrape reads the shared directory."""
+    monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", str(tmp_path))
+    collected = []
+
+    class FakeCollector:
+        def __init__(self, registry):
+            collected.append(registry)
+
+    monkeypatch.setattr(metrics.multiprocess, "MultiProcessCollector", FakeCollector)
+    response = metrics.metrics_endpoint_response()
+
+    assert response.status_code == 200
+    assert len(collected) == 1
+
+
+def test_marking_the_process_dead_only_in_multiprocess_mode(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(metrics.multiprocess, "mark_process_dead", calls.append)
+
+    monkeypatch.delenv("PROMETHEUS_MULTIPROC_DIR", raising=False)
+    metrics.mark_metrics_process_dead()
+    assert calls == []
+
+    monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", str(tmp_path))
+    metrics.mark_metrics_process_dead()
+    assert len(calls) == 1
 
 
 def test_sentry_data_scrubbing():
