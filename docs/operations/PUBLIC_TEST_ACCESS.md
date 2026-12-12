@@ -69,8 +69,8 @@ Local addresses while public access is on:
 
 ## Good to know
 
-- **Frontend changes need a rebuild.** The public CRM is a production build
-  (not the Vite dev server). Run `.\scripts\public.ps1 up` again to publish
+- **Frontend changes need a rebuild.** The public CRM and landing site are
+  production builds (not the Vite dev server). Run `.\scripts\public.ps1 up` again to publish
   new frontend or backend code.
 - **Links follow the mode.** While public, emails and bot buttons link to
   `https://<NGROK_DOMAIN>`. `down` recreates the backend with the local
@@ -86,9 +86,10 @@ Local addresses while public access is on:
   open it from the bot again. The notice does not come back on that phone.
   The bot sets the menu button when it starts, so `down` turns it back into
   the command list.
-- **Only the CRM is public.** The free plan has one domain, and the landing site
-  and the CRM both need `/`, so the landing site stays local
-  (`npm run dev` in `landing/`).
+- **Landing and CRM share one domain.** The free plan has one domain, so the
+  edge serves the landing site at `/` and sends every path the landing answers
+  with 404 (`/login`, `/dashboard`, the CRM's `/assets/...`) to the CRM. A
+  landing page and a CRM route must therefore never share a path.
 - **Not exposed:** Postgres, Redis, Flower, the API's `/docs`, and the ngrok
   inspector (bound to `127.0.0.1`).
 - **One agent per account.** The free plan allows one running ngrok agent. Stop
