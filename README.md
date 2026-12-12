@@ -1489,7 +1489,8 @@ cp .env.example .env
 ```
 
 **Python dependencies.** `requirements.in` (runtime) and `requirements-dev.in`
-(CI-only tools) list the direct dependencies; `requirements.txt` and
+(tests and development tools: pytest, ruff, flower...) list the direct
+dependencies; `requirements.txt` and
 `requirements-dev.txt` are locks compiled from them with every package,
 transitive ones included, pinned with its sha256 hashes. The Dockerfile and CI
 install them with `--require-hashes`, so a build never resolves anything new
@@ -1500,6 +1501,23 @@ docker run --rm -v "$PWD:/w" -w /w python:3.15-slim sh -c "pip install -q pip-to
   pip-compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url requirements.in && \
   pip-compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url requirements-dev.in"
 ```
+The production image ships only `requirements.txt`. For tests in Docker,
+build the development variant and mount the code (the image has no `tests/`):
+```bash
+docker build --build-arg PYTHON_DEPS=dev-deps -t yollab-backend:dev backend
+docker run --rm --network hr-resume-analyzer_default -v "$PWD/backend:/app" -w /app \
+  -e TEST_DATABASE_URL=postgresql://postgres:postgres@postgres:5432/resume_analyzer_test \
+  yollab-backend:dev python -m pytest tests -m "not integration" -q
+```
+
+**Python version.** The image runs Python 3.15 (released October 2026), and CI
+tests exactly that version (`.github/scripts/runtime-versions.sh` reads it from
+the Dockerfile). Reviewed on 2026-12-12 (audit P2-13): every locked package
+ships a wheel for 3.15, the full suite passes on it, and both the image and CI
+install wheels only (`--only-binary=:all:`). A release without a 3.15 wheel
+(as lxml 6.2.1 was) therefore fails the build by name, never a deploy. We stay
+on 3.15; go back to 3.14 (supported until 2030) only if a package we need
+stops publishing 3.15 wheels.
 
 Generate a secure encryption key for `AI_CREDENTIAL_ENCRYPTION_KEY`:
 ```bash

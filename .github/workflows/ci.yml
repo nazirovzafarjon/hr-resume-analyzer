@@ -67,10 +67,12 @@ jobs:
             backend/requirements-dev.txt
 
       # Hashed locks (compiled from backend/requirements*.in): the exact files
-      # the image installs plus the CI-only tools, nothing resolved at run time.
+      # the image installs plus the test/dev tools, nothing resolved at run
+      # time. Wheels only, as in the image: a package without a wheel for the
+      # image's Python fails here by name.
       - name: Install backend dependencies
         run: |
-          pip install --require-hashes --no-deps -r backend/requirements.txt -r backend/requirements-dev.txt
+          pip install --require-hashes --no-deps --only-binary=:all: -r backend/requirements.txt -r backend/requirements-dev.txt
           pip check
 
       # Same OCR packages as backend/Dockerfile: the requirement-file tests read

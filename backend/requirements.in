@@ -1,4 +1,6 @@
 # Direct dependencies of the backend image (API, Celery worker/beat, bot).
+# Test and development tools (pytest, flower...) are in requirements-dev.in:
+# production never ships them.
 #
 # Not installed directly: requirements.txt is the lock compiled from this file,
 # every package (transitive ones included) pinned with its sha256 hashes, and
@@ -15,9 +17,10 @@ uvicorn[standard]
 # and the Resend transactional-email REST API in app.services.email)
 httpx
 
-# Database
+# Database. The one PostgreSQL driver is psycopg 3: SQLAlchemy 2.1 runs every
+# postgresql:// DATABASE_URL on it (psycopg2 was installed too, but unused).
 sqlalchemy
-psycopg2-binary
+psycopg[binary]
 alembic
 
 # Configuration & validation
@@ -37,12 +40,6 @@ boto3
 bcrypt
 python-multipart
 
-# Testing
-pytest
-# Reads generated PDF exports in tests (pypdf: the maintained successor of the
-# deprecated PyPDF2, whose last release has an unfixed parser DoS, CVE-2023-36464)
-pypdf
-
 # PDF text and page rendering for vacancy requirement files (PDFium, run in a
 # capped separate process by app/services/document_reader.py)
 pypdfium2
@@ -50,11 +47,6 @@ pypdfium2
 # Background task processing & caching (Celery + Redis)
 celery
 redis
-# Celery monitoring dashboard (the `flower` service in docker-compose.yml, port 5555)
-flower
-
-# PostgreSQL DBAPI driver
-psycopg[binary]
 
 # Export generation
 openpyxl
