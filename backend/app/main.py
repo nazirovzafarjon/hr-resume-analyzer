@@ -6,13 +6,11 @@ import logging
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
@@ -22,6 +20,7 @@ from app.core.celery_app import check_celery_broker_health
 from app.core.config import settings
 from app.core.database import SessionLocal, engine
 from app.core.errors import EMAIL_VERIFICATION_REQUIRED, EmailVerificationRequiredError
+from app.core.file_storage import Keyring, StorageConfigurationError, get_file_storage
 from app.core.refresh_cookie import RefreshCookieMiddleware
 from app.core.logging_config import configure_logging
 from app.core.metrics import PrometheusMiddleware, metrics_endpoint_response
@@ -206,6 +205,20 @@ def _check_insecure_configuration() -> None:
                 "SECRET_KEY is missing, a known default, or shorter than 32 characters "
                 "while DEBUG is off. Set a strong random SECRET_KEY, for example "
                 "`python -c \"import secrets; print(secrets.token_urlsafe(48))\"`."
+            )
+    # Stored CVs are personal data: in production they are always encrypted.
+    try:
+        keyring = Keyring.from_settings()
+    except StorageConfigurationError as exc:
+        raise InsecureConfigurationError(str(exc)) from None
+    if keyring.current is None:
+        if settings.DEBUG:
+            logger.info("FILE_ENCRYPTION_KEY is not set; uploaded files are stored unencrypted.")
+        else:
+            raise InsecureConfigurationError(
+                "FILE_ENCRYPTION_KEY is missing while DEBUG is off: uploaded CVs would be "
+                "stored unencrypted. Set a 32-byte url-safe base64 key, for example "
+                "`python -c \"import base64,secrets;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())\"`."
             )
     if settings.DEBUG:
         logger.info("DEBUG is enabled; disable it in production.")
@@ -420,14 +433,27 @@ def create_app() -> FastAPI:
         tags=["support", "admin (superuser only)"],
     )
 
-    # Serve stored profile images (UPLOAD_DIR/profile, written by the settings
-    # service) as plain static files. Only that sub-directory is public:
-    # candidates' CVs (UPLOAD_DIR/resumes) are served exclusively through the
-    # authenticated GET /api/applications/{id}/resume. The directory is created on
-    # startup so the mount always has a valid target.
-    profile_dir = Path(settings.UPLOAD_DIR) / "profile"
-    profile_dir.mkdir(parents=True, exist_ok=True)
-    app.mount("/uploads/profile", StaticFiles(directory=profile_dir), name="uploads")
+    # Profile images (storage folder "profile") are public under their
+    # unguessable server-generated names. Only that folder is: candidates' CVs
+    # are served exclusively through the authenticated
+    # GET /api/applications/{id}/resume.
+    @app.get("/uploads/profile/{name}", include_in_schema=False)
+    def profile_image(name: str) -> Response:
+        from app.services.profile import load_profile_image
+
+        image = load_profile_image(name)
+        if image is None:
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        content, media_type = image
+        return Response(
+            content=content,
+            media_type=media_type,
+            headers={
+                # The name never changes for other content.
+                "Cache-Control": "public, max-age=86400, immutable",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     @app.get("/health/liveness", tags=["health"])
     @app.get("/health", tags=["health"])
@@ -464,13 +490,9 @@ def create_app() -> FastAPI:
             checks["broker"] = "unhealthy"
             all_ready = False
 
-        # 3. Persistent upload storage writeability
+        # 3. File storage (upload directory writable / bucket reachable)
         try:
-            upload_path = Path(settings.UPLOAD_DIR)
-            upload_path.mkdir(parents=True, exist_ok=True)
-            probe_file = upload_path / ".health_probe_tmp"
-            probe_file.write_text("ok")
-            probe_file.unlink(missing_ok=True)
+            get_file_storage().probe()
             checks["storage"] = "ok"
         except Exception as exc:
             logger.warning("Readiness probe storage check failed: %s", exc)

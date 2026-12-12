@@ -234,8 +234,8 @@ def test_resume_is_sent_as_a_document(hr, job):
     _set(application_id, resume_path=f"resumes/{name}")
 
     reply = actions.hr_resume(_profile(), application_id)
-    path, filename = reply.document
-    assert Path(path).read_bytes() == b"%PDF-1.4 test"
+    content, filename = reply.document
+    assert content == b"%PDF-1.4 test"
     assert filename == "Jane Doe - CV.pdf"
     assert "Jane Doe" in reply.text
 

@@ -253,8 +253,8 @@ class Reply:
     text: str
     buttons: Buttons = field(default_factory=list)
     awaiting_input: bool = False
-    #: ``(path, filename)`` of a file to send, with ``text`` as its caption (phase 8).
-    document: tuple[str, str] | None = None
+    #: ``(content, filename)`` of a file to send, with ``text`` as its caption (phase 8).
+    document: tuple[bytes, str] | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -800,7 +800,7 @@ def hr_resume(profile: TelegramProfile, application_id: int, page: int = 0) -> R
             name=html.escape(application.name or "—"),
             position=html.escape(application.job.position),
         )
-    return Reply(caption, document=(str(resume.path), resume.filename))
+    return Reply(caption, document=(resume.content, resume.filename))
 
 
 #: Longest piece of one answer or analysis item shown in a message.

@@ -30,7 +30,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db, release_connection
@@ -743,14 +743,14 @@ def get_application_analysis(
 # ---------------------------------------------------------------------------
 
 
-@router.get("/{application_id}/resume", response_class=FileResponse)
+@router.get("/{application_id}/resume", response_class=Response)
 def get_application_resume(
     application_id: int,
     download: bool = Query(False, description="Send as an attachment instead of inline"),
     db: Session = Depends(get_db),
     scope: AccessScope = Depends(get_access_scope),
-) -> FileResponse:
-    """Stream the application's CV to its owner (or an admin).
+) -> Response:
+    """Send the application's CV to its owner (or an admin).
 
     Inline by default (PDFs open in the browser); ``?download=true`` sends it
     as an attachment named after the candidate. Another user's application
@@ -762,16 +762,7 @@ def get_application_resume(
     except resume_file_service.ResumeUnavailableError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=exc.message) from exc
 
-    return FileResponse(
-        resume.path,
-        media_type=resume.media_type,
-        filename=resume.filename,
-        content_disposition_type="attachment" if download else "inline",
-        headers={
-            "Cache-Control": "private, no-store",
-            "X-Content-Type-Options": "nosniff",
-        },
-    )
+    return resume_file_service.resume_response(resume, download=download)
 
 
 # ---------------------------------------------------------------------------

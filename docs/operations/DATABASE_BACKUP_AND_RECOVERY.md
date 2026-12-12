@@ -193,7 +193,11 @@ docker compose -f docker-compose.prod.yml exec backup bash /opt/backup/restore_p
 ## 7. Upload Storage Backup (Resumes & Files)
 
 ### 7.1 Script & Usage
-Candidate resume files (PDF/DOCX) are stored in the filesystem (`UPLOAD_DIR`, default `/app/uploads` in Docker).
+Candidate resume files (PDF/DOCX) are stored in the filesystem (`UPLOAD_DIR`, default `/app/uploads` in Docker),
+sealed with `FILE_ENCRYPTION_KEY` (AES-256-GCM): the archive holds only ciphertext,
+and a restore is readable only with that key (keep it apart from the backups).
+With `STORAGE_BACKEND=s3` the files are in the bucket instead, which this
+volume backup does not cover.
 
 ```bash
 # Backup uploads (the backup service does this nightly)

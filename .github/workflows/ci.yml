@@ -294,6 +294,7 @@ jobs:
           # and that the files resolve; the server's real .env is not in git.
           sed -e 's|^SECRET_KEY=.*|SECRET_KEY=ci-placeholder-ci-placeholder-ci-placeholder|' \
               -e 's|^AI_CREDENTIAL_ENCRYPTION_KEY=.*|AI_CREDENTIAL_ENCRYPTION_KEY=ci-placeholder|' \
+              -e 's|^FILE_ENCRYPTION_KEY=.*|FILE_ENCRYPTION_KEY=ci-placeholder|' \
               -e 's|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=ci-placeholder|' \
               -e 's|^GRAFANA_ADMIN_PASSWORD=.*|GRAFANA_ADMIN_PASSWORD=ci-placeholder|' \
               .env.production.example > .env

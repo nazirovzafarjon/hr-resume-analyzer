@@ -80,6 +80,7 @@ refuses to start with a clear message when one is missing:
 | `SITE_DOMAIN` | Host of the landing page, e.g. `example.com` |
 | `SECRET_KEY` | Signs every session token. The API **will not start** with an empty, default or short key while `DEBUG` is off. |
 | `AI_CREDENTIAL_ENCRYPTION_KEY` | Encrypts HR users' own AI keys (Fernet) |
+| `FILE_ENCRYPTION_KEY` | Seals every stored file (CVs, avatars, exports) with AES-256-GCM. The API **will not start** without it while `DEBUG` is off. |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database credentials |
 | `GRAFANA_ADMIN_PASSWORD` | Grafana admin (no default) |
 
@@ -88,7 +89,47 @@ refuses to start with a clear message when one is missing:
 python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 # AI_CREDENTIAL_ENCRYPTION_KEY
 python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+# FILE_ENCRYPTION_KEY
+python3 -c "import base64,secrets;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"
 ```
+
+> [!IMPORTANT]
+> Store `FILE_ENCRYPTION_KEY` in a password manager, **apart from the backups**.
+> A backup of the uploads holds only ciphertext: without the key it cannot be
+> read, by an attacker or by you.
+
+### File storage
+
+CVs are personal data, so every stored file is sealed by the app before it is
+written (AES-256-GCM, a fresh nonce per file, the file name bound in so one
+file cannot be swapped for another). Where the files live is a setting:
+
+- `STORAGE_BACKEND=local` (default): the `uploads-data` volume on this server,
+  backed up nightly. Right for one server.
+- `STORAGE_BACKEND=s3`: an S3-compatible bucket (`S3_BUCKET`, `S3_ENDPOINT_URL`,
+  `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, optional `S3_PREFIX`,
+  `S3_SERVER_SIDE_ENCRYPTION`). Needed once more than one server runs the
+  app. Uzbekistan's personal-data law requires citizens' data to be stored on
+  servers in the country: use a provider or a self-hosted store (SeaweedFS,
+  MinIO) there. A self-hosted store must not be reachable from the internet;
+  give the app its own access key with rights to that one bucket only. The
+  nightly volume backup does not cover a bucket: use the provider's
+  versioning or replication.
+
+Commands (run in the `api` container, e.g.
+`docker compose -f docker-compose.prod.yml run --rm api python -m app.core.storage_cli ...`):
+
+| Task | Command |
+|---|---|
+| Seal files written before encryption was on | `encrypt` (`--dry-run` first; safe to re-run) |
+| Rotate the key | move the old key to `FILE_ENCRYPTION_PREVIOUS_KEYS`, set a new `FILE_ENCRYPTION_KEY`, restart, run `encrypt`, then remove the old key |
+| Move files to a bucket | set the `S3_*` values, run `copy --to s3`, then set `STORAGE_BACKEND=s3` and restart |
+| Move back to the volume | `copy --to local`, then `STORAGE_BACKEND=local` |
+
+`copy` moves the sealed bytes as they are and skips files already there.
+`/health/readiness` checks the volume is writable or the bucket reachable;
+the admin panel's health page shows which backend is in use and whether
+encryption is on.
 
 How the values reach the services:
 
