@@ -33,13 +33,14 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
-from app.core.database import get_db
+from app.core.database import get_db, release_connection
 from app.core.rate_limit import SlidingWindowLimiter
 from app.crud import batch as batch_crud
 from app.crud import job as job_crud
 from app.crud import application as application_crud
 from app.dependencies.audit import get_audit_context
 from app.dependencies.auth import AccessScope, get_access_scope
+from app.models.ai_analysis_run import AIAnalysisRun
 from app.models.job import Job
 from app.models.application import SOURCE_HR_UPLOAD, HiringStatus, InterviewStatus, Application
 from app.schemas.application_analysis import ApplicationAnalysisResponse
@@ -278,8 +279,8 @@ def reset_rate_limits() -> None:
     _cv_upload_limiter.reset()
 
 
-def _check_cv_upload_pace(scope: AccessScope) -> None:
-    key = str(scope.user.id)
+def _check_cv_upload_pace(user_id: int) -> None:
+    key = str(user_id)
     if not _cv_upload_limiter.check(key):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -288,14 +289,68 @@ def _check_cv_upload_pace(scope: AccessScope) -> None:
         )
 
 
+def _owned_job_ref(db: Session, job_id: int, scope: AccessScope) -> tuple[int, int]:
+    """``(job id, owner id)`` of a job in scope, else 404 (thread pool).
+
+    Releases the connection: the upload is read and parsed without one.
+    """
+    job = _get_owned_job(db, job_id, scope)
+    ref = (job.id, job.owner_id)
+    release_connection(db)
+    return ref
+
+
+def _reserve_cv_read(db: Session, owner_id: int, job_id: int) -> tuple[dict, AIAnalysisRun | None]:
+    """The owner's AI setup and a reserved quota run (thread pool).
+
+    ``reserve_cv_parse`` commits before the AI call, so no lock or connection
+    is held while the provider answers.
+    """
+    try:
+        cfg = ai_provider_service.resolve_for_user(db, owner_id)
+        reserved = ai_provider_service.reserve_cv_parse(db, owner_id, cfg, job_id=job_id)
+    except BaseException:
+        db.rollback()
+        raise
+    release_connection(db)
+    return cfg, reserved
+
+
+def _finish_cv_read(
+    db: Session,
+    reserved: AIAnalysisRun | None,
+    *,
+    cfg: dict,
+    duration_ms: int,
+    owner_id: int,
+    job_id: int,
+    error: BaseException | None,
+) -> None:
+    """Record how the AI read went (thread pool)."""
+    if reserved is not None:
+        ai_monitoring.finalize_run(db, reserved, cfg=cfg, duration_ms=duration_ms, error=error)
+    else:
+        ai_monitoring.record_run(
+            db,
+            kind=ai_monitoring.KIND_CV_PARSE,
+            cfg=cfg,
+            duration_ms=duration_ms,
+            owner_id=owner_id,
+            job_id=job_id,
+            error=error,
+        )
+
+
 async def _read_cv_with_ai(
-    db: Session, job: Job, text: str
+    db: Session, *, owner_id: int, job_id: int, text: str
 ) -> tuple[cv_parser.CVFacts | None, str, bool]:
     """Ask the AI for name and experience; never fails the upload.
 
     Returns ``(facts, ai_status, quota_charged)``. Without text, AI setup or
     quota, or when the provider fails, HR fills the fields by hand and nothing
     is charged. The job owner's provider and quota are used, as for analysis.
+    Database work runs in the thread pool and no connection is held while the
+    provider answers.
     """
     if not text.strip():
         return None, "no_text", False
@@ -303,24 +358,20 @@ async def _read_cv_with_ai(
     reserved = None
     started = time.monotonic()
 
-    def finish(error: BaseException | None = None) -> None:
-        duration_ms = round((time.monotonic() - started) * 1000)
-        if reserved is not None:
-            ai_monitoring.finalize_run(db, reserved, cfg=cfg, duration_ms=duration_ms, error=error)
-        else:
-            ai_monitoring.record_run(
-                db,
-                kind=ai_monitoring.KIND_CV_PARSE,
-                cfg=cfg,
-                duration_ms=duration_ms,
-                owner_id=job.owner_id,
-                job_id=job.id,
-                error=error,
-            )
+    async def finish(error: BaseException | None = None) -> None:
+        await run_in_threadpool(
+            _finish_cv_read,
+            db,
+            reserved,
+            cfg=cfg,
+            duration_ms=round((time.monotonic() - started) * 1000),
+            owner_id=owner_id,
+            job_id=job_id,
+            error=error,
+        )
 
     try:
-        cfg = ai_provider_service.resolve_for_user(db, job.owner_id)
-        reserved = ai_provider_service.reserve_cv_parse(db, job.owner_id, cfg, job_id=job.id)
+        cfg, reserved = await run_in_threadpool(_reserve_cv_read, db, owner_id, job_id)
         facts = await cv_parser.read_cv_facts(
             text, cfg=cfg, today=datetime.now(timezone.utc).date()
         )
@@ -329,14 +380,21 @@ async def _read_cv_with_ai(
     except ai_provider_service.AIMonthlyLimitError:
         return None, "limit_reached", False
     except AIServiceError as exc:
-        finish(exc)
+        await finish(exc)
         return None, "failed", False
     except Exception as exc:  # noqa: BLE001 -- HR can still fill the draft by hand
-        logger.exception("CV upload: AI read failed unexpectedly: job_id=%s", job.id)
-        finish(exc)
+        logger.exception("CV upload: AI read failed unexpectedly: job_id=%s", job_id)
+        await finish(exc)
         return None, "failed", False
-    finish()
+    await finish()
     return facts, "completed", reserved is not None
+
+
+def _find_duplicates(db: Session, *, owner_id: int, job_id: int, email: str) -> list:
+    """``cv_upload.find_duplicates``, then release the connection (thread pool)."""
+    duplicates = cv_upload.find_duplicates(db, owner_id=owner_id, job_id=job_id, email=email)
+    release_connection(db)
+    return duplicates
 
 
 def _display_file_name(filename: str | None) -> str:
@@ -357,17 +415,23 @@ async def parse_cv(
     start of the CV for the name and years of experience (half a CV check on
     the free plan, charged only when the AI answered). The file is kept as a
     draft for an hour; ``POST /from-cv`` with the returned token saves it.
+
+    This endpoint is ``async`` (it awaits the AI), so every database and file
+    step runs in the thread pool, and no pooled connection is held while the
+    PDF is read or the AI answers: 20 parallel uploads once exhausted the pool
+    and froze the whole API (loadtest/).
     """
-    job = _get_owned_job(db, job_id, scope)
-    _check_cv_upload_pace(scope)
+    user_id = scope.user.id  # loaded by the dependency; read before release
+    job_ref_id, owner_id = await run_in_threadpool(_owned_job_ref, db, job_id, scope)
+    _check_cv_upload_pace(user_id)
     content = await file.read(cv_upload.MAX_CV_SIZE_BYTES + 1)
     try:
         suffix = cv_upload.check_cv_file(file.filename or "", file.content_type or "", content)
     except cv_upload.CVUploadError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
 
-    cv_upload.sweep_expired_drafts()
-    stored_name = cv_upload.store_draft_file(content, suffix)
+    await run_in_threadpool(cv_upload.sweep_expired_drafts)
+    stored_name = await run_in_threadpool(cv_upload.store_draft_file, content, suffix)
     try:
         # Parsing a 10 MB PDF is CPU work: keep it off the event loop.
         extracted = await run_in_threadpool(
@@ -376,7 +440,9 @@ async def parse_cv(
         text = extracted.text if extracted.available else ""
         emails = cv_upload.find_emails(text)
         phones = cv_upload.find_phones(text)
-        facts, ai_status, charged = await _read_cv_with_ai(db, job, text)
+        facts, ai_status, charged = await _read_cv_with_ai(
+            db, owner_id=owner_id, job_id=job_ref_id, text=text
+        )
 
         email = emails[0] if emails else ""
         email_status = (
@@ -384,11 +450,15 @@ async def parse_cv(
             if email
             else cv_upload.EMAIL_MISSING
         )
-        duplicates = cv_upload.find_duplicates(db, owner_id=job.owner_id, job_id=job.id, email=email)
+        duplicates = await run_in_threadpool(
+            _find_duplicates, db, owner_id=owner_id, job_id=job_ref_id, email=email
+        )
         token, expires_at = cv_upload.issue_draft_token(
-            user_id=scope.user.id, job_id=job.id, file_name=stored_name
+            user_id=user_id, job_id=job_ref_id, file_name=stored_name
         )
     except BaseException:
+        # Synchronous on purpose: an awaited call would not run when the
+        # request is being cancelled (client gone), leaving the draft behind.
         cv_upload.discard_draft_file(stored_name)
         raise
 
@@ -405,7 +475,7 @@ async def parse_cv(
     return CVDraftResponse(
         draft_token=token,
         expires_at=expires_at,
-        job_id=job.id,
+        job_id=job_ref_id,
         file_name=_display_file_name(file.filename),
         text_available=bool(text),
         ai_status=ai_status,
