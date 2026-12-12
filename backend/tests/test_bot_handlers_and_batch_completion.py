@@ -88,12 +88,10 @@ def test_show_sends_anew_when_the_message_cannot_be_edited():
     query.answer.assert_awaited_once()
 
 
-def test_send_falls_back_when_the_document_fails(tmp_path):
+def test_send_falls_back_when_the_document_fails():
     query = _query()
     query.message.answer_document.side_effect = _bad_request("file is too big")
-    path = tmp_path / "cv.pdf"
-    path.write_bytes(b"%PDF")
-    asyncio.run(handlers._send(query, actions.Reply("cv", document=(str(path), "cv.pdf"))))
+    asyncio.run(handlers._send(query, actions.Reply("cv", document=(b"%PDF", "cv.pdf"))))
     query.message.answer.assert_awaited_once()
     assert "Rezyume" in query.message.answer.await_args.args[0]
     query.answer.assert_awaited_once()

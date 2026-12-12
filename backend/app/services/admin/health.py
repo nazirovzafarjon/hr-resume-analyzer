@@ -27,6 +27,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.file_storage import StorageError, get_file_storage
 from app.crud import ai_analysis_run as run_crud
 from app.models.analysis_batch import AnalysisBatch, AnalysisBatchStatus
 from app.models.application import AnalysisStatus, Application
@@ -133,12 +134,25 @@ def check_email() -> dict[str, Any]:
 
 
 def check_storage() -> dict[str, Any]:
+    storage = get_file_storage()
+    encrypted = storage.encrypted
+    if storage.backend.name != "local":
+        try:
+            storage.probe()
+        except StorageError:
+            return _component("storage", "down", "The object storage bucket is not reachable.", backend="s3", encrypted=encrypted)
+        return _component("storage", "healthy", "Object storage bucket is reachable.", backend="s3", encrypted=encrypted)
     upload_dir = Path(settings.UPLOAD_DIR)
     if not upload_dir.is_dir() or not os.access(upload_dir, os.W_OK):
         return _component("storage", "down", "The upload directory is missing or not writable.")
     usage = shutil.disk_usage(upload_dir)
     free_ratio = usage.free / usage.total if usage.total else 0
-    metrics = {"free_gb": round(usage.free / 1024**3, 1), "free_percent": round(free_ratio * 100, 1)}
+    metrics = {
+        "free_gb": round(usage.free / 1024**3, 1),
+        "free_percent": round(free_ratio * 100, 1),
+        "backend": "local",
+        "encrypted": encrypted,
+    }
     if free_ratio < _MIN_FREE_DISK_RATIO:
         return _component("storage", "degraded", "Disk space for uploads is running low.", **metrics)
     return _component("storage", "healthy", "Upload directory is writable.", **metrics)

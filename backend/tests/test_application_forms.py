@@ -411,7 +411,11 @@ class TestPublicSubmit:
         stored = Path(settings.UPLOAD_DIR) / application["resume_path"]
         assert stored.exists()
         assert stored.name != "my-resume.pdf"  # never trusts the filename
-        assert stored.read_bytes() == b"%PDF-fake"
+        # Sealed at rest; the storage layer opens it.
+        assert not stored.read_bytes().startswith(b"%PDF")
+        from app.core.file_storage import get_file_storage
+
+        assert get_file_storage().load(application["resume_path"]) == b"%PDF-fake"
 
         # Structured answers stored next to the candidate.
         answers = get_response_by_application(db_session, application["id"])

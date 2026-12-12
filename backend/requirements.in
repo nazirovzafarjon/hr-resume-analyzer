@@ -29,8 +29,11 @@ email-validator
 # JWT signing/verification (HS256). Replaces python-jose, which is unmaintained
 # and pulls in the vulnerable `ecdsa` package (CVE-2024-23342).
 PyJWT
-# Fernet encryption of HR users' own AI provider keys (app.core.encryption)
+# Fernet encryption of HR users' own AI provider keys (app.core.encryption),
+# AES-GCM encryption of stored files (app.core.file_storage)
 cryptography
+# S3-compatible object storage for CVs and other uploads (STORAGE_BACKEND=s3)
+boto3
 bcrypt
 python-multipart
 
