@@ -201,11 +201,17 @@ def update_application(db: Session, application: Application, payload: Applicati
 
 
 def delete_application(db: Session, application_id: int) -> None:
-    """Delete the application with the given id, if it exists."""
+    """Delete the application with the given id and its stored files."""
+    from app.services.data_retention import delete_stored_files, stored_file_keys
+
     application = db.get(Application, application_id)
     if application is not None:
+        # The CV (and any other form file) is personal data too: it goes
+        # with the row, once the row is really gone.
+        keys = stored_file_keys(application, application.application_response)
         db.delete(application)
         db.commit()
+        delete_stored_files(keys)
 
 # ---------------------------------------------------------------------------
 # Candidate Portal (always scoped to one candidate account)

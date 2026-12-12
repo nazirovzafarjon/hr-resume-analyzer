@@ -22,6 +22,7 @@ This document provides a comprehensive audit of all configuration variables acro
 | `AI_CREDENTIAL_ENCRYPTION_KEY` | 🔴 | **Mandatory for custom keys** | Fernet 32-byte URL-safe base64 key | Encrypts tenant AI API keys in PostgreSQL. Generate with `cryptography.fernet`. |
 | `FILE_ENCRYPTION_KEY` | 🔴 | **Mandatory** (API refuses to start without it when `DEBUG=false`) | 32 random bytes, url-safe base64 | Seals every stored file (CVs, drafts, avatars, exports) with AES-256-GCM. Losing it makes stored files unreadable. |
 | `FILE_ENCRYPTION_PREVIOUS_KEYS` | 🟡 | Only during a key rotation | Comma-separated old keys | Read-only keys for files sealed before a rotation (`python -m app.core.storage_cli encrypt` re-seals them). |
+| `CANDIDATE_DATA_RETENTION_DAYS` | 🟡 | Optional | `183` (about 6 months) | Candidate data retention: applications with no activity for this many days (candidate not hired) are deleted daily with their answers and files; stale candidate accounts too. `0` = off. |
 | `STORAGE_BACKEND` | 🟡 | Optional | `local` | `local` (`UPLOAD_DIR`) or `s3` (`S3_BUCKET`, `S3_ENDPOINT_URL`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PREFIX`, `S3_SERVER_SIDE_ENCRYPTION`). |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | 🟡 | Optional | `60` | JWT bearer token lifetime. |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | 🟡 | Optional | `7` | Single-use refresh token rotation lifetime. |

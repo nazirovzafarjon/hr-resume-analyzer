@@ -116,6 +116,7 @@ celery_app.autodiscover_tasks([
     "app.tasks.notifications",
     "app.tasks.exports",
     "app.tasks.outbox",
+    "app.tasks.retention",
 ])
 
 # Periodic Celery Beat Schedule
@@ -143,6 +144,12 @@ celery_app.conf.beat_schedule = {
         "task": "app.tasks.notifications.purge_notifications_task",
         "schedule": 86400.0,
         "options": {"queue": "notifications"},
+    },
+    # Candidate data retention (CANDIDATE_DATA_RETENTION_DAYS, ~6 months).
+    "purge-expired-candidate-data-daily": {
+        "task": "app.tasks.retention.purge_expired_candidate_data_task",
+        "schedule": 86400.0,
+        "options": {"queue": "default"},
     },
 }
 
