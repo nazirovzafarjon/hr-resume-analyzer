@@ -135,6 +135,18 @@ class Settings(BaseSettings):
     # several API processes cannot race). When False, the API refuses to
     # start on an out-of-date schema and asks for `alembic upgrade head`.
     DB_AUTO_MIGRATE: bool = True
+    # Connection pool of each process (the API, every Celery child). The API
+    # serves up to ~40 requests at once from its thread pool; SQLAlchemy's
+    # default 5 + 10 ran out under the load test (loadtest/). A short
+    # DB_POOL_TIMEOUT turns an exhausted pool into a quick 503 instead of a
+    # half-minute stall. Keep pool_size + max_overflow, times the processes
+    # that can be busy at once, under Postgres max_connections (default 100).
+    DB_POOL_SIZE: int = Field(default=10, ge=1, le=100)
+    DB_MAX_OVERFLOW: int = Field(default=10, ge=0, le=100)
+    DB_POOL_TIMEOUT: float = Field(default=10.0, gt=0, le=60)
+    # Recycle connections older than this (seconds), ahead of server or
+    # proxy idle timeouts; pool_pre_ping still checks each one on checkout.
+    DB_POOL_RECYCLE: int = Field(default=1800, ge=60)
 
     # CORS - comma-separated list of browser origins allowed to call this API.
     # Both Vite dev servers must be listed: the CRM (http://localhost:5173) and

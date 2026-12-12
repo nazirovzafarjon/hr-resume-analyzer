@@ -14,6 +14,7 @@ from jwt import InvalidTokenError
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.core.rate_limit import SlidingWindowLimiter
@@ -74,7 +75,7 @@ from app.services.email_verification import (
     InvalidVerificationCode,
     ResendThrottledError,
 )
-from app.services.google_auth import GoogleAuthError, authenticate_with_google
+from app.services.google_auth import GoogleAuthError, GoogleUserProfile, authenticate_with_google
 
 logger = logging.getLogger(__name__)
 
@@ -549,6 +550,15 @@ async def login_with_google(
         profile.email,
         profile.google_id[-6:],
     )
+    # This coroutine runs on the event loop: the database part goes to the
+    # thread pool, so a busy pool can never stall every other request.
+    return await run_in_threadpool(_complete_google_login, db, profile, context)
+
+
+def _complete_google_login(
+    db: Session, profile: GoogleUserProfile, context: AuditContext | None
+) -> SignInResult:
+    """Find, link or create the local user for a verified Google profile."""
     # A first-time Google sign-in *creates* an account, so it obeys the same
     # registration switch as the sign-up form. Existing accounts (matched by
     # Google id or email, exactly like get_or_create_google_user) always pass.

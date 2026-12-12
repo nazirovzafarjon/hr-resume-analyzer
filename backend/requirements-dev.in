@@ -1,9 +1,18 @@
-# Tools CI runs on the backend but the image does not ship (lint, test timeouts).
-# Locked to requirements-dev.txt the same way as requirements.in, and
+# Tools for tests and development that the production image does not ship.
+# CI installs them next to requirements.txt; the Dockerfile only with
+# --build-arg PYTHON_DEPS=dev-deps (local test runs, docker-compose.yml's
+# flower). Locked to requirements-dev.txt the same way as requirements.in, and
 # constrained by the runtime lock so shared packages keep one version.
 -c requirements.txt
 
 ruff
+pytest
 pytest-timeout
 # Coverage measurement and the CI threshold (pyproject.toml [tool.coverage])
 pytest-cov
+# Reads generated PDF exports in tests (pypdf: the maintained successor of the
+# deprecated PyPDF2, whose last release has an unfixed parser DoS, CVE-2023-36464)
+pypdf
+# Celery monitoring dashboard (the `flower` service in docker-compose.yml, port
+# 5555; development only)
+flower

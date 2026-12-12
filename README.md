@@ -45,9 +45,9 @@ A modern, full-stack recruitment platform and applicant tracking system (ATS) po
 
 ## Overview
 
-**YolLab** is an enterprise-ready recruitment management platform consisting of three tightly integrated applications:
+**YolLab** is a recruitment management platform (pre-production: a public demo runs, the production launch is being prepared) consisting of three tightly integrated applications:
 
-1. **Backend REST API (`backend/`)**: A high-performance FastAPI service backed by PostgreSQL and SQLAlchemy, featuring multi-provider LLM integrations (OpenRouter, Groq, Google Gemini, Anthropic, OpenAI, DeepSeek, and SSRF-safe custom endpoints), zero-dependency resume document text extraction (PDF, DOCX, TXT), automated background batch processing, document export generation (PDF, Excel, Word), and cryptographic security.
+1. **Backend REST API (`backend/`)**: A high-performance FastAPI service backed by PostgreSQL and SQLAlchemy, featuring multi-provider LLM integrations (OpenRouter, Groq, Google Gemini, Anthropic, OpenAI, DeepSeek, and SSRF-safe custom endpoints), sandboxed resume text extraction (PDF via PDFium with Tesseract OCR for scans, DOCX, TXT), automated background batch processing, document export generation (PDF, Excel, Word), and cryptographic security.
 2. **HR & Admin CRM (`crm/`)**: A responsive single-page application built with React 19, TypeScript, Vite, and React Router v7. It features dedicated workspaces for HR recruiters, a superuser admin console, a candidate application portal, and dynamic public application forms.
 3. **Public Landing Website (`landing/`)**: A marketing and lead generation application built with React 19, TypeScript, and Vite. It offers 4-language localization (`en`, `ru`, `uz`, `kiril`), theme synchronization, direct integration with the backend public contact service, and automatic CRM session detection.
 
@@ -72,7 +72,7 @@ graph TB
     subgraph BackendApp["API & Business Logic (backend/)"]
         FastAPI["FastAPI REST Service<br/>Uvicorn | Port 8000 (/api)"]
         AuthModule["Auth & Security<br/>JWT Purpose Claims | Fernet | Bcrypt"]
-        DocParser["Zero-Dependency Resume Parser<br/>PDF FlateDecode | DOCX XML | TXT"]
+        DocParser["Resume Text Reader<br/>PDFium + Tesseract OCR (capped process) | DOCX XML | TXT"]
         AIEngine["AI Orchestration Layer<br/>Provider Routing | Retries | SSRF Guard"]
         ExportEngine["Export Engine<br/>ReportLab | OpenPyXL | python-docx"]
         BatchEngine["Auto Analyze Engine<br/>Async Background Worker"]
@@ -129,7 +129,7 @@ graph TB
 - **Vacancy Creation & AI Parser**: HR can create jobs manually or paste unstructured job posting text to let AI automatically extract the title, company name, requirements, skills, experience, and generate customized application questions.
 - **Customizable Public Application Forms**: Every job can configure tailored application form questions (text, email, phone, single choice, and file uploads). Forms are published with a cryptographically secure token (`/apply/:token`) that can be regenerated or revoked at any time.
 - **Application Tracking Pipeline**: Complete hiring lifecycle tracking from `new` to `screening`, `interviewing`, `offered`, `hired`, or `rejected`.
-- **Zero-Dependency Resume Text Extraction**: Built-in parsers read plain text directly from uploaded `.pdf` (decompressed via zlib FlateDecode and PDF font operators `Tj`/`TJ`), `.docx` (ZIP XML extraction), and `.txt` files without requiring heavy third-party OCR runtimes.
+- **Resume Text Extraction**: `.pdf` files are read by PDFium in a separate process with memory, CPU and time caps (the upload is untrusted input to native code); a scan without a text layer has its first pages read by Tesseract OCR (Uzbek Latin and Cyrillic, Russian, English). `.docx` is read from its XML and `.txt` is decoded directly.
 - **AI Resume Match & Candidate Scoring**: Analyzes applicant resumes against job requirements and custom form answers, outputting an objective match score (0–100%), structured strengths, missing requirements, risk factors, and advisory recommendations (`strong_hire`, `hire`, `weak_hire`, `do_not_hire`).
 - **Auto Analyze Background Batches**: Bulk screen up to 1,000 new, unanalyzed applications asynchronously in the background with real-time progress tracking and cancellation controls.
 - **Comparative Candidate Analysis**: Generates relative percentile rankings and pool statistics comparing candidates within the same job vacancy based on completed AI evaluations.
@@ -227,7 +227,7 @@ resume_analyzer/
 │   │   ├── schemas/               # Pydantic validation and serialization schemas
 │   │   ├── services/              # Business logic (AI pipelines, exports, auth, email, parsing, outbox)
 │   │   └── tasks/                 # Celery background tasks (ai_analysis, notifications, exports)
-│   ├── tests/                     # 975+ automated tests covering all backend domains & background queues
+│   ├── tests/                     # ~2,000 automated tests covering all backend domains & background queues
 │   └── uploads/                   # Shared file storage (profile avatars, uploaded resumes, exports)
 │
 ├── crm/                           # HR & Admin CRM Single Page Application
@@ -310,12 +310,13 @@ During startup (`lifespan` in `backend/app/main.py`), the backend automatically:
 5. **Performs Housekeeping**: Automatically cleans up expired and consumed pending registrations from `pending_registrations`.
 6. **Graceful Shutdown**: Shuts down the shared asynchronous HTTP client releasing all persistent AI connections.
 
-### Zero-Dependency Resume Text Extraction (`resume_text.py`)
-To prevent the overhead and vulnerability footprint of heavyweight third-party document parsing daemons, the backend features custom, zero-dependency extractors:
+### Resume Text Extraction (`resume_text.py`, `document_reader.py`)
+A CV is an untrusted upload, so the parts that run native code on it are isolated:
 - **`.txt`**: Decoded using UTF-8-SIG, Windows-1252, or Latin-1 fallbacks.
 - **`.docx`**: Unzipped in memory using `zipfile`; extracts paragraph runs directly from `word/document.xml`.
-- **`.pdf`**: Inspects stream blocks, decompresses data using Python's standard `zlib.decompress` (FlateDecode), and parses text-showing operands (`Tj` and `TJ`) while handling octal and hex character escapes.
-- **Scanned / Image PDFs**: Safely identified and handled without crashing; returns an explanation indicating that the resume contained no text layer so analysis can proceed on form answers.
+- **`.pdf`**: Read by PDFium (`pypdfium2`) in `document_reader.py`, a separate process started for each file with memory (1.5 GB), CPU (90 s), file-size and wall-clock caps, at most two at a time per API process. PDFium applies each font's Unicode map, so Russian and Uzbek (Latin and Cyrillic) CVs come out as real text.
+- **Scanned / Image PDFs**: When a PDF has almost no text layer, its first two pages are read by Tesseract OCR (`uzb`, `uzb_cyrl`, `rus`, `eng`). If OCR finds nothing either, the analysis proceeds on the form answers and HR sees that the resume could not be read.
+- **`.doc`** (legacy binary Word): not parsed; HR is told why and the analysis continues without resume text.
 
 ---
 
@@ -1396,6 +1397,10 @@ New HR and candidate registrations undergo two-phase verification:
 | `GOOGLE_REDIRECT_URI` | string | `http://localhost:5173/oauth/callback` | Optional | Authorized redirect URI for Google OAuth |
 | `DATABASE_URL` | string | `postgresql://postgres:postgres@localhost:5432/resume_analyzer` | **Yes** | PostgreSQL connection connection URI |
 | `DB_AUTO_MIGRATE` | boolean | `true` | No | Automatically applies pending Alembic migrations at startup |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | integer | `10` / `10` | No | SQLAlchemy connection pool per process |
+| `DB_POOL_TIMEOUT` | number | `10` | No | Seconds to wait for a pooled connection before a 503 |
+| `DB_POOL_RECYCLE` | integer | `1800` | No | Recycle pooled connections older than this (seconds) |
+| `WEB_CONCURRENCY` | integer | `1` (`2` in prod compose) | No | uvicorn worker processes of the API |
 | `BACKEND_CORS_ORIGINS` | string | `http://localhost:5173,http://localhost:5174` | **Yes** | Comma-separated list of allowed browser origins |
 | `AI_CREDENTIAL_ENCRYPTION_KEY` | string | `""` | Optional | 32-byte url-safe base64 Fernet key to encrypt user AI keys |
 | `FILE_ENCRYPTION_KEY` | string | `""` | **Yes** when `DEBUG=false` | 32-byte url-safe base64 key; every stored file (CVs, avatars, exports) is sealed with AES-256-GCM |
@@ -1487,7 +1492,8 @@ cp .env.example .env
 ```
 
 **Python dependencies.** `requirements.in` (runtime) and `requirements-dev.in`
-(CI-only tools) list the direct dependencies; `requirements.txt` and
+(tests and development tools: pytest, ruff, flower...) list the direct
+dependencies; `requirements.txt` and
 `requirements-dev.txt` are locks compiled from them with every package,
 transitive ones included, pinned with its sha256 hashes. The Dockerfile and CI
 install them with `--require-hashes`, so a build never resolves anything new
@@ -1498,6 +1504,23 @@ docker run --rm -v "$PWD:/w" -w /w python:3.15-slim sh -c "pip install -q pip-to
   pip-compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url requirements.in && \
   pip-compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url requirements-dev.in"
 ```
+The production image ships only `requirements.txt`. For tests in Docker,
+build the development variant and mount the code (the image has no `tests/`):
+```bash
+docker build --build-arg PYTHON_DEPS=dev-deps -t yollab-backend:dev backend
+docker run --rm --network hr-resume-analyzer_default -v "$PWD/backend:/app" -w /app \
+  -e TEST_DATABASE_URL=postgresql://postgres:postgres@postgres:5432/resume_analyzer_test \
+  yollab-backend:dev python -m pytest tests -m "not integration" -q
+```
+
+**Python version.** The image runs Python 3.15 (released October 2026), and CI
+tests exactly that version (`.github/scripts/runtime-versions.sh` reads it from
+the Dockerfile). Reviewed on 2026-12-12 (audit P2-13): every locked package
+ships a wheel for 3.15, the full suite passes on it, and both the image and CI
+install wheels only (`--only-binary=:all:`). A release without a 3.15 wheel
+(as lxml 6.2.1 was) therefore fails the build by name, never a deploy. We stay
+on 3.15; go back to 3.14 (supported until 2030) only if a package we need
+stops publishing 3.15 wheels.
 
 Generate a secure encryption key for `AI_CREDENTIAL_ENCRYPTION_KEY`:
 ```bash
@@ -1703,7 +1726,7 @@ gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:8000
 
 ## Phase 1 Production Operations & Disaster Recovery
 
-Phase 1 provides an enterprise-grade production foundation with comprehensive operational documentation, backup/disaster recovery tooling, monitoring, container hardening, and automated CI/CD workflows:
+Phase 1 provides the production foundation: operational documentation, backup/disaster recovery tooling, monitoring, container hardening, and automated CI/CD workflows:
 
 - **[Production Deployment Guide](docs/operations/PRODUCTION_DEPLOYMENT.md)**: Host infrastructure prerequisites, environment provisioning, SSL/TLS, database migrations, and zero-downtime rolling update instructions.
 - **[Database Backup & Disaster Recovery](docs/operations/DATABASE_BACKUP_AND_RECOVERY.md)**: Automated PostgreSQL logical backups (`-Fc`), cryptographic SHA256 integrity verification, configurable retention policies (7d daily, 4w weekly, 3m monthly), resume storage backups, and verified isolated restoration procedures.
@@ -1753,5 +1776,5 @@ Phase 1 provides an enterprise-grade production foundation with comprehensive op
 ## Deployment Status & Known Limitations
 
 - **Containerization**: Full Docker containerization is supported via `backend/Dockerfile` and root `docker-compose.yml` for multi-worker background processing with Celery, Redis, PostgreSQL, and Flower. The application can also run natively on Node.js and Python runtimes for local development.
-- **Document Text Extraction**: The zero-dependency PDF parser extracts text from searchable PDF text streams (`Tj`/`TJ`). Scanned, image-only PDFs without an embedded OCR text layer will yield no text; for such files, the analysis engine automatically evaluates the applicant based on submitted form questions.
+- **Document Text Extraction**: OCR covers the first two pages of a scanned CV (where the name and experience usually are), so later pages of a scan are not read. Legacy `.doc` files are not parsed. In both cases the analysis also uses the submitted form answers.
 - **Legacy Word Files (`.doc`)**: Word 97-2003 binary formats are unsupported by the built-in parser. Applicants should upload modern `.docx` or searchable `.pdf` documents.

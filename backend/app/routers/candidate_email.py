@@ -15,6 +15,7 @@ import json
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -149,6 +150,6 @@ async def resend_webhook_endpoint(request: Request, db: Session = Depends(get_db
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid JSON") from None
     if not isinstance(event, dict):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid event")
-    outcome = service.handle_provider_event(db, event)
+    outcome = await run_in_threadpool(service.handle_provider_event, db, event)
     logger.info("Resend webhook %s: %s", str(event.get("type"))[:40], outcome)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
