@@ -1,0 +1,86 @@
+name: Load test
+
+# The k6 load test (loadtest/) on the hermetic stack: real API, Postgres,
+# Redis and production-split Celery workers; mock AI and mail. Weekly, by hand,
+# and on pull requests that change the load test itself. It is not a required
+# check: shared runners are noisy, so read a red run's summary before acting.
+
+on:
+  schedule:
+    - cron: "30 2 * * 1" # Mondays 02:30 UTC
+  workflow_dispatch:
+    inputs:
+      apply_rate:
+        description: "Peak public applications per second"
+        default: "10"
+      ai_batch_size:
+        description: "Applications in the Auto Analyze batch"
+        default: "50"
+  pull_request:
+    paths:
+      - "loadtest/**"
+      - "e2e/mock-services/**"
+      - ".github/workflows/load.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSE: docker compose -f e2e/docker-compose.yml -f loadtest/docker-compose.yml
+  LOAD_APPLY_RATE: ${{ inputs.apply_rate || '10' }}
+  LOAD_AI_BATCH_SIZE: ${{ inputs.ai_batch_size || '50' }}
+
+jobs:
+  k6:
+    name: Load test (k6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Validate the inputs
+        run: |
+          case "$LOAD_APPLY_RATE$LOAD_AI_BATCH_SIZE" in
+            *[!0-9]*|"") echo "::error::apply_rate and ai_batch_size must be whole numbers"; exit 1 ;;
+          esac
+
+      - name: Build and start the load-test stack
+        run: $COMPOSE up -d --build --wait --wait-timeout 420
+
+      # The k6 image runs as uid 12345; the summary is written into this mount.
+      - name: Run k6
+        run: |
+          chmod 0777 loadtest/results
+          $COMPOSE --profile load run --rm k6
+
+      - name: Write the summary to the job page
+        if: always()
+        run: |
+          if [ -f loadtest/results/summary.txt ]; then
+            { echo '```'; cat loadtest/results/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Stack logs (on failure)
+        if: failure()
+        run: $COMPOSE logs --no-color --tail=300 > loadtest/results/stack.log; tail -n 150 loadtest/results/stack.log
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: load-test-results
+          path: |
+            loadtest/results/summary.json
+            loadtest/results/summary.txt
+            loadtest/results/stack.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Stop the stack
+        if: always()
+        run: $COMPOSE --profile load down -v

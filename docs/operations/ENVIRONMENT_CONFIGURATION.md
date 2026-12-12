@@ -36,6 +36,9 @@ This document provides a comprehensive audit of all configuration variables acro
 | :--- | :---: | :--- | :--- | :--- |
 | `DATABASE_URL` | 🔴 | **Mandatory** | `postgresql://user:pass@postgres:5432/resume_analyzer` | Connection string for SQLAlchemy connection pool. |
 | `DB_AUTO_MIGRATE` | 🟡 | **Set `false` in Prod** | `false` | When `false`, migrations must be run explicitly as a pre-deploy gate. |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | 🟢 | Optional | `10` / `10` | Connection pool per process (API, each Celery child). Keep (size + overflow) × busy processes under Postgres `max_connections`. |
+| `DB_POOL_TIMEOUT` | 🟢 | Optional | `10` | Seconds to wait for a pooled connection before failing with 503 (fail fast instead of stalling; see `loadtest/README.md`). |
+| `DB_POOL_RECYCLE` | 🟢 | Optional | `1800` | Replace pooled connections older than this many seconds. |
 | `REDIS_URL` | 🟡 | **Mandatory** | `redis://redis:6379/0` | Message broker and caching backend. |
 | `CELERY_BROKER_URL` | 🟡 | Optional | Falls back to `REDIS_URL` | Explicit Celery broker override. |
 | `CELERY_RESULT_BACKEND` | 🟡 | Optional | `redis://redis:6379/1` | Celery task result persistence backend. |

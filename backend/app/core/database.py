@@ -4,7 +4,7 @@ No models or business logic live here, only database connectivity.
 """
 
 from sqlalchemy import create_engine
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
 
@@ -13,9 +13,34 @@ class Base(DeclarativeBase):
     """Base class that all SQLAlchemy models inherit from."""
 
 
-engine = create_engine(settings.DATABASE_URL, pool_pre_ping=True)
+engine = create_engine(
+    settings.DATABASE_URL,
+    pool_pre_ping=True,
+    pool_size=settings.DB_POOL_SIZE,
+    max_overflow=settings.DB_MAX_OVERFLOW,
+    pool_timeout=settings.DB_POOL_TIMEOUT,
+    pool_recycle=settings.DB_POOL_RECYCLE,
+)
 
 SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
+
+
+def release_connection(db: Session) -> None:
+    """End ``db``'s read-only transaction so its connection returns to the pool.
+
+    An ``async`` endpoint must call this (in the thread pool, like any other
+    database work) before it awaits slow I/O: an upload body, PDF reading, an
+    AI provider. Otherwise every such request keeps a pooled connection while
+    it waits, the pool runs dry under load, and the next checkout blocks the
+    event loop, which freezes the whole API (seen in loadtest/).
+
+    Loaded objects are expired afterwards: copy the values you still need
+    first. Refuses a session with unsaved changes, which rolling back would
+    silently drop.
+    """
+    if db.new or db.dirty or db.deleted:
+        raise RuntimeError("release_connection() on a session with unsaved changes")
+    db.rollback()
 
 
 def get_db():

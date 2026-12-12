@@ -2,18 +2,25 @@
 and the landing page's Contact Us form."""
 
 import json
+import math
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
-from app.core.database import get_db
+from app.core.database import get_db, release_connection
+from app.core.rate_limit import SlidingWindowLimiter, hashed_key
 from app.crud import job as job_crud
 from app.crud import application_form as application_form_crud
 from app.dependencies.candidate_auth import get_optional_candidate
 from app.models.candidate_account import CandidateAccount
 from app.models.job import Job
-from app.schemas.application_form import PublicApplicationResponse, PublicSubmissionResult
+from app.schemas.application_form import (
+    MAX_FIELDS,
+    PublicApplicationResponse,
+    PublicSubmissionResult,
+)
 from app.schemas.contact_message import ContactMessageCreate, ContactMessageResult
 from app.schemas.job import PublicJobSummary
 from app.services import application_form as application_form_service
@@ -24,6 +31,36 @@ router = APIRouter(prefix="/public", tags=["public"])
 
 # Candidate-safe messages (never expose internal errors publicly).
 _LINK_UNAVAILABLE = "This application link is no longer available."
+
+#: Submission attempts one client address may make within the window. Apply
+#: links are public and the duplicate check is per email, so without this a
+#: script could fill the disk with 10 MB CVs and flood the HR owner with
+#: new-application notifications. Generous enough for a shared office or
+#: campus network applying to a few jobs.
+PUBLIC_SUBMITS_PER_CLIENT = 10
+PUBLIC_SUBMIT_WINDOW_SECONDS = 10 * 60
+_TOO_MANY_SUBMISSIONS = "Too many applications from your network. Please try again later."
+
+_submit_limiter = SlidingWindowLimiter(
+    max_events=PUBLIC_SUBMITS_PER_CLIENT,
+    window_seconds=PUBLIC_SUBMIT_WINDOW_SECONDS,
+    name="public-apply",
+)
+
+
+def _check_submit_pace(request: Request) -> None:
+    """Count this submission attempt for the client; 429 once over the limit.
+
+    Runs before the multipart body is parsed, so a flood costs no file reads.
+    The address is hashed: the Redis key never holds a raw IP.
+    """
+    key = hashed_key(request.client.host if request.client else "unknown")
+    if not _submit_limiter.check(key):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=_TOO_MANY_SUBMISSIONS,
+            headers={"Retry-After": str(max(1, math.ceil(_submit_limiter.retry_after(key))))},
+        )
 
 
 @router.get(
@@ -125,8 +162,14 @@ async def public_submit_application(
     token is the credential. A signed-in Candidate Portal account (optional
     ``candidate_access`` bearer token) gets the application linked to it, so
     it shows up in their portal; guests can still apply.
+
+    Too many attempts from one client get 429 with ``Retry-After``. Every
+    database step runs in the thread pool, and no connection is held while
+    the (possibly slow) upload arrives: see ``release_connection``.
     """
-    form, job = _get_form_with_job(db, token)
+    candidate_account_id = candidate.id if candidate else None
+    file_field_ids = await run_in_threadpool(_open_form_file_fields, db, token)
+    _check_submit_pace(request)
 
     content_type = request.headers.get("content-type", "")
     if "multipart/form-data" not in content_type:
@@ -135,35 +178,69 @@ async def public_submit_application(
             detail="Invalid submission format.",
         )
 
-    form_data = await request.form()
+    # Starlette's defaults allow 1000 parts of each kind; a form never has
+    # more than MAX_FIELDS fields. Too many parts -> 400 before reading them.
+    async with request.form(max_files=MAX_FIELDS, max_fields=MAX_FIELDS + 1) as form_data:
+        raw_values = form_data.get("values")
+        if not isinstance(raw_values, str):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Invalid application data.",
+            )
+        try:
+            values = json.loads(raw_values)
+        except (ValueError, TypeError):
+            raise HTTPException(  # noqa: B904, TRY200 — candidate-safe message
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Invalid application data.",
+            ) from None
 
-    raw_values = form_data.get("values")
-    if not isinstance(raw_values, str):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Invalid application data.",
-        )
-    try:
-        values = json.loads(raw_values)
-    except (ValueError, TypeError):
-        raise HTTPException(  # noqa: B904, TRY200 — candidate-safe message
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Invalid application data.",
-        ) from None
+        # Read only the form's own file fields (first part wins); anything
+        # else in the body is never loaded into memory.
+        files: dict[str, tuple[str, str, bytes]] = {}
+        for key, part in form_data.multi_items():
+            if not isinstance(part, StarletteUploadFile):
+                continue
+            if key in files or key not in file_field_ids:
+                continue
+            content = await part.read()
+            files[key] = (part.filename or "", part.content_type or "", content)
 
-    # Collect uploaded files keyed by field id (first part wins).
-    files: dict[str, tuple[str, str, bytes]] = {}
-    for key, part in form_data.multi_items():
-        if not isinstance(part, StarletteUploadFile):
-            continue
-        if key in files:
-            continue
-        content = await part.read()
-        files[key] = (part.filename or "", part.content_type or "", content)
+    await run_in_threadpool(_store_submission, db, token, values, files, candidate_account_id)
+    return PublicSubmissionResult()
 
+
+def _open_form_file_fields(db: Session, token: str) -> set[str]:
+    """404 unless the link is live; the ids of its file fields.
+
+    Releases the connection before the endpoint reads the upload.
+    """
+    form, _job = _get_form_with_job(db, token)
+    file_ids = {
+        field["id"]
+        for field in (form.fields or [])
+        if field.get("type") == "file" and isinstance(field.get("id"), str)
+    }
+    release_connection(db)
+    return file_ids
+
+
+def _store_submission(
+    db: Session,
+    token: str,
+    values: object,
+    files: dict[str, tuple[str, str, bytes]],
+    candidate_account_id: int | None,
+) -> None:
+    """Validate and save the submission (thread pool).
+
+    The form is read again: the link may have been switched off while the
+    upload was arriving, and then nothing is saved (404).
+    """
+    form, job = _get_form_with_job(db, token)
     try:
         application_id = application_form_service.submit_public_application(
-            db, job, form, values, files, candidate_account_id=candidate.id if candidate else None
+            db, job, form, values, files, candidate_account_id=candidate_account_id
         )
     except application_form_service.SubmissionValidationError as exc:
         raise HTTPException(
@@ -175,7 +252,6 @@ async def public_submit_application(
         ) from exc
 
     _audit_received(db, application_id, job)
-    return PublicSubmissionResult()
 
 
 # ---------------------------------------------------------------------------

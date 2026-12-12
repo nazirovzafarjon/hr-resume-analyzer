@@ -1,0 +1,82 @@
+# Load test: the E2E stack (e2e/docker-compose.yml) with production-like
+# Celery workers, a mock AI that answers as slowly as a real model, and k6.
+#
+#   docker compose -f e2e/docker-compose.yml -f loadtest/docker-compose.yml up -d --build --wait
+#   docker compose -f e2e/docker-compose.yml -f loadtest/docker-compose.yml --profile load run --rm k6
+#   docker compose -f e2e/docker-compose.yml -f loadtest/docker-compose.yml --profile load down -v
+#
+# Relative paths below resolve from e2e/ (Compose uses the directory of the
+# FIRST -f file for every file). See loadtest/README.md for the scenarios,
+# thresholds and the last measured baseline.
+#
+# Hermetic like the E2E stack: the backend resolves no outside DNS names, so no
+# real AI provider or email service is ever called and nothing costs money.
+
+# Its own project and port, so it never touches a running E2E stack.
+name: yollab-load
+
+x-load-limits: &load-limits
+  # The free-tier monthly AI limits would stop the AI batch long before it
+  # measures anything (0 = unlimited). The mock costs nothing.
+  PLATFORM_AI_MONTHLY_CV_LIMIT: "0"
+  PLATFORM_AI_MONTHLY_JOB_LIMIT: "0"
+  CANDIDATE_EMAILS_PER_HR_PER_DAY: "10000"
+
+services:
+  mock:
+    environment:
+      # A real model takes seconds; an instant mock would hide queueing.
+      MOCK_AI_LATENCY_MS: ${LOAD_AI_LATENCY_MS:-1500}
+
+  api:
+    environment:
+      <<: *load-limits
+      # Each k6 request carries its own X-Forwarded-For (loadtest/edge.conf),
+      # so per-client limits apply per simulated visitor, as in production
+      # where nginx sets the header. The API port is not published.
+      FORWARDED_ALLOW_IPS: "*"
+
+  # The E2E stack has one worker for every queue; production splits them
+  # (docker-compose.prod.yml). Same split and concurrency here, so the AI
+  # numbers mean something for production.
+  worker:
+    environment:
+      <<: *load-limits
+    command: ["celery", "-A", "app.core.celery_app", "worker", "-Q", "notifications,exports,default", "-c", "2", "-l", "warning"]
+
+  worker-ai:
+    extends: { file: ../e2e/docker-compose.yml, service: worker }
+    environment:
+      <<: *load-limits
+    command: ["celery", "-A", "app.core.celery_app", "worker", "-Q", "ai_analysis", "-c", "2", "-l", "warning"]
+
+  worker-batch:
+    extends: { file: ../e2e/docker-compose.yml, service: worker }
+    environment:
+      <<: *load-limits
+    command: ["celery", "-A", "app.core.celery_app", "worker", "-Q", "batch_analysis", "-c", "4", "-l", "warning"]
+
+  edge:
+    depends_on:
+      worker-ai: { condition: service_healthy }
+      worker-batch: { condition: service_healthy }
+    ports: !override
+      - "127.0.0.1:${LOAD_PORT:-8096}:80"
+    volumes:
+      - ../loadtest/edge.conf:/etc/nginx/conf.d/default.conf:ro
+
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: [load]
+    depends_on:
+      edge: { condition: service_healthy }
+    environment:
+      BASE_URL: http://edge
+      AI_BATCH_SIZE: ${LOAD_AI_BATCH_SIZE:-50}
+      APPLY_RATE: ${LOAD_APPLY_RATE:-10}
+    volumes:
+      - ../loadtest/scenarios:/scripts:ro
+      - ./fixtures:/fixtures:ro
+      # Must be writable by the image's user (uid 12345); CI chmods it.
+      - ../loadtest/results:/results
+    command: ["run", "--quiet", "/scripts/hiring-load.js"]
