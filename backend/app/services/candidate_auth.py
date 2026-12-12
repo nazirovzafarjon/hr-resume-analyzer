@@ -18,6 +18,7 @@ from typing import Any
 from jwt import InvalidTokenError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.core.rate_limit import SlidingWindowLimiter
@@ -213,7 +214,7 @@ def resend_verification_email(db: Session, email: str) -> None:
     send_email_verification(db, candidate)
 
 
-from app.services.google_auth import GoogleAuthError, authenticate_with_google
+from app.services.google_auth import GoogleAuthError, GoogleUserProfile, authenticate_with_google
 
 
 def authenticate(db: Session, email: str, password: str) -> CandidateAccount:
@@ -252,6 +253,13 @@ async def login_with_google(
         raise GoogleAuthError(
             "Your Google email address is not verified, so it cannot be used to sign in."
         )
+    # This coroutine runs on the event loop: the database part goes to the
+    # thread pool, so a busy pool can never stall every other request.
+    return await run_in_threadpool(_complete_google_login, db, profile)
+
+
+def _complete_google_login(db: Session, profile: GoogleUserProfile) -> CandidateAccount:
+    """Find, link or create the candidate account for a verified Google profile."""
     candidate = candidate_crud.get_or_create_google_candidate(
         db,
         google_id=profile.google_id,

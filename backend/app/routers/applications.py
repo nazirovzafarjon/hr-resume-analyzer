@@ -316,31 +316,6 @@ def _reserve_cv_read(db: Session, owner_id: int, job_id: int) -> tuple[dict, AIA
     return cfg, reserved
 
 
-def _finish_cv_read(
-    db: Session,
-    reserved: AIAnalysisRun | None,
-    *,
-    cfg: dict,
-    duration_ms: int,
-    owner_id: int,
-    job_id: int,
-    error: BaseException | None,
-) -> None:
-    """Record how the AI read went (thread pool)."""
-    if reserved is not None:
-        ai_monitoring.finalize_run(db, reserved, cfg=cfg, duration_ms=duration_ms, error=error)
-    else:
-        ai_monitoring.record_run(
-            db,
-            kind=ai_monitoring.KIND_CV_PARSE,
-            cfg=cfg,
-            duration_ms=duration_ms,
-            owner_id=owner_id,
-            job_id=job_id,
-            error=error,
-        )
-
-
 async def _read_cv_with_ai(
     db: Session, *, owner_id: int, job_id: int, text: str
 ) -> tuple[cv_parser.CVFacts | None, str, bool]:
@@ -360,9 +335,10 @@ async def _read_cv_with_ai(
 
     async def finish(error: BaseException | None = None) -> None:
         await run_in_threadpool(
-            _finish_cv_read,
+            ai_monitoring.complete_run,
             db,
             reserved,
+            kind=ai_monitoring.KIND_CV_PARSE,
             cfg=cfg,
             duration_ms=round((time.monotonic() - started) * 1000),
             owner_id=owner_id,

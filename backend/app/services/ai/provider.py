@@ -39,8 +39,10 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import AI_PROVIDER_BASE_URLS, settings
+from app.core.database import release_connection
 from app.core.encryption import (
     DecryptionError,
     EncryptionUnavailableError,
@@ -795,35 +797,16 @@ async def test_connection(
 
     Without ``api_key`` the saved key is used (same provider only). Provider
     errors are reduced to a safe message; details are logged without secrets.
+    Reading the saved settings (and the DNS check of a custom base URL) runs
+    in the thread pool, and no pooled connection is held while the provider
+    answers.
     """
     _ensure_user_config_enabled()
-    # Resolve / validate base_url for generic provider.
-    base_url = payload.base_url
-    if payload.provider == "generic":
-        existing = config_crud.get_config(db, user_id)
-        if base_url is None and existing and existing.provider == "generic":
-            base_url = existing.base_url
-        if not base_url or not base_url.strip():
-            raise AIProviderSettingsError("Enter a base URL for this provider.", status_code=422)
-        try:
-            base_url = validate_base_url(base_url, for_save=True)
-        except UnsafeURLError as exc:
-            raise AIProviderSettingsError(str(exc), status_code=422)
-    else:
-        base_url = None
-
-    api_key = payload.api_key
-    if api_key is None:
-        existing = config_crud.get_config(db, user_id)
-        if existing is None or existing.provider != payload.provider:
-            raise AIProviderSettingsError("Enter the API key to test.")
-        try:
-            api_key = decrypt_secret(existing.api_key_encrypted)
-        except (DecryptionError, EncryptionUnavailableError):
-            return AIProviderTestResult(ok=False, message=CUSTOM_KEY_UNREADABLE)
-
-    cfg = _custom_config(payload.provider, api_key, payload.model_id, base_url)
-    cfg["max_retries"] = 0  # a test should answer quickly, not back off
+    prepared = await run_in_threadpool(_connection_test_config, db, user_id, payload)
+    if isinstance(prepared, AIProviderTestResult):
+        return prepared
+    cfg = prepared
+    api_key = cfg["api_key"]
     request_payload = _build_payload(
         cfg,
         'Reply with the JSON object {"ok": true}.',
@@ -861,3 +844,49 @@ async def test_connection(
         result.ok,
     )
     return result
+
+
+def _connection_test_config(
+    db: Session, user_id: int, payload: AIProviderTestRequest
+) -> dict[str, Any] | AIProviderTestResult:
+    """The provider settings to test, or a ready answer (thread pool).
+
+    Releases the connection, so the caller can await the provider without it.
+    """
+    try:
+        return _resolve_connection_test_config(db, user_id, payload)
+    finally:
+        release_connection(db)
+
+
+def _resolve_connection_test_config(
+    db: Session, user_id: int, payload: AIProviderTestRequest
+) -> dict[str, Any] | AIProviderTestResult:
+    # Resolve / validate base_url for generic provider.
+    base_url = payload.base_url
+    if payload.provider == "generic":
+        existing = config_crud.get_config(db, user_id)
+        if base_url is None and existing and existing.provider == "generic":
+            base_url = existing.base_url
+        if not base_url or not base_url.strip():
+            raise AIProviderSettingsError("Enter a base URL for this provider.", status_code=422)
+        try:
+            base_url = validate_base_url(base_url, for_save=True)
+        except UnsafeURLError as exc:
+            raise AIProviderSettingsError(str(exc), status_code=422)
+    else:
+        base_url = None
+
+    api_key = payload.api_key
+    if api_key is None:
+        existing = config_crud.get_config(db, user_id)
+        if existing is None or existing.provider != payload.provider:
+            raise AIProviderSettingsError("Enter the API key to test.")
+        try:
+            api_key = decrypt_secret(existing.api_key_encrypted)
+        except (DecryptionError, EncryptionUnavailableError):
+            return AIProviderTestResult(ok=False, message=CUSTOM_KEY_UNREADABLE)
+
+    cfg = _custom_config(payload.provider, api_key, payload.model_id, base_url)
+    cfg["max_retries"] = 0  # a test should answer quickly, not back off
+    return cfg

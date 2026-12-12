@@ -7,10 +7,12 @@ from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, HTTPExcepti
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 import logging
+import math
 
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.rate_limit import SlidingWindowLimiter
 from app.core.errors import EmailVerificationRequiredError
 from app.core import refresh_cookie
 from app.dependencies.audit import get_audit_context
@@ -58,6 +60,17 @@ from app.services.google_auth import GoogleAuthError
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+#: Connection tests per user in ``AI_PROVIDER_TEST_WINDOW_SECONDS``. Each one
+#: sends a request with a user-supplied key, often to a user-supplied URL, so
+#: the endpoint must not become a free relay or a fast key checker.
+AI_PROVIDER_TESTS_PER_USER = 10
+AI_PROVIDER_TEST_WINDOW_SECONDS = 5 * 60
+_ai_provider_test_limiter = SlidingWindowLimiter(
+    max_events=AI_PROVIDER_TESTS_PER_USER,
+    window_seconds=AI_PROVIDER_TEST_WINDOW_SECONDS,
+    name="ai-provider-test",
+)
 
 # Optional bearer: select-role accepts either a selection token or a session.
 _optional_bearer = HTTPBearer(auto_error=False)
@@ -530,7 +543,7 @@ def change_my_password(
 
 
 @router.post("/me/profile-image", response_model=UserProfileResponse)
-async def upload_my_profile_image(
+def upload_my_profile_image(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -544,8 +557,11 @@ async def upload_my_profile_image(
 
     Errors:
     * 400 — unsupported file type, mismatched content, or oversized upload
+
+    A plain ``def`` (the thread pool): the body is already received, and
+    decoding the image and writing it must not run on the event loop.
     """
-    content = await file.read()
+    content = file.file.read()
     try:
         return profile_service.save_profile_image(
             db,
@@ -629,8 +645,21 @@ async def test_my_ai_provider(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> AIProviderTestResult:
-    """Check credentials with one small provider request, without saving."""
+    """Check credentials with one small provider request, without saving.
+
+    Limited per user (429 with ``Retry-After``).
+    """
+    user_id = current_user.id
+    key = str(user_id)
+    if not _ai_provider_test_limiter.check(key):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many connection tests. Please wait a few minutes and try again.",
+            headers={
+                "Retry-After": str(max(1, math.ceil(_ai_provider_test_limiter.retry_after(key))))
+            },
+        )
     try:
-        return await ai_provider_service.test_connection(db, current_user.id, payload)
+        return await ai_provider_service.test_connection(db, user_id, payload)
     except ai_provider_service.AIProviderSettingsError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
