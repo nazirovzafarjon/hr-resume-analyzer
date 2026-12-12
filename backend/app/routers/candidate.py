@@ -31,7 +31,7 @@ token, the application is linked to the account.
 import logging
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
 from sqlalchemy.exc import IntegrityError
@@ -392,12 +392,12 @@ def get_application(
     return candidate_portal.application_detail(_own_application(db, candidate, application_id))
 
 
-@router.get("/applications/{application_id}/resume", response_class=FileResponse)
+@router.get("/applications/{application_id}/resume", response_class=Response)
 def get_application_resume(
     application_id: int,
     db: Session = Depends(get_db),
     candidate: CandidateAccount = Depends(get_current_candidate),
-) -> FileResponse:
+) -> Response:
     """Download the CV the candidate submitted with their own application."""
     application = _own_application(db, candidate, application_id)
     if not candidate_portal.candidate_may_download_resume(application):
@@ -406,13 +406,7 @@ def get_application_resume(
         resume = resume_file_service.get_resume_file(application)
     except resume_file_service.ResumeUnavailableError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=exc.message) from exc
-    return FileResponse(
-        resume.path,
-        media_type=resume.media_type,
-        filename=resume.filename,
-        content_disposition_type="attachment",
-        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
-    )
+    return resume_file_service.resume_response(resume, download=True)
 
 
 @router.get("/interviews", response_model=list[CandidateInterview])

@@ -1398,6 +1398,9 @@ New HR and candidate registrations undergo two-phase verification:
 | `DB_AUTO_MIGRATE` | boolean | `true` | No | Automatically applies pending Alembic migrations at startup |
 | `BACKEND_CORS_ORIGINS` | string | `http://localhost:5173,http://localhost:5174` | **Yes** | Comma-separated list of allowed browser origins |
 | `AI_CREDENTIAL_ENCRYPTION_KEY` | string | `""` | Optional | 32-byte url-safe base64 Fernet key to encrypt user AI keys |
+| `FILE_ENCRYPTION_KEY` | string | `""` | **Yes** when `DEBUG=false` | 32-byte url-safe base64 key; every stored file (CVs, avatars, exports) is sealed with AES-256-GCM |
+| `FILE_ENCRYPTION_PREVIOUS_KEYS` | string | `""` | No | Comma-separated old keys, read-only, during a key rotation |
+| `STORAGE_BACKEND` | string | `local` | No | `local` (`UPLOAD_DIR`) or `s3` (`S3_BUCKET`, `S3_ENDPOINT_URL`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PREFIX`, `S3_SERVER_SIDE_ENCRYPTION`) |
 | `REQUIRE_USER_AI_CONFIG` | boolean | `true` | No | When true, recruiters must configure their own AI keys |
 | `USER_AI_CONFIG_ENABLED` | boolean | `false` | No | Whether HR may connect their own AI key. Off = "not available yet": saving/testing a key is refused (403), a saved key is ignored, `REQUIRE_USER_AI_CONFIG` has no effect |
 | `PLATFORM_AI_MONTHLY_CV_LIMIT` | integer | `100` | No | Free AI CV checks per HR user per calendar month on the platform key (0 = unlimited) |

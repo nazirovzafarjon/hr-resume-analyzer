@@ -19,6 +19,8 @@ x-backend-environment: &backend-environment
   # Required: the API refuses to start without a strong key (JWT signing).
   SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env (48+ random characters)}
   AI_CREDENTIAL_ENCRYPTION_KEY: ${AI_CREDENTIAL_ENCRYPTION_KEY:?Set AI_CREDENTIAL_ENCRYPTION_KEY in .env (a Fernet key)}
+  # Required: the API refuses to start without it (CVs are sealed at rest).
+  FILE_ENCRYPTION_KEY: ${FILE_ENCRYPTION_KEY:?Set FILE_ENCRYPTION_KEY in .env (32 random bytes, url-safe base64)}
   DEBUG: "false"
   LOG_FORMAT: json
   SENTRY_ENVIRONMENT: production

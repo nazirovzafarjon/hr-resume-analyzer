@@ -15,7 +15,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
     CallbackQuery,
-    FSInputFile,
+    BufferedInputFile,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
@@ -615,9 +615,9 @@ async def _close_question(message: Message, state: FSMContext) -> None:
 async def _send(query: CallbackQuery, reply: "actions.Reply") -> None:
     """Send a reply as a new message (a document when it carries one)."""
     if reply.document is not None:
-        path, filename = reply.document
+        content, filename = reply.document
         try:
-            await query.message.answer_document(FSInputFile(path, filename=filename), caption=reply.text)
+            await query.message.answer_document(BufferedInputFile(content, filename=filename), caption=reply.text)
         except Exception:  # noqa: BLE001 -- e.g. over Telegram's 50 MB limit, file gone
             logger.exception("Sending a resume file to Telegram failed")
             await query.message.answer(t(_language(query.from_user), "resume_send_failed"))

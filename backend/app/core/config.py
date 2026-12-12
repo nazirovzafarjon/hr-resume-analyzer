@@ -292,10 +292,32 @@ class Settings(BaseSettings):
             return None
         return base
 
-    # Profile images (local storage, served from the /uploads static mount)
-    # Directory that stores uploaded files (profile images), relative to the
-    # directory the backend is started from.
+    # Uploaded files: CVs, CV drafts, profile images, exports
+    # (app.core.file_storage). "local" keeps them under UPLOAD_DIR (relative to
+    # the directory the backend is started from); "s3" in an S3-compatible
+    # bucket (SeaweedFS, MinIO, a regional provider, AWS).
+    STORAGE_BACKEND: Literal["local", "s3"] = "local"
     UPLOAD_DIR: str = "uploads"
+    S3_BUCKET: str = ""
+    # Empty = AWS S3; set for any other S3-compatible store (path-style URLs).
+    S3_ENDPOINT_URL: str = ""
+    S3_REGION: str = "us-east-1"
+    S3_ACCESS_KEY_ID: str = ""
+    S3_SECRET_ACCESS_KEY: str = ""
+    # Optional key prefix inside the bucket (several environments, one bucket).
+    S3_PREFIX: str = ""
+    # Optional provider-side encryption ("AES256" or "aws:kms"); files are
+    # already sealed by the app when FILE_ENCRYPTION_KEY is set.
+    S3_SERVER_SIDE_ENCRYPTION: str = ""
+    # AES-256-GCM key (32 bytes, url-safe base64) sealing every stored file.
+    # Required when DEBUG is off: the API does not start without it. Generate:
+    # python -c "import base64,secrets;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"
+    # Losing it makes every stored file unreadable: back it up apart from the
+    # data. To rotate, move the old key to FILE_ENCRYPTION_PREVIOUS_KEYS, set a
+    # new one, then run `python -m app.core.storage_cli encrypt`.
+    FILE_ENCRYPTION_KEY: str = ""
+    # Comma-separated older keys, only for reading files sealed with them.
+    FILE_ENCRYPTION_PREVIOUS_KEYS: str = ""
     # Maximum accepted size for a profile image upload, in megabytes.
     PROFILE_IMAGE_MAX_SIZE_MB: int = 5
 

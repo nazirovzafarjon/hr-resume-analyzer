@@ -12,6 +12,7 @@ through ``app.crud.user``.
 """
 
 import logging
+import re
 from pathlib import Path
 from uuid import uuid4
 
@@ -19,6 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.file_storage import StorageError, get_file_storage
 from app.crud import user as user_crud
 from app.models.user import User
 from app.schemas.user import UserProfileUpdate
@@ -32,8 +34,11 @@ _ALLOWED_IMAGE_TYPES = {
     "image/webp": ".webp",
 }
 
-# Sub-directory (inside UPLOAD_DIR) that profile images are stored in.
+# Storage folder that profile images are kept in.
 _PROFILE_IMAGES_DIR = "profile"
+#: A stored image name: what store_profile_image generates, nothing else.
+_IMAGE_NAME_RE = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp)$")
+_IMAGE_MEDIA_TYPES = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
 
 
 def update_profile(db: Session, user: User, payload: UserProfileUpdate) -> User:
@@ -95,12 +100,25 @@ def store_profile_image(content: bytes, content_type: str | None) -> str:
     if content_type and content_type != detected_type:
         raise ValueError("The file content does not match its declared type")
 
-    images_dir = _profile_images_dir()
-    images_dir.mkdir(parents=True, exist_ok=True)
-    # uuid4().hex always produces a unique, filesystem-safe name.
+    # uuid4().hex always produces a unique, safe name.
     stored_name = f"{uuid4().hex}{_ALLOWED_IMAGE_TYPES[detected_type]}"
-    (images_dir / stored_name).write_bytes(content)
+    get_file_storage().save(f"{_PROFILE_IMAGES_DIR}/{stored_name}", content)
     return f"/uploads/{_PROFILE_IMAGES_DIR}/{stored_name}"
+
+
+def load_profile_image(name: str) -> tuple[bytes, str] | None:
+    """``(content, media type)`` of a stored profile image, or ``None``.
+
+    Only server-generated names are looked up; anything else is ``None``
+    without touching storage.
+    """
+    if not _IMAGE_NAME_RE.match(name or ""):
+        return None
+    try:
+        content = get_file_storage().load(f"{_PROFILE_IMAGES_DIR}/{name}")
+    except StorageError:
+        return None
+    return content, _IMAGE_MEDIA_TYPES[Path(name).suffix]
 
 
 def delete_profile_image_file(image_url: str | None) -> None:
@@ -169,11 +187,6 @@ def _detect_image_type(content: bytes) -> str | None:
     return None
 
 
-def _profile_images_dir() -> Path:
-    """Absolute path of the directory that holds profile images."""
-    return Path(settings.UPLOAD_DIR) / _PROFILE_IMAGES_DIR
-
-
 def _delete_image_file(image_url: str | None) -> None:
     """Best-effort removal of a stored image file referenced by ``image_url``.
 
@@ -183,10 +196,6 @@ def _delete_image_file(image_url: str | None) -> None:
     """
     if not image_url:
         return
-    try:
-        name = Path(image_url).name
-        (Path(settings.UPLOAD_DIR) / _PROFILE_IMAGES_DIR / name).unlink(
-            missing_ok=True
-        )
-    except OSError:
-        logger.warning("Could not delete profile image file %r", image_url)
+    name = Path(image_url).name
+    if _IMAGE_NAME_RE.match(name):
+        get_file_storage().discard(f"{_PROFILE_IMAGES_DIR}/{name}")
