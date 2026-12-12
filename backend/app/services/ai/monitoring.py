@@ -188,6 +188,37 @@ def discard_run(db: Session, run: AIAnalysisRun | None) -> None:
             pass
 
 
+def complete_run(
+    db: Session,
+    run: AIAnalysisRun | None,
+    *,
+    kind: str,
+    cfg: dict[str, Any] | None,
+    duration_ms: int | None,
+    owner_id: int | None,
+    job_id: int | None = None,
+    error: BaseException | None = None,
+) -> None:
+    """Finish an attempt: finalize the reserved ``run``, or record a new one.
+
+    Quota-free attempts (a user's own provider) have no reserved run. Takes
+    plain ids, so an ``async`` endpoint can call it in the thread pool after
+    releasing its connection (loaded objects are expired by then).
+    """
+    if run is not None:
+        finalize_run(db, run, cfg=cfg, duration_ms=duration_ms, error=error)
+    else:
+        record_run(
+            db,
+            kind=kind,
+            cfg=cfg,
+            duration_ms=duration_ms,
+            owner_id=owner_id,
+            job_id=job_id,
+            error=error,
+        )
+
+
 # ---------------------------------------------------------------------------
 # Admin read views
 # ---------------------------------------------------------------------------
