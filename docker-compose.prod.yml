@@ -223,8 +223,21 @@ services:
       # real IPs. Safe only because port 8000 is not published: nothing but
       # nginx, which overwrites the header, reaches the API.
       FORWARDED_ALLOW_IPS: "*"
+      # uvicorn worker processes (uvicorn reads this variable). One process
+      # saturated at ~30 applications/s in loadtest/; startup is safe for any
+      # number (advisory lock in app/main.py). Each process holds ~220 MB:
+      # the 1 GB / 2 CPU limit below fits two; raise both before going to 4.
+      # Postgres connections: WEB_CONCURRENCY x (DB_POOL_SIZE +
+      # DB_MAX_OVERFLOW) for the API, plus the workers; keep it under
+      # max_connections (100).
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+      # The processes share their metrics through this tmpfs, so a scrape
+      # sums all of them (app/core/metrics.py).
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
     volumes:
       - uploads-data:/app/uploads
+    tmpfs:
+      - /tmp/prometheus
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health/liveness"]
       interval: 15s
