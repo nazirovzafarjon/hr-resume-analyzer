@@ -318,6 +318,11 @@ class Settings(BaseSettings):
     FILE_ENCRYPTION_KEY: str = ""
     # Comma-separated older keys, only for reading files sealed with them.
     FILE_ENCRYPTION_PREVIOUS_KEYS: str = ""
+    # Days a candidate's data is kept once nothing happens with it (no status
+    # change, no interview); hired candidates are kept. A daily task deletes
+    # the application, its answers and its files (app.services.data_retention).
+    # 0 turns the deletion off.
+    CANDIDATE_DATA_RETENTION_DAYS: int = Field(default=183, ge=0)
     # Maximum accepted size for a profile image upload, in megabytes.
     PROFILE_IMAGE_MAX_SIZE_MB: int = 5
 

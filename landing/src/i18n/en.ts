@@ -48,7 +48,7 @@ const privacy: LegalDocument = {
     },
     {
       title: "How long we keep it",
-      text: "Data is kept while the demo runs. It may be wiped at any time and is deleted when the demo ends. Backup copies can keep it for up to 3 months before they are overwritten.",
+      text: "Data is kept while the demo runs. A candidate's application and CV are deleted automatically 6 months after the last activity on them, unless the candidate was hired; stored CVs are encrypted. It may be wiped at any time and is deleted when the demo ends. Backup copies can keep it for up to 3 months before they are overwritten.",
     },
     {
       title: "Your rights",

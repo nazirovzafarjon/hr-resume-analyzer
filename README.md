@@ -1400,6 +1400,7 @@ New HR and candidate registrations undergo two-phase verification:
 | `AI_CREDENTIAL_ENCRYPTION_KEY` | string | `""` | Optional | 32-byte url-safe base64 Fernet key to encrypt user AI keys |
 | `FILE_ENCRYPTION_KEY` | string | `""` | **Yes** when `DEBUG=false` | 32-byte url-safe base64 key; every stored file (CVs, avatars, exports) is sealed with AES-256-GCM |
 | `FILE_ENCRYPTION_PREVIOUS_KEYS` | string | `""` | No | Comma-separated old keys, read-only, during a key rotation |
+| `CANDIDATE_DATA_RETENTION_DAYS` | integer | `183` | No | Days a candidate's data is kept after the last activity (not hired). A daily task deletes the application, answers and files; `0` turns it off |
 | `STORAGE_BACKEND` | string | `local` | No | `local` (`UPLOAD_DIR`) or `s3` (`S3_BUCKET`, `S3_ENDPOINT_URL`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PREFIX`, `S3_SERVER_SIDE_ENCRYPTION`) |
 | `REQUIRE_USER_AI_CONFIG` | boolean | `true` | No | When true, recruiters must configure their own AI keys |
 | `USER_AI_CONFIG_ENABLED` | boolean | `false` | No | Whether HR may connect their own AI key. Off = "not available yet": saving/testing a key is refused (403), a saved key is ignored, `REQUIRE_USER_AI_CONFIG` has no effect |
