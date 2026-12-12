@@ -45,7 +45,10 @@ python-multipart
 pypdfium2
 
 # Background task processing & caching (Celery + Redis)
-celery
+# [redis]: kombu's Redis transport imports `packaging`, declared only in this
+# extra. Without it a worker cannot reach the broker (it came in through
+# pytest until pytest left this file).
+celery[redis]
 redis
 
 # Export generation
