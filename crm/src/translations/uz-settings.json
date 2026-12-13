@@ -78,6 +78,15 @@
     "passwordSubtitle": "Hisobingiz parolini yangilang.",
     "themeLightDesc": "Toza, yuqori kontrastli yorug' mavzu",
     "themeDarkDesc": "Ko'zni charchatmaydigan qorong'u mavzu",
-    "themeSystemDesc": "Qurilmangiz sozlamasiga moslashadi"
+    "themeSystemDesc": "Qurilmangiz sozlamasiga moslashadi",
+    "emailChange": {
+      "title": "Yangi emailni tasdiqlang",
+      "codeSent": "{email} manziliga 6 xonali kod yubordik. Akkaunt emailini almashtirish uchun uni kiriting; shungacha joriy email saqlanadi.",
+      "codeLabel": "Xatdagi kod",
+      "codeInvalid": "Xatdagi 6 xonali kodni kiriting.",
+      "confirm": "Emailni tasdiqlash",
+      "cancel": "Joriy emailni qoldirish",
+      "confirmed": "Email o'zgartirildi"
+    }
   }
 }

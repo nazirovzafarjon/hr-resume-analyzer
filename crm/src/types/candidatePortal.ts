@@ -16,6 +16,8 @@ export type CandidateProfile = {
   has_password: boolean;
   /** False until the candidate confirms the registered email. */
   is_email_verified: boolean;
+  /** New email waiting for the code mailed to it; `email` changes only after it. */
+  pending_email?: string | null;
 };
 
 export type CandidateTokens = {

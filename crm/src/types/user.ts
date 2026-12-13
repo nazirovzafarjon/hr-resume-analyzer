@@ -17,6 +17,8 @@ export type UserProfile = {
   has_password: boolean;
   /** False until the account confirms its email; the panel is gated until then. */
   is_email_verified: boolean;
+  /** New email waiting for the code mailed to it; `email` changes only after it. */
+  pending_email?: string | null;
   /**
    * Platform administrator. Only used to show/guard the admin panel in the
    * UI; the backend re-checks it on every admin request.

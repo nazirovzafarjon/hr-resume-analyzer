@@ -34,7 +34,6 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Re
 from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import refresh_cookie
@@ -62,10 +61,12 @@ from app.schemas.candidate import (
     CandidateResetPasswordRequest,
     CandidateTokens,
 )
+from app.schemas.user import EmailChangeConfirm
 from app.services import candidate_auth
 from app.services import candidate_notifications
 from app.services import candidate_portal
 from app.services import login_throttle
+from app.services import email_change
 from app.services import profile as profile_service
 from app.services import reset_request_throttle
 from app.services import resume_file as resume_file_service
@@ -78,8 +79,9 @@ router = APIRouter()
 _bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def _profile(candidate: CandidateAccount) -> CandidateProfile:
+def _profile(candidate: CandidateAccount, db: Session | None = None) -> CandidateProfile:
     return CandidateProfile(
+        pending_email=email_change.pending_email(db, candidate) if db is not None else None,
         id=candidate.id,
         email=candidate.email,
         full_name=candidate.full_name,
@@ -282,8 +284,15 @@ def reset_password(payload: CandidateResetPasswordRequest, db: Session = Depends
 
 
 @router.get("/profile", response_model=CandidateProfile)
-def get_profile(candidate: CandidateAccount = Depends(get_current_candidate)) -> CandidateProfile:
-    return _profile(candidate)
+def get_profile(
+    candidate: CandidateAccount = Depends(get_current_candidate), db: Session = Depends(get_db)
+) -> CandidateProfile:
+    return _profile(candidate, db)
+
+
+def _email_change_http_error(exc: email_change.EmailChangeError) -> HTTPException:
+    headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+    return HTTPException(status_code=exc.status_code, detail=exc.message, headers=headers)
 
 
 @router.patch("/profile", response_model=CandidateProfile)
@@ -292,24 +301,50 @@ def update_profile(
     db: Session = Depends(get_db),
     candidate: CandidateAccount = Depends(get_current_candidate),
 ) -> CandidateProfile:
-    """Update name, email and phone (409 when the email belongs to another candidate)."""
+    """Update name and phone, or start an email change.
+
+    A new email is not applied here: a 6-digit code goes to it and the
+    response shows it as ``pending_email`` until
+    ``POST /profile/email/confirm`` (409 when the email belongs to another
+    candidate, 429 when asked too often, 503 when the code cannot be sent).
+    """
     changes = payload.model_dump(exclude_unset=True)
     if changes.get("full_name") is None:
         changes.pop("full_name", None)
-    if "email" in changes:
-        if changes["email"] is None:
-            changes.pop("email")
-        else:
-            changes["email"] = str(changes["email"]).strip().lower()
-            other = candidate_crud.get_by_email(db, changes["email"])
-            if other is not None and other.id != candidate.id:
-                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.")
-    try:
+    new_email = changes.pop("email", None)
+    if changes:
         candidate = candidate_crud.update(db, candidate, changes)
-    except IntegrityError as exc:
-        db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.") from exc
-    return _profile(candidate)
+    if new_email is not None:
+        try:
+            email_change.request_change(db, candidate, str(new_email))
+        except email_change.EmailChangeError as exc:
+            if exc.message == email_change.EMAIL_TAKEN_MESSAGE:
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=exc.message) from exc
+            raise _email_change_http_error(exc) from exc
+    return _profile(candidate, db)
+
+
+@router.post("/profile/email/confirm", response_model=CandidateProfile)
+def confirm_email_change(
+    payload: EmailChangeConfirm,
+    db: Session = Depends(get_db),
+    candidate: CandidateAccount = Depends(get_current_candidate),
+) -> CandidateProfile:
+    """Switch to the pending email with the code mailed to it (400 when wrong or expired)."""
+    try:
+        candidate = email_change.confirm_change(db, candidate, payload.code)
+    except email_change.EmailChangeError as exc:
+        raise _email_change_http_error(exc) from exc
+    return _profile(candidate, db)
+
+
+@router.delete("/profile/email/pending", response_model=CandidateProfile)
+def cancel_email_change(
+    db: Session = Depends(get_db), candidate: CandidateAccount = Depends(get_current_candidate)
+) -> CandidateProfile:
+    """Forget a pending email change."""
+    email_change.cancel(db, candidate)
+    return _profile(candidate, db)
 
 
 @router.patch("/profile/password", response_model=CandidateTokens)

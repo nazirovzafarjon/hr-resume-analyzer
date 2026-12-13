@@ -38,6 +38,7 @@ from app.schemas.auth import (
 )
 from app.schemas.user import (
     ChangePasswordRequest,
+    EmailChangeConfirm,
     UserProfileResponse,
     UserProfileUpdate,
 )
@@ -53,6 +54,7 @@ from app.services import auth as auth_service
 from app.services import audit
 from app.services import email_verification as email_verification_service
 from app.services import login_throttle
+from app.services import email_change
 from app.services import profile as profile_service
 from app.services import reset_request_throttle
 from app.services.audit import AuditAction, AuditContext, AuditResource
@@ -484,48 +486,93 @@ def select_role(
         ) from exc
 
 
-def _profile(user: User, session: CurrentSession) -> UserProfileResponse:
+def _profile(user: User, session: CurrentSession, db: Session | None = None) -> UserProfileResponse:
     """Own profile plus the session's workspace information."""
     return UserProfileResponse.model_validate(user).model_copy(
         update={
             "available_roles": [role.value for role in available_roles(user)],
             "active_role": session.role.value,
+            "pending_email": email_change.pending_email(db, user) if db is not None else None,
         }
     )
 
 
+def _email_change_http_error(exc: email_change.EmailChangeError) -> HTTPException:
+    headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+    return HTTPException(status_code=exc.status_code, detail=exc.message, headers=headers)
+
+
 @router.get("/me", response_model=UserProfileResponse)
-def get_my_profile(session: CurrentSession = Depends(get_current_session)) -> UserProfileResponse:
+def get_my_profile(
+    session: CurrentSession = Depends(get_current_session), db: Session = Depends(get_db)
+) -> UserProfileResponse:
     """Return the authenticated user's own profile and session workspace.
 
     The user is resolved from the JWT, never from a request-supplied id, so
     this can only ever return the caller's own account.
     """
-    return _profile(session.user, session)
+    return _profile(session.user, session, db)
 
 
 @router.patch("/me", response_model=UserProfileResponse)
 def update_my_profile(
     payload: UserProfileUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> User:
-    """Update the authenticated user's own name/email.
+    session: CurrentSession = Depends(get_current_session),
+) -> UserProfileResponse:
+    """Update the authenticated user's own name, or start an email change.
 
-    Both fields are optional; only the submitted ones are changed. The account
-    is resolved from the JWT, so a client-supplied ``user_id`` is meaningless
-    here and no other user can ever be modified.
+    The name changes at once. A new email does **not**: a 6-digit code is
+    mailed to it and the response carries it as ``pending_email``; only
+    ``POST /me/email/confirm`` with that code switches the account's email.
+    The account is resolved from the JWT, so no other user can be modified.
 
     Errors:
     * 400 — the new email already belongs to another account
     * 422 — empty name, invalid email
+    * 429 — too many email change requests (``Retry-After``)
+    * 503 — the code could not be sent
     """
+    user = profile_service.update_profile(db, session.user, payload)
+    if payload.email is not None:
+        try:
+            email_change.request_change(db, user, str(payload.email))
+        except email_change.EmailChangeError as exc:
+            raise _email_change_http_error(exc) from exc
+    return _profile(user, session, db)
+
+
+@router.post("/me/email/confirm", response_model=UserProfileResponse)
+def confirm_my_email_change(
+    payload: EmailChangeConfirm,
+    db: Session = Depends(get_db),
+    session: CurrentSession = Depends(get_current_session),
+    audit_ctx: AuditContext = Depends(get_audit_context),
+) -> UserProfileResponse:
+    """Switch to the pending email with the code mailed to it (400 when wrong or expired)."""
     try:
-        return profile_service.update_profile(db, current_user, payload)
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
-        ) from exc
+        user = email_change.confirm_change(db, session.user, payload.code)
+    except email_change.EmailChangeError as exc:
+        raise _email_change_http_error(exc) from exc
+    audit.record(
+        db,
+        AuditAction.UPDATE_USER,
+        resource_type=AuditResource.USER,
+        resource_id=user.id,
+        actor=user,
+        details={"fields": ["email"]},
+        context=audit_ctx,
+    )
+    return _profile(user, session, db)
+
+
+@router.delete("/me/email/pending", response_model=UserProfileResponse)
+def cancel_my_email_change(
+    db: Session = Depends(get_db), session: CurrentSession = Depends(get_current_session)
+) -> UserProfileResponse:
+    """Forget a pending email change (the account keeps its current email)."""
+    email_change.cancel(db, session.user)
+    return _profile(session.user, session, db)
 
 
 @router.patch("/me/password", response_model=Token)
