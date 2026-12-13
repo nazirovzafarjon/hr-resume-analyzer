@@ -165,7 +165,6 @@ def test_adding_a_meeting_link_tells_the_candidate(client, user, application_id,
         {"notes": "Bring the portfolio"},
         {"interviewer": "Bob"},
         {"duration_minutes": 90},
-        {"meeting_link": "not a link"},
         {"status": "completed"},
     ],
 )

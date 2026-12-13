@@ -3,7 +3,6 @@ and the landing page's Contact Us form."""
 
 import json
 import math
-import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
@@ -11,7 +10,6 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from app.core.database import get_db, release_connection
 from app.core.rate_limit import SlidingWindowLimiter, hashed_key
-from app.crud import job as job_crud
 from app.crud import application_form as application_form_crud
 from app.dependencies.candidate_auth import get_optional_candidate
 from app.models.candidate_account import CandidateAccount
@@ -22,7 +20,6 @@ from app.schemas.application_form import (
     PublicSubmissionResult,
 )
 from app.schemas.contact_message import ContactMessageCreate, ContactMessageResult
-from app.schemas.job import PublicJobSummary
 from app.services import application_form as application_form_service
 from app.services import audit
 from app.services import contact_message as contact_message_service
@@ -61,38 +58,6 @@ def _check_submit_pace(request: Request) -> None:
             detail=_TOO_MANY_SUBMISSIONS,
             headers={"Retry-After": str(max(1, math.ceil(_submit_limiter.retry_after(key))))},
         )
-
-
-@router.get(
-    "/jobs/{job_id}",
-    response_model=PublicJobSummary,
-)
-def public_get_job(
-    job_id: str,
-    db: Session = Depends(get_db),
-) -> PublicJobSummary:
-    """Get job presentation fields for a public application page (no auth).
-
-    Legacy lookup (superseded by the token-based ``/public/applications/{token}``
-    flow). Returns only presentation fields — never ``leads_count`` or the
-    application form (which carries its secret ``public_token``): this
-    endpoint accepts a guessable integer id, so nothing sensitive can ride
-    along with it.
-    """
-    job: Job | None = None
-    try:
-        job_uuid = uuid.UUID(job_id)
-        job = job_crud.get_job_by_public_id(db, job_uuid)
-    except ValueError:
-        try:
-            job = job_crud.get_job(db, int(job_id))
-        except ValueError:
-            pass
-
-    if job is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found")
-
-    return job
 
 
 def _audit_received(db: Session, application_id: int, job: Job) -> None:
