@@ -13,8 +13,9 @@ raw provider payloads are never stored.
 """
 
 from datetime import datetime, timezone
+from decimal import Decimal
 
-from sqlalchemy import DateTime, Float, ForeignKey, Index, Integer, String, func
+from sqlalchemy import DateTime, Float, ForeignKey, Index, Integer, Numeric, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -64,3 +65,14 @@ class AIAnalysisRun(Base):
     #: HTTP status the API reported for the failure (e.g. 429, 502, 503).
     http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
     error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Usage the provider reported, summed over every billed reply of the
+    # attempt (an empty answer is retried and billed twice). NULL when the
+    # provider reported none.
+    input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: USD: the provider's own figure (OpenRouter) or tokens x AI_MODEL_PRICES;
+    #: NULL when neither is known (never guessed).
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(14, 8), nullable=True)
+    #: ``<feature>@<version>`` of the prompt that produced the answer, so
+    #: scores are only compared between runs of the same prompt.
+    prompt_version: Mapped[str | None] = mapped_column(String(40), nullable=True)

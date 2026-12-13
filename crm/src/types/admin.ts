@@ -300,6 +300,39 @@ export type AIRunRow = {
   error_category: string | null;
   http_status: number | null;
   error_message: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cost_usd: number | null;
+  prompt_version: string | null;
+};
+
+export type AIUsageRow = {
+  key?: string | null;
+  provider?: string | null;
+  model?: string | null;
+  source?: string | null;
+  owner_email?: string | null;
+  runs: number;
+  metered_runs: number;
+  input_tokens: number;
+  output_tokens: number;
+  /** USD over priced runs; null when no run has a known cost. */
+  cost_usd: number | null;
+  avg_cost_usd: number | null;
+  /** Billed runs whose cost is unknown (model missing from AI_MODEL_PRICES). */
+  unpriced_runs: number;
+};
+
+export type AIUsageReport = {
+  days: number;
+  since: string;
+  totals: AIUsageRow;
+  by_kind: AIUsageRow[];
+  by_model: AIUsageRow[];
+  top_owners: AIUsageRow[];
+  cost_per_1000_cv_usd: number | null;
+  prompt_versions: { prompt_version: string | null; runs: number; avg_score: number | null }[];
+  priced_models: string[];
 };
 
 // Audit + errors ---------------------------------------------------------------

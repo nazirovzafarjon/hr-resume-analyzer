@@ -12,6 +12,7 @@ import Table, { type TableColumn } from "../../components/ui/Table";
 import { SkeletonCards } from "../../components/ui/Skeleton";
 import BarComparisonChart from "../../components/charts/BarComparisonChart";
 import ServerTable from "../../components/admin/ServerTable";
+import AIUsageCard from "../../components/admin/AIUsageCard";
 import { RunStatusBadge, formatScore } from "../../components/admin/badges";
 import { DateRangeFields, ToolbarSelect } from "../../components/admin/filters";
 import { useLanguage } from "../../contexts/LanguageContext";
@@ -22,7 +23,7 @@ import { getErrorMessage } from "../../utils/apiError";
 import { formatDateTime } from "../../utils/date";
 import { translateOr } from "../../utils/statusLabels";
 import type { AIOverview, AIRunRow } from "../../types/admin";
-import { formatDuration } from "./adminFormat";
+import { formatDuration, formatTokens, formatUsd } from "./adminFormat";
 
 const DEFAULTS = { status: "", kind: "", error_category: "", date_from: "", date_to: "" };
 const PAGE_SIZE = 25;
@@ -117,7 +118,17 @@ export default function AdminAIAnalysisPage() {
         hideOnMobile: true,
         render: (row) =>
           row.status === "completed" ? (
-            <span className="table-muted">{formatScore(row.score)}</span>
+            <div>
+              <span className="table-muted">{formatScore(row.score)}</span>
+              {row.input_tokens != null && (
+                <div className="table-secondary">
+                  {t("admin.ai.usage.runCost", {
+                    tokens: formatTokens((row.input_tokens ?? 0) + (row.output_tokens ?? 0)),
+                    cost: formatUsd(row.cost_usd),
+                  })}
+                </div>
+              )}
+            </div>
           ) : (
             <span className="table-muted admin-truncate" title={row.error_message ?? undefined}>
               {row.error_message ?? "—"}
@@ -272,6 +283,8 @@ export default function AdminAIAnalysisPage() {
           </Card>
         </>
       )}
+
+      <AIUsageCard />
 
       <Card title={t("admin.ai.runsTitle")} subtitle={t("admin.ai.runsSubtitle")} flush>
         <FilterBar active={active} onClear={clear}>

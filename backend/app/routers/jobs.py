@@ -40,6 +40,7 @@ from app.schemas.job import (
     RequirementFileText,
 )
 from app.services.ai import monitoring as ai_monitoring
+from app.services.ai.usage import AIUsage, measure_usage
 from app.services.ai import provider as ai_provider_service
 from app.services import application_form as application_form_service
 from app.services import audit
@@ -383,6 +384,7 @@ async def analyze_job(
     cfg: dict = {}
     reserved_run = None
     started = time.monotonic()
+    usage = AIUsage()
 
     async def record(error: BaseException | None = None) -> None:
         await run_in_threadpool(
@@ -394,14 +396,16 @@ async def analyze_job(
             duration_ms=round((time.monotonic() - started) * 1000),
             owner_id=user_id,
             error=error,
+            usage=usage,
         )
 
     try:
         # The user's own provider when configured, else the platform's.
         cfg, reserved_run = await run_in_threadpool(_reserve_job_analysis, db, user_id)
-        result = await analyze_vacancy(
-            payload.content, cfg=cfg, form_language=payload.form_language
-        )
+        with measure_usage() as usage:
+            result = await analyze_vacancy(
+                payload.content, cfg=cfg, form_language=payload.form_language
+            )
     except AIServiceError as exc:
         # Neither a rejected vacancy text (422), missing AI configuration, nor
         # hitting the monthly quota reached a provider, so release any slot and

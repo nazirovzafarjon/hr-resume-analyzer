@@ -215,3 +215,14 @@
   flex-direction: column;
   gap: var(--space-xs);
 }
+
+/* AI usage & cost card: stacked stats, notes and tables with even rhythm. */
+.ai-usage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.ai-usage .mini-heading {
+  margin: var(--space-sm) 0 0;
+}
