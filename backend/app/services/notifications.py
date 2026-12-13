@@ -44,6 +44,7 @@ from sqlalchemy import delete, event, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from app.core.database import rollback_quietly
 from app.crud.query_utils import affected_rows
 
 from app.crud.query_utils import owner_filter
@@ -184,10 +185,7 @@ def emit(db: Session, **kwargs: Any) -> None:
         db.commit()
     except Exception:  # noqa: BLE001 -- a notification must never fail the action
         logger.exception("Could not store notification: type=%s", kwargs.get("type"))
-        try:
-            db.rollback()
-        except Exception:  # noqa: BLE001
-            pass
+        rollback_quietly(db)
 
 
 def _job_data(job: Job) -> dict[str, Any]:
@@ -488,10 +486,7 @@ def project_audit_entry(
         handler(db, identifier, actor, details or {})
     except Exception:  # noqa: BLE001 -- a notification must never fail the action
         logger.exception("Could not project audit action into a notification: action=%s", action)
-        try:
-            db.rollback()
-        except Exception:  # noqa: BLE001
-            pass
+        rollback_quietly(db)
 
 
 # -- Scheduled events -----------------------------------------------------------

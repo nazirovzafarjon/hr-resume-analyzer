@@ -37,7 +37,7 @@ def is_redis_available() -> bool:
     try:
         client = redis.Redis.from_url(broker_url, socket_connect_timeout=2)
         return bool(client.ping())
-    except Exception:
+    except (redis.RedisError, ValueError):
         return False
 
 
