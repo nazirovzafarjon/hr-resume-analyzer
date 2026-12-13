@@ -16,6 +16,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
     CallbackQuery,
     BufferedInputFile,
+    InaccessibleMessage,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
@@ -86,8 +87,12 @@ def _language(user: User | None) -> str | None:
     return _chosen_language.get() or (user.language_code if user else None)
 
 
-def _profile(message: Message, user=None) -> TelegramProfile:
-    user = user or message.from_user
+def _profile(message: Message | InaccessibleMessage, user: User | None = None) -> TelegramProfile:
+    """Who is talking: ``user`` (a button press) or the message's sender."""
+    if user is None:
+        user = getattr(message, "from_user", None)  # an InaccessibleMessage has no sender
+        if user is None:
+            raise ValueError("a message without a sender has no profile")
     return TelegramProfile(
         telegram_user_id=user.id,
         chat_id=message.chat.id,
@@ -129,7 +134,7 @@ async def on_start(message: Message, command: CommandObject, state: FSMContext) 
         text, buttons = t(profile.language_code, "error"), []
     await message.answer(text, reply_markup=_keyboard(buttons), disable_web_page_preview=True)
     chosen = _chosen_language.get()
-    if chosen:
+    if chosen and message.bot is not None:
         await set_chat_commands(message.bot, message.chat.id, chosen)
 
 
@@ -141,7 +146,7 @@ async def on_home_callback(query: CallbackQuery, state: FSMContext) -> None:
         return
     await state.set_state(None)
     profile = _profile(query.message, query.from_user)
-    reply = await _run(profile, actions.home, profile, query.data.split(":", 1)[1])
+    reply = await _run(profile, actions.home, profile, _data(query).split(":", 1)[1])
     await _show(query, reply)
 
 
@@ -162,7 +167,7 @@ async def on_unlink_callback(query: CallbackQuery) -> None:
         await _answer(query)
         return
     profile = _profile(query.message, query.from_user)
-    reply = await _run(profile, actions.unlink_choice, profile, query.data.split(":", 1)[1])
+    reply = await _run(profile, actions.unlink_choice, profile, _data(query).split(":", 1)[1])
     await _show(query, reply)
 
 
@@ -190,7 +195,7 @@ async def on_application_callback(query: CallbackQuery) -> None:
         return
     profile = _profile(query.message, query.from_user)
     try:
-        parts = query.data.split(":")
+        parts = _data(query).split(":")
         if parts[0] == "apps":
             reply = await _run(profile, actions.applications_page, profile, int(parts[1]))
         else:
@@ -265,7 +270,7 @@ async def on_language_callback(query: CallbackQuery) -> None:
         await _answer(query)
         return
     profile = _profile(query.message, query.from_user)
-    parts = query.data.split(":")
+    parts = _data(query).split(":")
     if len(parts) not in (2, 3):
         await _answer(query)
         return
@@ -279,7 +284,7 @@ async def on_language_callback(query: CallbackQuery) -> None:
         logger.exception("Saving the bot language failed")
         reply, chosen = actions.Reply(t(profile.language_code, "error"), [actions.home_row(profile.language_code)]), None
     await _show(query, reply)
-    if chosen:
+    if chosen and query.bot is not None and query.message is not None:
         await set_chat_commands(query.bot, query.message.chat.id, chosen)
 
 
@@ -296,7 +301,7 @@ async def on_settings_callback(query: CallbackQuery) -> None:
         await _answer(query)
         return
     profile = _profile(query.message, query.from_user)
-    parts = query.data.split(":")
+    parts = _data(query).split(":")
     if parts[1:2] == ["open"] and len(parts) <= 3:
         reply = await _run(profile, actions.settings_page, profile, *parts[2:])
     elif len(parts) in (3, 4):
@@ -457,13 +462,15 @@ async def on_hr_callback(query: CallbackQuery, state: FSMContext) -> None:
     # (the remembered list stays).
     await state.set_state(None)
     try:
-        parts = query.data.split(":")
+        parts = _data(query).split(":")
         if parts[1] == "iv":
             reply = await _run(profile, actions.hr_schedule_days, profile, int(parts[2]), int(parts[3]))
         elif parts[1] == "ivd":
             reply = await _run(profile, actions.hr_schedule_times, profile, int(parts[2]), parts[3], int(parts[4]))
         elif parts[1] in ("ivt", "ivok"):
-            step = actions.hr_schedule_review if parts[1] == "ivt" else actions.hr_schedule_confirm
+            step: Callable[..., actions.Reply] = (
+                actions.hr_schedule_review if parts[1] == "ivt" else actions.hr_schedule_confirm
+            )
             reply = await _run(profile, step, profile, int(parts[2]), parts[3], int(parts[4]), int(parts[5]))
         elif parts[1] == "rs":
             reply = await _run(profile, actions.hr_reschedule_days, profile, int(parts[2]), int(parts[3]))
@@ -565,6 +572,11 @@ async def on_hr_callback(query: CallbackQuery, state: FSMContext) -> None:
     await _show(query, reply)
 
 
+def _data(query: CallbackQuery) -> str:
+    """The button's callback data (the router's ``F.data`` filters ensure it is set)."""
+    return query.data or ""
+
+
 async def _answer(query: CallbackQuery) -> None:
     """Stop the button's spinner; a query Telegram already expired is not an error."""
     try:
@@ -574,22 +586,34 @@ async def _answer(query: CallbackQuery) -> None:
 
 
 async def _show(query: CallbackQuery, reply: "actions.Reply") -> None:
-    try:
-        await query.message.edit_text(
-            reply.text, reply_markup=_keyboard(reply.buttons), disable_web_page_preview=True
-        )
-    except TelegramBadRequest as exc:
-        # The same button pressed twice: the message already shows this.
-        if "message is not modified" not in str(exc):
-            # A message too old (or not editable): send the content anew.
-            await query.message.answer(
+    message = query.message
+    if message is None:
+        await _answer(query)
+        return
+    if not isinstance(message, InaccessibleMessage):
+        try:
+            await message.edit_text(
                 reply.text, reply_markup=_keyboard(reply.buttons), disable_web_page_preview=True
             )
+        except TelegramBadRequest as exc:
+            # The same button pressed twice: the message already shows this.
+            if "message is not modified" not in str(exc):
+                # A message too old (or not editable): send the content anew.
+                await message.answer(
+                    reply.text, reply_markup=_keyboard(reply.buttons), disable_web_page_preview=True
+                )
+    else:
+        # Older than Telegram lets bots read (InaccessibleMessage): it cannot be
+        # edited, so the content comes as a new message.
+        await message.answer(reply.text, reply_markup=_keyboard(reply.buttons), disable_web_page_preview=True)
     await _answer(query)
 
 
 async def _ask(query: CallbackQuery, reply: "actions.Reply", state: FSMContext) -> None:
     """Ask for a typed answer in a new message (with its cancel button); the card stays."""
+    if query.message is None:
+        await _answer(query)
+        return
     sent = await query.message.answer(
         reply.text, reply_markup=_keyboard(reply.buttons), disable_web_page_preview=True
     )
@@ -604,6 +628,8 @@ async def _close_question(message: Message, state: FSMContext) -> None:
     if not isinstance(question_id, int):
         return
     await state.update_data(question_id=None)
+    if message.bot is None:
+        return
     try:
         await message.bot.edit_message_reply_markup(
             chat_id=message.chat.id, message_id=question_id, reply_markup=None
@@ -614,6 +640,9 @@ async def _close_question(message: Message, state: FSMContext) -> None:
 
 async def _send(query: CallbackQuery, reply: "actions.Reply") -> None:
     """Send a reply as a new message (a document when it carries one)."""
+    if query.message is None:
+        await _answer(query)
+        return
     if reply.document is not None:
         content, filename = reply.document
         try:

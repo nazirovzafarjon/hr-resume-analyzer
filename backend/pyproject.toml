@@ -48,13 +48,6 @@ module = [
 ]
 ignore_missing_imports = true
 
-# Debt, tracked: the Telegram bot (64 errors, mostly an optional language code
-# passed where a str is expected) is typed while app/bot/actions.py is split
-# into modules. Remove this override then; nothing else may be added here.
-[[tool.mypy.overrides]]
-module = ["app.bot.*"]
-ignore_errors = true
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
