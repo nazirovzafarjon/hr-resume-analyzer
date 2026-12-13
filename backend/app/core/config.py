@@ -208,6 +208,12 @@ class Settings(BaseSettings):
     PLATFORM_AI_MONTHLY_JOB_LIMIT: int = Field(default=3, ge=0)
     # IANA time zone whose 1st-of-month midnight resets the monthly limits above.
     PLATFORM_AI_LIMIT_TIMEZONE: str = "Asia/Tashkent"
+    # USD price per 1M tokens for models whose provider does not report the
+    # cost itself (OpenRouter does), as JSON keyed by the exact model id:
+    #   AI_MODEL_PRICES={"some-model-id": [0.30, 2.50]}  (take the numbers from the provider's price page)
+    # [input, output]; Gemini thinking tokens count as output. A model missing
+    # here gets tokens but no cost on the admin AI usage page (never a guess).
+    AI_MODEL_PRICES: dict[str, tuple[float, float]] = Field(default_factory=dict)
     # Maximum number of retry attempts for transient failures (429, 503, network).
     AI_MAX_RETRIES: int = 3
     # Base delay in seconds for exponential backoff between retries.
@@ -350,6 +356,14 @@ class Settings(BaseSettings):
 
     # Logging format ("json" or "text"; defaults to "json" in production, "text" in debug)
     LOG_FORMAT: str = ""
+
+    @field_validator("AI_MODEL_PRICES")
+    @classmethod
+    def _non_negative_prices(cls, value: dict[str, tuple[float, float]]) -> dict[str, tuple[float, float]]:
+        for model, prices in value.items():
+            if not model.strip() or any(p < 0 or p != p for p in prices):
+                raise ValueError("AI_MODEL_PRICES needs a model id and two non-negative prices")
+        return value
 
     @field_validator("DEBUG", mode="before")
     @classmethod

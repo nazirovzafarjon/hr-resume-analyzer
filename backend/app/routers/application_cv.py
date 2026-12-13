@@ -43,6 +43,7 @@ from app.services import audit, cv_upload
 from app.services import candidate_notifications as candidate_notification_service
 from app.services.ai import cv_parser
 from app.services.ai import monitoring as ai_monitoring
+from app.services.ai.usage import AIUsage, measure_usage
 from app.services.ai import provider as ai_provider_service
 from app.services.ai.errors import AIServiceError
 from app.services.audit import AuditAction, AuditContext, AuditResource
@@ -122,6 +123,7 @@ async def _read_cv_with_ai(
     cfg: dict = {}
     reserved = None
     started = time.monotonic()
+    usage = AIUsage()
 
     async def finish(error: BaseException | None = None) -> None:
         await run_in_threadpool(
@@ -134,13 +136,15 @@ async def _read_cv_with_ai(
             owner_id=owner_id,
             job_id=job_id,
             error=error,
+            usage=usage,
         )
 
     try:
         cfg, reserved = await run_in_threadpool(_reserve_cv_read, db, owner_id, job_id)
-        facts = await cv_parser.read_cv_facts(
-            text, cfg=cfg, today=datetime.now(timezone.utc).date()
-        )
+        with measure_usage() as usage:
+            facts = await cv_parser.read_cv_facts(
+                text, cfg=cfg, today=datetime.now(timezone.utc).date()
+            )
     except ai_provider_service.AIConfigurationRequiredError:
         return None, "not_configured", False
     except ai_provider_service.AIMonthlyLimitError:

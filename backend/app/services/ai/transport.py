@@ -27,6 +27,7 @@ from app.services.ai.errors import (
     AIRateLimitError,
     AIServiceError,
 )
+from app.services.ai import usage as ai_usage
 
 logger = logging.getLogger(__name__)
 
@@ -642,6 +643,13 @@ async def _make_request_with_retry(
     raise AIProviderUnavailableError()
 
 
+def _json_or_none(response: httpx.Response) -> Any:
+    try:
+        return response.json()
+    except (json.JSONDecodeError, ValueError):
+        return None
+
+
 #: Extra attempts after an empty answer (see :class:`AIEmptyResponseError`).
 _EMPTY_ANSWER_RETRIES = 1
 
@@ -654,6 +662,7 @@ async def _request_and_parse(
     headers: dict[str, str],
     cfg: dict[str, Any],
     parse: Callable[[str, str | None], T],
+    prompt_version: str | None = None,
 ) -> T:
     """Send one AI request and parse its reply with ``parse(text, model)``.
 
@@ -661,12 +670,17 @@ async def _request_and_parse(
     retried once, since overloaded models return one now and then; every other
     failure is raised at once. Transport retries (429/503/network) happen
     inside :func:`_make_request_with_retry` as before.
+
+    Every reply received is billed, so each one is added to the active
+    :func:`app.services.ai.usage.measure_usage` block (tokens, cost and
+    ``prompt_version``) before it is parsed.
     """
     model = cfg.get("model")
     for attempt in range(_EMPTY_ANSWER_RETRIES + 1):
         response = await _make_request_with_retry(
             client, "POST", url, json=payload, headers=headers, cfg=cfg
         )
+        ai_usage.record_reply(cfg, _json_or_none(response), version=prompt_version)
         try:
             return parse(_parse_response(response, cfg), model)
         except AIEmptyResponseError:

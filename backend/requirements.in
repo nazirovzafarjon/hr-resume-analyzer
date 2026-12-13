@@ -5,7 +5,7 @@
 # Not installed directly: requirements.txt is the lock compiled from this file,
 # every package (transitive ones included) pinned with its sha256 hashes, and
 # the Dockerfile and CI install it with --require-hashes. To add or change a
-# dependency, edit this file and re-lock on the image's Python (README.md,
+# dependency, edit this file and re-lock on the image's Python (docs/development.md,
 # "Python dependencies"):
 #   pip-compile --generate-hashes --allow-unsafe --strip-extras requirements.in
 

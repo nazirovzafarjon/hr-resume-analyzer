@@ -12,6 +12,7 @@ analyzers already keep free of provider payloads and credentials.
 
 import logging
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import func, select
@@ -27,6 +28,7 @@ from app.models.user import User
 from app.models.analysis_batch import AnalysisBatch
 from app.models.application import AnalysisStatus, Application
 from app.services.ai import provider as provider_kinds
+from app.services.ai.usage import AIUsage
 from app.services.ai.errors import (
     AIInvalidResponseError,
     AIProviderAuthError,
@@ -86,6 +88,18 @@ def categorize(exc: BaseException) -> str:
     return "unexpected"
 
 
+def _usage_columns(usage: AIUsage | None) -> dict[str, Any]:
+    """Run columns for ``usage`` (all ``None`` when nothing was billed)."""
+    if usage is None or usage.replies == 0:
+        return {"input_tokens": None, "output_tokens": None, "cost_usd": None, "prompt_version": None}
+    return {
+        "input_tokens": usage.input_tokens,
+        "output_tokens": usage.output_tokens,
+        "cost_usd": usage.total_cost_usd,
+        "prompt_version": usage.prompt_version,
+    }
+
+
 def record_run(
     db: Session,
     *,
@@ -97,6 +111,7 @@ def record_run(
     application_id: int | None = None,
     score: float | None = None,
     error: BaseException | None = None,
+    usage: AIUsage | None = None,
 ) -> None:
     """Persist one attempt. ``error=None`` means the attempt succeeded."""
     cfg = cfg or {}
@@ -127,6 +142,7 @@ def record_run(
                 if error is not None
                 else None
             ),
+            **_usage_columns(usage),
         )
     except Exception:  # noqa: BLE001 -- monitoring must never break analysis
         logger.exception("Could not record AI analysis run: kind=%s", kind)
@@ -140,6 +156,7 @@ def finalize_run(
     cfg: dict[str, Any] | None,
     duration_ms: int | None,
     error: BaseException | None = None,
+    usage: AIUsage | None = None,
 ) -> None:
     """Complete or fail an already-reserved in-flight ``AIAnalysisRun`` row."""
     cfg = cfg or {}
@@ -162,6 +179,8 @@ def finalize_run(
             if error is not None
             else None
         )
+        for column, value in _usage_columns(usage).items():
+            setattr(run, column, value)
         db.commit()
     except Exception:  # noqa: BLE001 -- monitoring must never break analysis
         logger.exception("Could not finalize AI analysis run: id=%s", run.id)
@@ -190,6 +209,7 @@ def complete_run(
     owner_id: int | None,
     job_id: int | None = None,
     error: BaseException | None = None,
+    usage: AIUsage | None = None,
 ) -> None:
     """Finish an attempt: finalize the reserved ``run``, or record a new one.
 
@@ -198,7 +218,7 @@ def complete_run(
     releasing its connection (loaded objects are expired by then).
     """
     if run is not None:
-        finalize_run(db, run, cfg=cfg, duration_ms=duration_ms, error=error)
+        finalize_run(db, run, cfg=cfg, duration_ms=duration_ms, error=error, usage=usage)
     else:
         record_run(
             db,
@@ -208,6 +228,7 @@ def complete_run(
             owner_id=owner_id,
             job_id=job_id,
             error=error,
+            usage=usage,
         )
 
 
@@ -310,6 +331,10 @@ def list_runs(db: Session, *, page: int, limit: int, **filters: Any) -> dict[str
                 "error_category": run.error_category,
                 "http_status": run.http_status,
                 "error_message": run.error_message,
+                "input_tokens": run.input_tokens,
+                "output_tokens": run.output_tokens,
+                "cost_usd": float(run.cost_usd) if run.cost_usd is not None else None,
+                "prompt_version": run.prompt_version,
             }
             for run, owner_email, position, company in rows
         ],
@@ -317,3 +342,78 @@ def list_runs(db: Session, *, page: int, limit: int, **filters: Any) -> dict[str
         "page": page,
         "limit": limit,
     }
+
+
+# ---------------------------------------------------------------------------
+# Usage and cost
+# ---------------------------------------------------------------------------
+
+def _usage_row(group: dict[str, Any], **keys: Any) -> dict[str, Any]:
+    cost: Decimal | None = group["cost_usd"]
+    priced = group["priced_runs"]
+    return {
+        **keys,
+        "runs": group["runs"],
+        "metered_runs": group["metered_runs"],
+        "input_tokens": group["input_tokens"],
+        "output_tokens": group["output_tokens"],
+        "cost_usd": float(cost) if cost is not None else None,
+        "avg_cost_usd": float(cost / priced) if cost is not None and priced else None,
+        "unpriced_runs": group["unpriced_runs"],
+    }
+
+
+def usage_report(db: Session, *, days: int) -> dict[str, Any]:
+    """Tokens and USD cost of AI attempts over the last ``days`` days.
+
+    Costs are the provider's own figure or tokens x ``AI_MODEL_PRICES``;
+    ``unpriced_runs`` says how many billed runs have no known cost, so a
+    total is never presented as complete when it is not. Prompt versions
+    are listed with their average score so a prompt change that shifts
+    scores is visible.
+    """
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    totals = run_crud.usage_groups(db, [], since=since)
+    total = totals[0] if totals else None
+
+    by_kind = [
+        _usage_row(group, key=group["keys"][0])
+        for group in run_crud.usage_groups(db, [AIAnalysisRun.kind], since=since)
+    ]
+    application = next((row for row in by_kind if row["key"] == KIND_APPLICATION), None)
+    # Average over the priced CV runs only, so unpriced ones do not dilute it.
+    per_cv = application["avg_cost_usd"] if application else None
+
+    return {
+        "days": days,
+        "since": since,
+        "totals": _usage_row(total) if total else _usage_row(_EMPTY_GROUP),
+        "by_kind": by_kind,
+        "by_model": [
+            _usage_row(group, provider=group["keys"][0], model=group["keys"][1], source=group["keys"][2])
+            for group in run_crud.usage_groups(
+                db, [AIAnalysisRun.provider, AIAnalysisRun.model, AIAnalysisRun.source], since=since
+            )
+        ],
+        "top_owners": [
+            _usage_row(group, owner_email=group["keys"][0])
+            for group in run_crud.usage_groups(db, [User.email], since=since, limit=10, join_owner=True)
+        ],
+        "cost_per_1000_cv_usd": round(per_cv * 1000, 4) if per_cv is not None else None,
+        "prompt_versions": [
+            {"prompt_version": version, "runs": runs, "avg_score": round(avg, 1) if avg is not None else None}
+            for version, runs, avg in run_crud.score_by_prompt_version(db, kind=KIND_APPLICATION, since=since)
+        ],
+        "priced_models": sorted(settings.AI_MODEL_PRICES),
+    }
+
+
+_EMPTY_GROUP: dict[str, Any] = {
+    "runs": 0,
+    "metered_runs": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cost_usd": None,
+    "priced_runs": 0,
+    "unpriced_runs": 0,
+}
