@@ -97,7 +97,16 @@ def token_predates_password_change(candidate: CandidateAccount, payload: dict[st
 
 
 def issue_tokens(candidate: CandidateAccount, issued_at: datetime | None = None) -> CandidateTokens:
-    """A fresh candidate access/refresh pair (with the verification hint)."""
+    """A fresh candidate access/refresh pair (with the verification hint).
+
+    A fresh pair is never stamped before the account's latest revocation
+    cutoff, which is rounded up to the next second (see ``_revocation_cutoff``).
+    """
+    cutoff = candidate.password_changed_at
+    if issued_at is None and cutoff is not None:
+        cutoff = cutoff if cutoff.tzinfo is not None else cutoff.replace(tzinfo=timezone.utc)
+        if cutoff > datetime.now(timezone.utc):
+            issued_at = cutoff
     return CandidateTokens(
         access_token=create_candidate_token(
             candidate.id,
@@ -260,6 +269,14 @@ async def login_with_google(
 
 def _complete_google_login(db: Session, profile: GoogleUserProfile) -> CandidateAccount:
     """Find, link or create the candidate account for a verified Google profile."""
+    if candidate_crud.get_by_google_id(db, profile.google_id) is None:
+        # Someone may have registered this address without confirming it:
+        # their password and sessions must not survive the owner's Google sign-in.
+        from app.services import account_reclaim
+
+        account_reclaim.reclaim_for_google(
+            db, candidate_crud.get_by_email(db, profile.email), profile.google_id
+        )
     candidate = candidate_crud.get_or_create_google_candidate(
         db,
         google_id=profile.google_id,

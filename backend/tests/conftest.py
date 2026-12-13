@@ -108,7 +108,7 @@ TEST_ADMIN_EMAIL = "admin@example.com"
 TEST_ADMIN_PASSWORD = "AdminPass123"
 
 from tests.payloads import JOB_PAYLOAD, APPLICATION_PAYLOAD  # noqa: E402 (shared data)
-from tests.helpers import set_application_fields  # noqa: E402
+from tests.helpers import EMAIL_CHANGE_CODES, set_application_fields  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -168,6 +168,14 @@ def _mock_resend_email(monkeypatch):
 
     monkeypatch.setattr("app.services.auth.send_hr_registration_email", fake_send)
     monkeypatch.setattr("app.services.email_verification.send_verification_code_email", lambda e, c: EmailDeliveryResult(success=True, message_id="fake_msg_id"))
+
+    def fake_change_code(email: str, code: str) -> EmailDeliveryResult:
+        EMAIL_CHANGE_CODES.append((email, code))
+        return EmailDeliveryResult(success=True, message_id="fake_msg_id")
+
+    EMAIL_CHANGE_CODES.clear()
+    monkeypatch.setattr("app.services.email.send_email_change_code_email", fake_change_code)
+
 
 
 #: Hosts of the real AI providers the app can talk to.

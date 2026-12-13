@@ -16,7 +16,6 @@ import re
 from pathlib import Path
 from uuid import uuid4
 
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -42,34 +41,16 @@ _IMAGE_MEDIA_TYPES = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image
 
 
 def update_profile(db: Session, user: User, payload: UserProfileUpdate) -> User:
-    """Apply the submitted name/email changes to the current user.
+    """Apply a submitted name change to the current user.
 
-    Only fields the client actually sent are changed; the schema has already
-    trimmed ``full_name`` and normalized ``email`` (``EmailStr`` lowercases).
-    A new email must not already belong to another account.
-
-    Raises:
-        ValueError: If the email is already used by a different account.
+    The email is *not* changed here: a new address must first be confirmed
+    with the code mailed to it (app.services.email_change), so the router
+    hands ``payload.email`` to that flow instead.
     """
     data = payload.model_dump(exclude_unset=True)
-    if not data:
+    if data.get("full_name") is None:
         return user
-
-    email = data.get("email")
-    if email is not None:
-        owner = user_crud.get_user_by_email(db, email)
-        if owner is not None and owner.id != user.id:
-            raise ValueError("A user with this email already exists")
-
-    try:
-        return user_crud.update_user(
-            db, user, {key: data[key] for key in ("full_name", "email") if key in data}
-        )
-    except IntegrityError as exc:
-        # Two concurrent requests can both pass the SELECT above and race on the
-        # unique email constraint; roll back and report the duplicate cleanly.
-        db.rollback()
-        raise ValueError("A user with this email already exists") from exc
+    return user_crud.update_user(db, user, {"full_name": data["full_name"]})
 
 
 def store_profile_image(content: bytes, content_type: str | None) -> str:

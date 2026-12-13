@@ -78,6 +78,15 @@
     "passwordSubtitle": "Update your account password.",
     "themeLightDesc": "Clean, high-contrast crisp theme",
     "themeDarkDesc": "Calm, low-light surface hierarchy",
-    "themeSystemDesc": "Syncs with your operating system"
+    "themeSystemDesc": "Syncs with your operating system",
+    "emailChange": {
+      "title": "Confirm your new email",
+      "codeSent": "We sent a 6-digit code to {email}. Enter it to switch your account email; until then your current email stays.",
+      "codeLabel": "Code from the email",
+      "codeInvalid": "Enter the 6-digit code from the email.",
+      "confirm": "Confirm email",
+      "cancel": "Keep current email",
+      "confirmed": "Email changed"
+    }
   }
 }

@@ -41,6 +41,16 @@ export function updateProfile(input: ProfileUpdateInput): Promise<UserProfile> {
   });
 }
 
+/** POST /api/auth/me/email/confirm — switch to the pending email with its code. */
+export function confirmEmailChange(code: string): Promise<UserProfile> {
+  return apiRequest<UserProfile>("/auth/me/email/confirm", { method: "POST", body: { code }, auth: true });
+}
+
+/** DELETE /api/auth/me/email/pending — forget a pending email change. */
+export function cancelEmailChange(): Promise<UserProfile> {
+  return apiRequest<UserProfile>("/auth/me/email/pending", { method: "DELETE", auth: true });
+}
+
 /**
  * PATCH /api/auth/me/password — change the password.
  *

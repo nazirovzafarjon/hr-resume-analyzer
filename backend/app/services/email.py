@@ -594,6 +594,56 @@ def send_verification_code_email(email: str, code: str) -> EmailDeliveryResult:
     return _post_email(payload, context=f"verification code email for {_mask_email(email)}")
 
 
+def _render_email_change_code_html(code: str, minutes: int) -> str:
+    """Inline-styled HTML body for the "confirm your new email" code."""
+    safe_code = html.escape(code, quote=True)
+    return _render_email(
+        "Confirm Your New Email — YolLab",
+        f"""\
+                <p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#374151">
+                  Someone asked to use this address as the email of a YolLab
+                  account. Enter this 6-digit code in YolLab to confirm the change:
+                </p>
+                <p style="margin:0 0 20px;font-size:32px;font-weight:700;
+                          letter-spacing:8px;color:{_BRAND_DEEP};font-family:monospace">
+                  {safe_code}
+                </p>
+                <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#6b7280">
+                  This code expires in {minutes} minutes. If this was not you, ignore
+                  this email: the address is not added to any account without the code.
+                </p>""",
+    )
+
+
+def send_email_change_code_email(email: str, code: str) -> EmailDeliveryResult:
+    """Send the code that confirms a new account email to that new address."""
+    minutes = settings.EMAIL_VERIFICATION_CODE_EXPIRE_MINUTES
+    if _api_key() is None:
+        logger.warning(
+            "Resend is not configured (RESEND_API_KEY missing) - email change code for %s not sent.",
+            _mask_email(email),
+        )
+        return EmailDeliveryResult(
+            success=False,
+            error="Email service is not configured (RESEND_API_KEY is missing).",
+        )
+    payload: dict[str, Any] = {
+        "from": _configured_sender(),
+        "to": [email],
+        "subject": "Confirm Your New Email — YolLab",
+        "html": _render_email_change_code_html(code, minutes),
+        "text": (
+            "Confirm Your New Email — YolLab\n\n"
+            "Someone asked to use this address as the email of a YolLab account.\n\n"
+            f"Your 6-digit code is:\n\n{code}\n\n"
+            f"This code expires in {minutes} minutes.\n\n"
+            "If this was not you, ignore this email: the address is not added to "
+            "any account without the code."
+        ),
+    }
+    return _post_email(payload, context=f"email change code for {_mask_email(email)}")
+
+
 def send_reset_password_email(email: str, token: str, path: str = "/reset-password") -> bool:
     """Send the "Reset Your Password" email for ``token`` to ``email``.
 

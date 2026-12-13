@@ -21,6 +21,7 @@ from app.models.audit_log import AuditLog
 from app.models.candidate_account import CandidateAccount
 from app.models.candidate_notification import CandidateEmailOptOut, CandidateNotification
 from app.models.contact_message import ContactMessage
+from app.models.email_change_request import EmailChangeRequest
 from app.models.email_verification import EmailVerification
 from app.models.interview import Interview
 from app.models.job import Job
@@ -48,6 +49,7 @@ from app.models.token_revocation import RevokedToken, SessionCutoff
 from app.models.user import User
 
 __all__ = [
+    "EmailChangeRequest",
     "PendingRegistration",
     "User",
     "Job",

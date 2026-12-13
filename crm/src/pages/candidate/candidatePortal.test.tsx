@@ -15,6 +15,8 @@ vi.mock("../../services/candidatePortalService", () => ({
   downloadCandidateResume: vi.fn(),
   updateCandidateProfile: vi.fn(),
   changeCandidatePassword: vi.fn(),
+  confirmCandidateEmailChange: vi.fn(),
+  cancelCandidateEmailChange: vi.fn(),
   uploadCandidateProfileImage: vi.fn(),
   removeCandidateProfileImage: vi.fn(),
 }));
@@ -344,12 +346,31 @@ describe("Candidate profile", () => {
     fireEvent.change(name, { target: { value: "Jane D." } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() =>
+      // The unchanged email is not sent (a new one waits for its code).
       expect(mocked.updateCandidateProfile).toHaveBeenCalledWith({
         full_name: "Jane D.",
-        email: "jane@example.com",
         phone: "+998 90 000 00 00",
       }),
     );
+  });
+
+  it("asks for the code mailed to a new email before it is used", async () => {
+    signedInCandidate();
+    mocked.updateCandidateProfile.mockResolvedValue({ ...PROFILE, pending_email: "new@example.com" });
+    mocked.confirmCandidateEmailChange.mockResolvedValue({ ...PROFILE, email: "new@example.com", pending_email: null });
+    render(<CandidateProfilePage />, "/candidate/profile");
+    const email = (await screen.findByDisplayValue("jane@example.com")) as HTMLInputElement;
+    fireEvent.change(email, { target: { value: "new@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(mocked.updateCandidateProfile).toHaveBeenCalledWith(
+        expect.objectContaining({ email: "new@example.com" }),
+      ),
+    );
+    const code = await screen.findByLabelText("Code from the email");
+    fireEvent.change(code, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm email" }));
+    await waitFor(() => expect(mocked.confirmCandidateEmailChange).toHaveBeenCalledWith("123456"));
   });
 
   it("hides the change-password form for a Google-only account", async () => {

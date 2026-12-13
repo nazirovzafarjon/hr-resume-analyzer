@@ -24,10 +24,13 @@ import {
   profileImageUrl,
   removeProfileImage,
   updateProfile,
+  confirmEmailChange,
+  cancelEmailChange,
   uploadProfileImage,
 } from "../../services/settingsService";
 import { getErrorMessage } from "../../utils/apiError";
 import { getPasswordError, isValidEmail } from "../../utils/validate";
+import PendingEmailChange from "../../components/settings/PendingEmailChange";
 import type { UserProfile } from "../../types/user";
 
 /** Mirrors the backend's PROFILE_IMAGE_MAX_SIZE_MB (app/core/config.py). */
@@ -152,12 +155,17 @@ export default function SettingsPage() {
 
     setSaving(true);
     try {
+      // The email is sent only when it changed: it then waits for the code
+      // mailed to the new address (sending the current one would cancel that).
+      const nextEmail = email.trim();
       const data = await updateProfile({
         full_name: name.trim(),
-        email: email.trim(),
+        ...(profile && nextEmail.toLowerCase() !== profile.email.toLowerCase() ? { email: nextEmail } : {}),
       });
       applyProfile(data);
-      const msg = t("toast.profileSaved");
+      const msg = data.pending_email
+        ? t("settings.emailChange.codeSent", { email: data.pending_email })
+        : t("toast.profileSaved");
       setProfileFeedback({ kind: "success", text: msg });
       notify.success(msg);
     } catch (error) {
@@ -397,6 +405,21 @@ export default function SettingsPage() {
 
               {profileFeedback && (
                 <AuthMessage type={profileFeedback.kind}>{profileFeedback.text}</AuthMessage>
+              )}
+
+              {profile?.pending_email && (
+                <PendingEmailChange
+                  pendingEmail={profile.pending_email}
+                  onConfirm={async (code) => {
+                    applyProfile(await confirmEmailChange(code));
+                    clearProfileCardFeedback();
+                    notify.success(t("settings.emailChange.confirmed"));
+                  }}
+                  onCancel={async () => {
+                    applyProfile(await cancelEmailChange());
+                    clearProfileCardFeedback();
+                  }}
+                />
               )}
 
               <div style={{ display: "flex", justifyContent: "flex-end" }}>
