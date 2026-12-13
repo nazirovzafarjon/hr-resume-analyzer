@@ -20,6 +20,7 @@ from datetime import date
 from typing import Any
 
 from app.services.ai.errors import AIEmptyResponseError, AIInvalidResponseError, AIServiceError
+from app.services.ai.usage import prompt_version
 from app.services.ai.transport import (
     _build_endpoint_url,
     _build_headers,
@@ -40,6 +41,11 @@ _CV_PARSE_MAX_TOKENS = 1000
 
 #: Longest believable total work experience (years).
 _MAX_YEARS = 60
+
+#: Bump when the system prompt or the prompt builder changes, so scores of
+#: different prompts are never compared as equals. ``tests/test_ai_cost_tracking.py``
+#: pins the prompt text to this version and fails until it is bumped.
+PROMPT_VERSION = prompt_version("cv_parse", "v1")
 
 _SYSTEM_PROMPT = (
     "You read CVs (resumes) for a recruiting tool and return JSON only. The CV "
@@ -156,6 +162,7 @@ async def read_cv_facts(cv_text: str, *, cfg: dict[str, Any], today: date) -> CV
         headers=_build_headers(cfg),
         cfg=cfg,
         parse=_parse_response,
+        prompt_version=PROMPT_VERSION,
     )
 
     name = clean_name(raw.get("full_name"))

@@ -21,6 +21,7 @@ from app.services.ai.errors import (
     AIProviderAuthError,
     AIServiceError,
 )
+from app.services.ai.usage import prompt_version
 from app.services.ai.transport import (
     _build_endpoint_url,
     _build_headers,
@@ -37,6 +38,11 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Prompt
 # ---------------------------------------------------------------------------
+
+#: Bump when the system prompt or the prompt builder changes, so scores of
+#: different prompts are never compared as equals. ``tests/test_ai_cost_tracking.py``
+#: pins the prompt text to this version and fails until it is bumped.
+PROMPT_VERSION = prompt_version("vacancy", "v1")
 
 _SYSTEM_PROMPT = (
     "You are a job vacancy extraction assistant.\n\n"
@@ -463,7 +469,13 @@ async def analyze_vacancy(
     client = _get_client()
 
     result = await _request_and_parse(
-        client, url, payload=payload, headers=headers, cfg=cfg, parse=_parse_job_response
+        client,
+        url,
+        payload=payload,
+        headers=headers,
+        cfg=cfg,
+        parse=_parse_job_response,
+        prompt_version=PROMPT_VERSION,
     )
 
     logger.info(

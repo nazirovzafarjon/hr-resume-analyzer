@@ -385,6 +385,22 @@ def get_ai_overview(db: Session = Depends(get_db)) -> dict:
 
 
 @router.get(
+    "/ai-analysis/usage",
+    response_model=schemas.AIUsageReport,
+    summary="AI tokens and cost by feature, model and HR user",
+    description=(
+        f"{ADMIN_ONLY} Cost is the provider's own figure (OpenRouter) or tokens x "
+        "AI_MODEL_PRICES; runs without either are counted in unpriced_runs, never estimated."
+    ),
+)
+def get_ai_usage(
+    days: int = Query(30, ge=1, le=365),
+    db: Session = Depends(get_db),
+) -> dict:
+    return ai_monitoring.usage_report(db, days=days)
+
+
+@router.get(
     "/ai-analysis/runs",
     response_model=schemas.Page[schemas.AIRunRow],
     summary="Recorded AI provider attempts",

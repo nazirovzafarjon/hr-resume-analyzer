@@ -51,6 +51,7 @@ Environment variables of the backend, CRM and landing site.
 | `PLATFORM_AI_MONTHLY_CV_LIMIT` | integer | `100` | No | Free AI CV checks per HR user per calendar month on the platform key (0 = unlimited) |
 | `PLATFORM_AI_MONTHLY_JOB_LIMIT` | integer | `3` | No | Free AI job creations per HR user per calendar month (0 = unlimited) |
 | `PLATFORM_AI_LIMIT_TIMEZONE` | string | `Asia/Tashkent` | No | Time zone whose 1st-of-month midnight resets the monthly limits. Counted from server time and stored runs only; a client's device date is never used |
+| `AI_MODEL_PRICES` | JSON | `{}` | No | USD per 1M `[input, output]` tokens by exact model id, e.g. `{"model-id": [0.30, 2.50]}`. Used for the admin AI usage report when the provider reports no cost itself (OpenRouter does). A model missing here shows tokens but no cost; costs are never estimated |
 | `AI_PROVIDER` | string | `openrouter` | No | Platform fallback AI provider |
 | `AI_MODEL` | string | `""` | No | Platform fallback model identifier |
 | `AI_API_KEY` | string | `""` | No | Platform fallback AI API key |
