@@ -19,15 +19,16 @@ import dns.resolver
 import pytest
 
 from app.core.config import settings
+from app.core.file_storage import get_file_storage
 from app.core.rate_limit import SlidingWindowLimiter
 from app.core.security import create_access_token, create_cv_draft_token
 from app.models.ai_analysis_run import AIAnalysisRun
-from app.routers import applications as applications_router
+from app.routers import application_cv as applications_router
 from app.services import cv_upload, resume_text
 from app.services.ai import cv_parser
 from app.services.ai import provider as quota
 from app.services.ai.cv_parser import CVFacts
-from app.services.ai.job_analyzer import AIProviderUnavailableError
+from app.services.ai.errors import AIProviderUnavailableError
 from tests.payloads import JOB_PAYLOAD
 from tests.test_ai_provider import _save
 
@@ -342,7 +343,7 @@ class TestConfirm:
         assert answers["resume"].startswith("resumes/")
         # The draft became the stored resume.
         assert _drafts() == []
-        assert (Path(settings.UPLOAD_DIR) / detail["resume_path"]).read_bytes() == CV_TEXT.encode()
+        assert get_file_storage().load(detail["resume_path"]) == CV_TEXT.encode()
         resume = client.get(f"/api/applications/{detail['id']}/resume", headers=sample_job["headers"])
         assert resume.status_code == 200
         leads_after = client.get(f"/api/jobs/{sample_job['id']}", headers=sample_job["headers"]).json()["leads_count"]

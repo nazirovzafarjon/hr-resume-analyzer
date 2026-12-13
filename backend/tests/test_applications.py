@@ -270,7 +270,7 @@ class TestAnalyzeApplication:
 
     def test_analyze_failure_persists_error_and_keeps_application(self, client, sample_application):
         from unittest.mock import AsyncMock, patch
-        from app.services.ai.job_analyzer import AIServiceError
+        from app.services.ai.errors import AIServiceError
 
         with patch(
             "app.services.application_analysis.analyze_application",

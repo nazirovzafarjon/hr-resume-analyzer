@@ -84,3 +84,76 @@ def grouped_counts(db: Session, column: Any, *, status: str | None = None) -> li
         stmt = stmt.where(AIAnalysisRun.status == status)
     stmt = stmt.order_by(func.count(AIAnalysisRun.id).desc())
     return [(value, int(count)) for value, count in db.execute(stmt).all()]
+
+
+def usage_groups(
+    db: Session,
+    columns: list[Any],
+    *,
+    since: datetime,
+    limit: int | None = None,
+    join_owner: bool = False,
+) -> list[dict[str, Any]]:
+    """Token and cost totals per group of ``columns`` since ``since``.
+
+    Failed attempts are included: a reply that arrived and failed validation
+    was still billed. ``unpriced`` counts billed runs whose cost is unknown.
+    """
+    cost = func.sum(AIAnalysisRun.cost_usd)
+    stmt = (
+        select(
+            *columns,
+            func.count(AIAnalysisRun.id),
+            func.count(AIAnalysisRun.id).filter(AIAnalysisRun.input_tokens.is_not(None)),
+            func.coalesce(func.sum(AIAnalysisRun.input_tokens), 0),
+            func.coalesce(func.sum(AIAnalysisRun.output_tokens), 0),
+            cost,
+            func.count(AIAnalysisRun.id).filter(AIAnalysisRun.cost_usd.is_not(None)),
+            func.count(AIAnalysisRun.id).filter(
+                AIAnalysisRun.input_tokens.is_not(None), AIAnalysisRun.cost_usd.is_(None)
+            ),
+        )
+        .select_from(AIAnalysisRun)
+        .where(AIAnalysisRun.created_at >= since)
+        .group_by(*columns)
+        .order_by(func.coalesce(cost, 0).desc(), func.count(AIAnalysisRun.id).desc())
+    )
+    if join_owner:
+        stmt = stmt.outerjoin(User, User.id == AIAnalysisRun.owner_id)
+    if limit is not None:
+        stmt = stmt.limit(limit)
+    groups = []
+    for row in db.execute(stmt).all():
+        keys = tuple(row[: len(columns)])
+        runs, metered, input_tokens, output_tokens, cost_usd, priced, unpriced = row[len(columns):]
+        groups.append(
+            {
+                "keys": keys,
+                "runs": int(runs),
+                "metered_runs": int(metered),
+                "input_tokens": int(input_tokens),
+                "output_tokens": int(output_tokens),
+                "cost_usd": cost_usd,
+                "priced_runs": int(priced),
+                "unpriced_runs": int(unpriced),
+            }
+        )
+    return groups
+
+
+def score_by_prompt_version(db: Session, *, kind: str, since: datetime) -> list[tuple[str | None, int, float | None]]:
+    """``(prompt_version, completed runs, average score)`` for one kind."""
+    stmt = (
+        select(AIAnalysisRun.prompt_version, func.count(AIAnalysisRun.id), func.avg(AIAnalysisRun.score))
+        .where(
+            AIAnalysisRun.kind == kind,
+            AIAnalysisRun.status == "completed",
+            AIAnalysisRun.created_at >= since,
+        )
+        .group_by(AIAnalysisRun.prompt_version)
+        .order_by(func.count(AIAnalysisRun.id).desc())
+    )
+    return [
+        (version, int(count), float(avg) if avg is not None else None)
+        for version, count, avg in db.execute(stmt).all()
+    ]

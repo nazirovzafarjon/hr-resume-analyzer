@@ -122,7 +122,7 @@ def list_errors(db: Session, *, page: int, limit: int, **filters: Any) -> dict[s
                 "error_type": row.error_type,
                 "message": row.message,
                 "user_id": row.user_id,
-                "user_email": emails.get(row.user_id),
+                "user_email": emails.get(row.user_id) if row.user_id is not None else None,
             }
             for row in rows
         ],

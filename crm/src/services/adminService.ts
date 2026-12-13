@@ -13,6 +13,7 @@ import type {
   AdminWorkerPage,
   AIOverview,
   AIRunRow,
+  AIUsageReport,
   AnalyticsRange,
   AuditLogEntry,
   AuditMeta,
@@ -87,6 +88,7 @@ export const fetchAdminInterviews = (params: QueryParams) =>
 
 export const fetchAIOverview = () => get<AIOverview>("/ai-analysis");
 
+export const fetchAIUsage = (days: number) => get<AIUsageReport>("/ai-analysis/usage", { days });
 export const fetchAIRuns = (params: QueryParams) => get<Page<AIRunRow>>("/ai-analysis/runs", params);
 
 export const fetchAuditLogs = (params: QueryParams) => get<Page<AuditLogEntry>>("/audit-logs", params);

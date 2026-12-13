@@ -7,7 +7,7 @@ from app.models.analysis_batch import AnalysisBatch, AnalysisBatchStatus
 from app.models.analysis_batch_item import AnalysisBatchItem, BatchItemStatus
 from app.models.application import AnalysisStatus, Application, ApplicationStatus
 from app.schemas.application_analysis import ApplicationAnalysis
-from app.services.ai.job_analyzer import AIServiceError
+from app.services.ai.errors import AIServiceError
 from app.tasks.ai_analysis import (
     analyze_batch_item_task,
     dispatch_batch_analysis_task,

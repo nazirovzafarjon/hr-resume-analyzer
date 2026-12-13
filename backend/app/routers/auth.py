@@ -7,10 +7,12 @@ from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, HTTPExcepti
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 import logging
+import math
 
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.rate_limit import SlidingWindowLimiter
 from app.core.errors import EmailVerificationRequiredError
 from app.core import refresh_cookie
 from app.dependencies.audit import get_audit_context
@@ -36,6 +38,7 @@ from app.schemas.auth import (
 )
 from app.schemas.user import (
     ChangePasswordRequest,
+    EmailChangeConfirm,
     UserProfileResponse,
     UserProfileUpdate,
 )
@@ -51,13 +54,26 @@ from app.services import auth as auth_service
 from app.services import audit
 from app.services import email_verification as email_verification_service
 from app.services import login_throttle
+from app.services import email_change
 from app.services import profile as profile_service
+from app.services import reset_request_throttle
 from app.services.audit import AuditAction, AuditContext, AuditResource
 from app.services.google_auth import GoogleAuthError
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+#: Connection tests per user in ``AI_PROVIDER_TEST_WINDOW_SECONDS``. Each one
+#: sends a request with a user-supplied key, often to a user-supplied URL, so
+#: the endpoint must not become a free relay or a fast key checker.
+AI_PROVIDER_TESTS_PER_USER = 10
+AI_PROVIDER_TEST_WINDOW_SECONDS = 5 * 60
+_ai_provider_test_limiter = SlidingWindowLimiter(
+    max_events=AI_PROVIDER_TESTS_PER_USER,
+    window_seconds=AI_PROVIDER_TEST_WINDOW_SECONDS,
+    name="ai-provider-test",
+)
 
 # Optional bearer: select-role accepts either a selection token or a session.
 _optional_bearer = HTTPBearer(auto_error=False)
@@ -121,7 +137,7 @@ def login(
     payload: LoginRequest,
     db: Session = Depends(get_db),
     audit_ctx: AuditContext = Depends(get_audit_context),
-) -> Token:
+) -> SignInResult:
     """Authenticate credentials and return an access token.
 
     Repeated wrong passwords lock the email and the client address for a while
@@ -159,7 +175,7 @@ async def google_login(
     payload: GoogleAuthRequest,
     db: Session = Depends(get_db),
     audit_ctx: AuditContext = Depends(get_audit_context),
-) -> Token:
+) -> SignInResult:
     """Sign in with a Google authorization ``code``.
 
     The frontend (`@react-oauth/google`, auth-code flow) sends the one-time
@@ -315,7 +331,10 @@ def resend_verification_code(
 
 @router.post("/forgot-password")
 def forgot_password(
-    payload: ForgotPasswordRequest, db: Session = Depends(get_db)
+    payload: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    audit_ctx: AuditContext = Depends(get_audit_context),
 ) -> dict[str, str]:
     """Request a password reset for an email address.
 
@@ -323,8 +342,22 @@ def forgot_password(
     development the link is written to the server log). Unknown addresses, and
     Google-only accounts, get exactly the same response, so the endpoint never
     confirms whether an email is registered.
+
+    Paced per address and per client (429 with ``Retry-After``, for unknown
+    addresses too), and the email goes out after the response, so neither
+    the answer nor its timing depends on whether the account exists.
     """
-    auth_service.send_reset_email(db, payload.email)
+    try:
+        reset_request_throttle.check(reset_request_throttle.HR, str(payload.email), audit_ctx.ip_address)
+    except reset_request_throttle.ResetRequestThrottledError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.message,
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
+    job = auth_service.prepare_reset_email(db, payload.email)
+    if job is not None:
+        background_tasks.add_task(auth_service.deliver_reset_email, *job)
     return {"message": "If that email exists, a reset link has been sent"}
 
 
@@ -351,7 +384,7 @@ def reset_password(
     payload: ResetPasswordRequest,
     db: Session = Depends(get_db),
     audit_ctx: AuditContext = Depends(get_audit_context),
-) -> Token:
+) -> SignInResult:
     """Reset a password using the token from the reset email.
 
     On success the new password is hashed, sessions issued before the change are
@@ -373,7 +406,7 @@ def skip_reset(
     payload: SkipResetRequest,
     db: Session = Depends(get_db),
     audit_ctx: AuditContext = Depends(get_audit_context),
-) -> Token:
+) -> SignInResult:
     """Keep the current password and turn the reset link into a live session.
 
     Backs the "Skip" button: the reset token is validated, the password is left
@@ -453,48 +486,93 @@ def select_role(
         ) from exc
 
 
-def _profile(user: User, session: CurrentSession) -> UserProfileResponse:
+def _profile(user: User, session: CurrentSession, db: Session | None = None) -> UserProfileResponse:
     """Own profile plus the session's workspace information."""
     return UserProfileResponse.model_validate(user).model_copy(
         update={
             "available_roles": [role.value for role in available_roles(user)],
             "active_role": session.role.value,
+            "pending_email": email_change.pending_email(db, user) if db is not None else None,
         }
     )
 
 
+def _email_change_http_error(exc: email_change.EmailChangeError) -> HTTPException:
+    headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+    return HTTPException(status_code=exc.status_code, detail=exc.message, headers=headers)
+
+
 @router.get("/me", response_model=UserProfileResponse)
-def get_my_profile(session: CurrentSession = Depends(get_current_session)) -> UserProfileResponse:
+def get_my_profile(
+    session: CurrentSession = Depends(get_current_session), db: Session = Depends(get_db)
+) -> UserProfileResponse:
     """Return the authenticated user's own profile and session workspace.
 
     The user is resolved from the JWT, never from a request-supplied id, so
     this can only ever return the caller's own account.
     """
-    return _profile(session.user, session)
+    return _profile(session.user, session, db)
 
 
 @router.patch("/me", response_model=UserProfileResponse)
 def update_my_profile(
     payload: UserProfileUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> User:
-    """Update the authenticated user's own name/email.
+    session: CurrentSession = Depends(get_current_session),
+) -> UserProfileResponse:
+    """Update the authenticated user's own name, or start an email change.
 
-    Both fields are optional; only the submitted ones are changed. The account
-    is resolved from the JWT, so a client-supplied ``user_id`` is meaningless
-    here and no other user can ever be modified.
+    The name changes at once. A new email does **not**: a 6-digit code is
+    mailed to it and the response carries it as ``pending_email``; only
+    ``POST /me/email/confirm`` with that code switches the account's email.
+    The account is resolved from the JWT, so no other user can be modified.
 
     Errors:
     * 400 — the new email already belongs to another account
     * 422 — empty name, invalid email
+    * 429 — too many email change requests (``Retry-After``)
+    * 503 — the code could not be sent
     """
+    user = profile_service.update_profile(db, session.user, payload)
+    if payload.email is not None:
+        try:
+            email_change.request_change(db, user, str(payload.email))
+        except email_change.EmailChangeError as exc:
+            raise _email_change_http_error(exc) from exc
+    return _profile(user, session, db)
+
+
+@router.post("/me/email/confirm", response_model=UserProfileResponse)
+def confirm_my_email_change(
+    payload: EmailChangeConfirm,
+    db: Session = Depends(get_db),
+    session: CurrentSession = Depends(get_current_session),
+    audit_ctx: AuditContext = Depends(get_audit_context),
+) -> UserProfileResponse:
+    """Switch to the pending email with the code mailed to it (400 when wrong or expired)."""
     try:
-        return profile_service.update_profile(db, current_user, payload)
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
-        ) from exc
+        user = email_change.confirm_change(db, session.user, payload.code)
+    except email_change.EmailChangeError as exc:
+        raise _email_change_http_error(exc) from exc
+    audit.record(
+        db,
+        AuditAction.UPDATE_USER,
+        resource_type=AuditResource.USER,
+        resource_id=user.id,
+        actor=user,
+        details={"fields": ["email"]},
+        context=audit_ctx,
+    )
+    return _profile(user, session, db)
+
+
+@router.delete("/me/email/pending", response_model=UserProfileResponse)
+def cancel_my_email_change(
+    db: Session = Depends(get_db), session: CurrentSession = Depends(get_current_session)
+) -> UserProfileResponse:
+    """Forget a pending email change (the account keeps its current email)."""
+    email_change.cancel(db, session.user)
+    return _profile(session.user, session, db)
 
 
 @router.patch("/me/password", response_model=Token)
@@ -530,7 +608,7 @@ def change_my_password(
 
 
 @router.post("/me/profile-image", response_model=UserProfileResponse)
-async def upload_my_profile_image(
+def upload_my_profile_image(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -544,8 +622,11 @@ async def upload_my_profile_image(
 
     Errors:
     * 400 — unsupported file type, mismatched content, or oversized upload
+
+    A plain ``def`` (the thread pool): the body is already received, and
+    decoding the image and writing it must not run on the event loop.
     """
-    content = await file.read()
+    content = file.file.read()
     try:
         return profile_service.save_profile_image(
             db,
@@ -629,8 +710,21 @@ async def test_my_ai_provider(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> AIProviderTestResult:
-    """Check credentials with one small provider request, without saving."""
+    """Check credentials with one small provider request, without saving.
+
+    Limited per user (429 with ``Retry-After``).
+    """
+    user_id = current_user.id
+    key = str(user_id)
+    if not _ai_provider_test_limiter.check(key):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many connection tests. Please wait a few minutes and try again.",
+            headers={
+                "Retry-After": str(max(1, math.ceil(_ai_provider_test_limiter.retry_after(key))))
+            },
+        )
     try:
-        return await ai_provider_service.test_connection(db, current_user.id, payload)
+        return await ai_provider_service.test_connection(db, user_id, payload)
     except ai_provider_service.AIProviderSettingsError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc

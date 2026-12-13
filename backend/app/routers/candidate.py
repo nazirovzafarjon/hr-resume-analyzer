@@ -30,11 +30,10 @@ token, the application is linked to the account.
 
 import logging
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import refresh_cookie
@@ -62,11 +61,14 @@ from app.schemas.candidate import (
     CandidateResetPasswordRequest,
     CandidateTokens,
 )
+from app.schemas.user import EmailChangeConfirm
 from app.services import candidate_auth
 from app.services import candidate_notifications
 from app.services import candidate_portal
 from app.services import login_throttle
+from app.services import email_change
 from app.services import profile as profile_service
+from app.services import reset_request_throttle
 from app.services import resume_file as resume_file_service
 from app.services.google_auth import GoogleAuthError
 
@@ -77,8 +79,9 @@ router = APIRouter()
 _bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def _profile(candidate: CandidateAccount) -> CandidateProfile:
+def _profile(candidate: CandidateAccount, db: Session | None = None) -> CandidateProfile:
     return CandidateProfile(
+        pending_email=email_change.pending_email(db, candidate) if db is not None else None,
         id=candidate.id,
         email=candidate.email,
         full_name=candidate.full_name,
@@ -224,9 +227,11 @@ def logout(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
 ) -> None:
     """Revoke the current access token (and the refresh token: body or HttpOnly cookie)."""
+    if credentials is None:  # already validated by the dependency
+        return None
     try:
         access_payload = decode_token_for_purpose(credentials.credentials, TOKEN_PURPOSE_CANDIDATE_ACCESS)
-    except (InvalidTokenError, AttributeError):  # already validated by the dependency
+    except InvalidTokenError:  # already validated by the dependency
         return None
     refresh_token = refresh_cookie.presented_refresh_token(
         request, payload.refresh_token if payload else None, refresh_cookie.CANDIDATE
@@ -236,9 +241,32 @@ def logout(
 
 
 @router.post("/auth/forgot-password")
-def forgot_password(payload: CandidateForgotPasswordRequest, db: Session = Depends(get_db)) -> dict:
-    """Email a reset link. Same answer for every address (no account enumeration)."""
-    candidate_auth.send_reset_email(db, str(payload.email))
+def forgot_password(
+    payload: CandidateForgotPasswordRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> dict:
+    """Email a reset link. Same answer for every address (no account enumeration).
+
+    Paced per address and per client (429), and sent after the response, so
+    the timing does not reveal whether the account exists either.
+    """
+    try:
+        reset_request_throttle.check(
+            reset_request_throttle.CANDIDATE,
+            str(payload.email),
+            request.client.host if request.client else None,
+        )
+    except reset_request_throttle.ResetRequestThrottledError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.message,
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
+    job = candidate_auth.prepare_reset_email(db, str(payload.email))
+    if job is not None:
+        background_tasks.add_task(candidate_auth.deliver_reset_email, *job)
     return {"message": "If an account exists for this email, a reset link has been sent."}
 
 
@@ -258,8 +286,15 @@ def reset_password(payload: CandidateResetPasswordRequest, db: Session = Depends
 
 
 @router.get("/profile", response_model=CandidateProfile)
-def get_profile(candidate: CandidateAccount = Depends(get_current_candidate)) -> CandidateProfile:
-    return _profile(candidate)
+def get_profile(
+    candidate: CandidateAccount = Depends(get_current_candidate), db: Session = Depends(get_db)
+) -> CandidateProfile:
+    return _profile(candidate, db)
+
+
+def _email_change_http_error(exc: email_change.EmailChangeError) -> HTTPException:
+    headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+    return HTTPException(status_code=exc.status_code, detail=exc.message, headers=headers)
 
 
 @router.patch("/profile", response_model=CandidateProfile)
@@ -268,24 +303,50 @@ def update_profile(
     db: Session = Depends(get_db),
     candidate: CandidateAccount = Depends(get_current_candidate),
 ) -> CandidateProfile:
-    """Update name, email and phone (409 when the email belongs to another candidate)."""
+    """Update name and phone, or start an email change.
+
+    A new email is not applied here: a 6-digit code goes to it and the
+    response shows it as ``pending_email`` until
+    ``POST /profile/email/confirm`` (409 when the email belongs to another
+    candidate, 429 when asked too often, 503 when the code cannot be sent).
+    """
     changes = payload.model_dump(exclude_unset=True)
     if changes.get("full_name") is None:
         changes.pop("full_name", None)
-    if "email" in changes:
-        if changes["email"] is None:
-            changes.pop("email")
-        else:
-            changes["email"] = str(changes["email"]).strip().lower()
-            other = candidate_crud.get_by_email(db, changes["email"])
-            if other is not None and other.id != candidate.id:
-                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.")
-    try:
+    new_email = changes.pop("email", None)
+    if changes:
         candidate = candidate_crud.update(db, candidate, changes)
-    except IntegrityError as exc:
-        db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.") from exc
-    return _profile(candidate)
+    if new_email is not None:
+        try:
+            email_change.request_change(db, candidate, str(new_email))
+        except email_change.EmailChangeError as exc:
+            if exc.message == email_change.EMAIL_TAKEN_MESSAGE:
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=exc.message) from exc
+            raise _email_change_http_error(exc) from exc
+    return _profile(candidate, db)
+
+
+@router.post("/profile/email/confirm", response_model=CandidateProfile)
+def confirm_email_change(
+    payload: EmailChangeConfirm,
+    db: Session = Depends(get_db),
+    candidate: CandidateAccount = Depends(get_current_candidate),
+) -> CandidateProfile:
+    """Switch to the pending email with the code mailed to it (400 when wrong or expired)."""
+    try:
+        candidate = email_change.confirm_change(db, candidate, payload.code)
+    except email_change.EmailChangeError as exc:
+        raise _email_change_http_error(exc) from exc
+    return _profile(candidate, db)
+
+
+@router.delete("/profile/email/pending", response_model=CandidateProfile)
+def cancel_email_change(
+    db: Session = Depends(get_db), candidate: CandidateAccount = Depends(get_current_candidate)
+) -> CandidateProfile:
+    """Forget a pending email change."""
+    email_change.cancel(db, candidate)
+    return _profile(candidate, db)
 
 
 @router.patch("/profile/password", response_model=CandidateTokens)
@@ -302,13 +363,17 @@ def change_password(
 
 
 @router.post("/profile/image", response_model=CandidateProfile)
-async def upload_profile_image(
+def upload_profile_image(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     candidate: CandidateAccount = Depends(get_current_candidate),
 ) -> CandidateProfile:
-    """Upload or replace the profile image (same validation as HR users)."""
-    content = await file.read()
+    """Upload or replace the profile image (same validation as HR users).
+
+    A plain ``def`` (the thread pool): the image work and database write must
+    not run on the event loop.
+    """
+    content = file.file.read()
     try:
         new_path = profile_service.store_profile_image(content, file.content_type)
     except ValueError as exc:
@@ -392,12 +457,12 @@ def get_application(
     return candidate_portal.application_detail(_own_application(db, candidate, application_id))
 
 
-@router.get("/applications/{application_id}/resume", response_class=FileResponse)
+@router.get("/applications/{application_id}/resume", response_class=Response)
 def get_application_resume(
     application_id: int,
     db: Session = Depends(get_db),
     candidate: CandidateAccount = Depends(get_current_candidate),
-) -> FileResponse:
+) -> Response:
     """Download the CV the candidate submitted with their own application."""
     application = _own_application(db, candidate, application_id)
     if not candidate_portal.candidate_may_download_resume(application):
@@ -406,13 +471,7 @@ def get_application_resume(
         resume = resume_file_service.get_resume_file(application)
     except resume_file_service.ResumeUnavailableError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=exc.message) from exc
-    return FileResponse(
-        resume.path,
-        media_type=resume.media_type,
-        filename=resume.filename,
-        content_disposition_type="attachment",
-        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
-    )
+    return resume_file_service.resume_response(resume, download=True)
 
 
 @router.get("/interviews", response_model=list[CandidateInterview])

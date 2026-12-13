@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 from app.models.application import AnalysisStatus, Application
 from app.schemas.application_analysis import ApplicationAnalysis
-from app.services.ai.job_analyzer import AIServiceError
+from app.services.ai.errors import AIServiceError
 from app.tasks.ai_analysis import analyze_single_application_task
 
 SAMPLE_RESULT = {

@@ -10,6 +10,20 @@
     "candidates": "Candidates",
     "interviews": "Interviews",
     "analytics": "Analytics",
-    "settings": "Settings"
+    "settings": "Settings",
+    "team": "Team"
+  },
+  "team": {
+    "description": "Your company workspace: colleagues, roles and shared hiring.",
+    "comingSoon": "Coming soon",
+    "soonBadge": "Soon",
+    "message": "We are building team workspaces. Soon you will be able to invite colleagues and hire together.",
+    "backToDashboard": "Back to dashboard",
+    "plannedLabel": "What is coming",
+    "planned": {
+      "invite": "Invite colleagues to your company",
+      "roles": "Roles: owner, recruiter, interviewer",
+      "shared": "Shared vacancies, candidates and interviews"
+    }
   }
 }

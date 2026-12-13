@@ -34,6 +34,7 @@ write_env() {
     -e "s|^SITE_DOMAIN=.*|SITE_DOMAIN=$SITE|" \
     -e "s|^SECRET_KEY=.*|SECRET_KEY=$(rand 64)|" \
     -e "s|^AI_CREDENTIAL_ENCRYPTION_KEY=.*|AI_CREDENTIAL_ENCRYPTION_KEY=$(openssl rand -base64 32 | tr '+/' '-_')|" \
+    -e "s|^FILE_ENCRYPTION_KEY=.*|FILE_ENCRYPTION_KEY=$(openssl rand -base64 32 | tr '+/' '-_')|" \
     -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(rand 32)|" \
     -e "s|^GRAFANA_ADMIN_PASSWORD=.*|GRAFANA_ADMIN_PASSWORD=$(rand 24)|" \
     -e "s|^SUPERUSER_EMAIL=.*|SUPERUSER_EMAIL=admin@example.com|" \

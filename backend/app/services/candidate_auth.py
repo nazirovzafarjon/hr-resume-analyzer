@@ -18,6 +18,7 @@ from typing import Any
 from jwt import InvalidTokenError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.core.rate_limit import SlidingWindowLimiter
@@ -96,7 +97,16 @@ def token_predates_password_change(candidate: CandidateAccount, payload: dict[st
 
 
 def issue_tokens(candidate: CandidateAccount, issued_at: datetime | None = None) -> CandidateTokens:
-    """A fresh candidate access/refresh pair (with the verification hint)."""
+    """A fresh candidate access/refresh pair (with the verification hint).
+
+    A fresh pair is never stamped before the account's latest revocation
+    cutoff, which is rounded up to the next second (see ``_revocation_cutoff``).
+    """
+    cutoff = candidate.password_changed_at
+    if issued_at is None and cutoff is not None:
+        cutoff = cutoff if cutoff.tzinfo is not None else cutoff.replace(tzinfo=timezone.utc)
+        if cutoff > datetime.now(timezone.utc):
+            issued_at = cutoff
     return CandidateTokens(
         access_token=create_candidate_token(
             candidate.id,
@@ -213,7 +223,7 @@ def resend_verification_email(db: Session, email: str) -> None:
     send_email_verification(db, candidate)
 
 
-from app.services.google_auth import GoogleAuthError, authenticate_with_google
+from app.services.google_auth import GoogleAuthError, GoogleUserProfile, authenticate_with_google
 
 
 def authenticate(db: Session, email: str, password: str) -> CandidateAccount:
@@ -251,6 +261,21 @@ async def login_with_google(
     if not profile.email_verified:
         raise GoogleAuthError(
             "Your Google email address is not verified, so it cannot be used to sign in."
+        )
+    # This coroutine runs on the event loop: the database part goes to the
+    # thread pool, so a busy pool can never stall every other request.
+    return await run_in_threadpool(_complete_google_login, db, profile)
+
+
+def _complete_google_login(db: Session, profile: GoogleUserProfile) -> CandidateAccount:
+    """Find, link or create the candidate account for a verified Google profile."""
+    if candidate_crud.get_by_google_id(db, profile.google_id) is None:
+        # Someone may have registered this address without confirming it:
+        # their password and sessions must not survive the owner's Google sign-in.
+        from app.services import account_reclaim
+
+        account_reclaim.reclaim_for_google(
+            db, candidate_crud.get_by_email(db, profile.email), profile.google_id
         )
     candidate = candidate_crud.get_or_create_google_candidate(
         db,
@@ -337,15 +362,30 @@ def change_password(
 
 def send_reset_email(db: Session, email: str) -> None:
     """Email a reset link when the account exists; silent otherwise (no enumeration)."""
+    job = prepare_reset_email(db, email)
+    if job is not None:
+        deliver_reset_email(*job)
+
+
+def prepare_reset_email(db: Session, email: str) -> tuple[str, str] | None:
+    """``(address, reset token)`` for an active account, else ``None``.
+
+    The endpoint delivers it in a background task, so the response time does
+    not tell a registered address from an unknown one.
+    """
     candidate = candidate_crud.get_by_email(db, email)
     if candidate is None or not candidate.is_active:
-        return
-    token = create_candidate_token(candidate.id, TOKEN_PURPOSE_CANDIDATE_RESET)
-    if send_reset_password_email(candidate.email, token, RESET_PAGE_PATH):
-        logger.info("Candidate password reset email queued (id=%s)", candidate.id)
+        return None
+    return candidate.email, create_candidate_token(candidate.id, TOKEN_PURPOSE_CANDIDATE_RESET)
+
+
+def deliver_reset_email(email: str, token: str) -> None:
+    """Send the candidate reset link (or log that delivery is unavailable)."""
+    if send_reset_password_email(email, token, RESET_PAGE_PATH):
+        logger.info("Candidate password reset email queued")
         return
     log_development_link(
-        f"Candidate password reset requested (id={candidate.id}) but delivery is unavailable.",
+        "Candidate password reset requested but delivery is unavailable.",
         build_reset_link(token, RESET_PAGE_PATH),
     )
 

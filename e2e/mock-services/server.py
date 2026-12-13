@@ -10,7 +10,13 @@ Standard library only, so the image needs no dependencies. Endpoints:
 * ``POST /emails``: Resend's send endpoint; stores the message.
 * ``GET /emails[?to=addr]``: the stored messages, newest last (for the tests).
 * ``DELETE /emails``: forget them.
+* ``GET /stats``: counts only (AI requests per kind, stored emails), for the
+  load test (loadtest/), which must not pull every stored prompt.
 * ``GET /health``.
+
+``MOCK_AI_LATENCY_MS`` (default 0) delays every AI answer by that many
+milliseconds, so the load test sees a provider that takes as long as a real
+model instead of one that answers instantly.
 
 It must never run outside the test stack: it accepts any API key.
 """
@@ -18,9 +24,14 @@ It must never run outside the test stack: it accepts any API key.
 from __future__ import annotations
 
 import json
+import os
 import threading
+import time
+from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
+
+AI_LATENCY_SECONDS = max(0, int(os.environ.get("MOCK_AI_LATENCY_MS") or 0)) / 1000
 
 ANALYSIS = {
     "match_percentage": 87,
@@ -101,6 +112,10 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/ai/requests":
             with _lock:
                 return self._json(200, list(_ai_requests))
+        if url.path == "/stats":
+            with _lock:
+                kinds = Counter(r["kind"] for r in _ai_requests)
+                return self._json(200, {"ai": dict(kinds), "emails": len(_emails)})
         self._json(404, {"detail": "not found"})
 
     def do_DELETE(self) -> None:
@@ -114,6 +129,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         body = self._body()
         if path.endswith("/chat/completions"):
+            if AI_LATENCY_SECONDS:
+                time.sleep(AI_LATENCY_SECONDS)
             answer = json.dumps(_answer_for(body.get("messages") or []))
             return self._json(200, {
                 "id": "e2e-completion",

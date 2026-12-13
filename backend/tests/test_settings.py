@@ -17,6 +17,7 @@ from app.core.config import settings
 from app.core.security import create_access_token, verify_password
 from app.crud.user import get_user_by_email
 from app.models.user import User
+from tests.helpers import EMAIL_CHANGE_CODES
 
 # Minimal-but-real image payloads: valid magic bytes plus filler.
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"0" * 64
@@ -26,6 +27,17 @@ TEXT_BYTES = b"this is definitely not an image"
 
 PASSWORD = "StrongPassword123"
 NEW_PASSWORD = "BrandNewPassword123"
+
+
+def _change_email(client, user, new_email):
+    """Request an email change and confirm it with the code that was mailed."""
+    response = client.patch("/api/auth/me", json={"email": new_email}, headers=user["headers"])
+    assert response.status_code == 200
+    address, code = EMAIL_CHANGE_CODES[-1]
+    assert address == new_email
+    confirmed = client.post("/api/auth/me/email/confirm", json={"code": code}, headers=user["headers"])
+    assert confirmed.status_code == 200
+    return confirmed.json()
 
 
 def _login(client, email, password=PASSWORD):
@@ -90,12 +102,22 @@ class TestUpdateMe:
         assert response.status_code == 200
         assert response.json()["full_name"] == "John Smith"
 
-    def test_update_email(self, client, user):
+    def test_new_email_waits_for_its_code(self, client, user):
         response = client.patch(
             "/api/auth/me", json={"email": "renamed@example.com"}, headers=user["headers"]
         )
         assert response.status_code == 200
-        assert response.json()["email"] == "renamed@example.com"
+        body = response.json()
+        # Nothing changes until the code mailed to the new address is entered.
+        assert body["email"] == user["email"]
+        assert body["pending_email"] == "renamed@example.com"
+        assert EMAIL_CHANGE_CODES[-1][0] == "renamed@example.com"
+        assert client.get("/api/auth/me", headers=user["headers"]).json()["pending_email"] == "renamed@example.com"
+
+    def test_code_switches_the_email(self, client, user):
+        _change_email(client, user, "renamed@example.com")
+        me = client.get("/api/auth/me", headers=user["headers"]).json()
+        assert me["email"] == "renamed@example.com" and me["pending_email"] is None
 
     def test_email_normalization_matches_the_auth_flow(self, client, user):
         # EmailStr (used by register/login too) lowercases the domain; the
@@ -105,7 +127,7 @@ class TestUpdateMe:
             "/api/auth/me", json={"email": "Mixed.Case@Example.COM"}, headers=user["headers"]
         )
         assert response.status_code == 200
-        assert response.json()["email"] == "Mixed.Case@example.com"
+        assert response.json()["pending_email"] == "mixed.case@example.com"
 
     def test_update_both_fields(self, client, user):
         response = client.patch(
@@ -116,7 +138,39 @@ class TestUpdateMe:
         assert response.status_code == 200
         body = response.json()
         assert body["full_name"] == "John Smith"
-        assert body["email"] == "john.smith@example.com"
+        assert body["email"] == user["email"]
+        assert body["pending_email"] == "john.smith@example.com"
+
+    def test_wrong_code_is_refused_and_attempts_are_capped(self, client, user):
+        client.patch("/api/auth/me", json={"email": "renamed@example.com"}, headers=user["headers"])
+        code = EMAIL_CHANGE_CODES[-1][1]
+        wrong = "000000" if code != "000000" else "111111"
+        for _ in range(settings.EMAIL_VERIFICATION_MAX_ATTEMPTS):
+            assert client.post("/api/auth/me/email/confirm", json={"code": wrong}, headers=user["headers"]).status_code == 400
+        # Even the right code no longer works after too many wrong ones.
+        assert client.post("/api/auth/me/email/confirm", json={"code": code}, headers=user["headers"]).status_code == 400
+        assert client.get("/api/auth/me", headers=user["headers"]).json()["email"] == user["email"]
+
+    def test_confirm_without_a_pending_change(self, client, user):
+        response = client.post("/api/auth/me/email/confirm", json={"code": "123456"}, headers=user["headers"])
+        assert response.status_code == 400
+
+    def test_cancel_pending_change(self, client, user):
+        client.patch("/api/auth/me", json={"email": "renamed@example.com"}, headers=user["headers"])
+        cancelled = client.delete("/api/auth/me/email/pending", headers=user["headers"])
+        assert cancelled.status_code == 200 and cancelled.json()["pending_email"] is None
+        code = EMAIL_CHANGE_CODES[-1][1]
+        assert client.post("/api/auth/me/email/confirm", json={"code": code}, headers=user["headers"]).status_code == 400
+
+    def test_email_change_requests_are_paced(self, client, user):
+        from app.services.email_change import CHANGE_REQUESTS_PER_HOUR
+
+        for index in range(CHANGE_REQUESTS_PER_HOUR):
+            assert client.patch(
+                "/api/auth/me", json={"email": f"n{index}@example.com"}, headers=user["headers"]
+            ).status_code == 200
+        throttled = client.patch("/api/auth/me", json={"email": "late@example.com"}, headers=user["headers"])
+        assert throttled.status_code == 429 and "Retry-After" in throttled.headers
 
     def test_empty_body_is_a_no_op(self, client, user):
         response = client.patch("/api/auth/me", json={}, headers=user["headers"])
@@ -155,12 +209,11 @@ class TestUpdateMe:
         )
         assert response.status_code == 200
         assert response.json()["email"] == user["email"]
+        assert response.json()["pending_email"] is None
+        assert EMAIL_CHANGE_CODES == []
 
     def test_user_stays_authenticated_and_can_login_with_new_email(self, client, user):
-        response = client.patch(
-            "/api/auth/me", json={"email": "renamed@example.com"}, headers=user["headers"]
-        )
-        assert response.status_code == 200
+        _change_email(client, user, "renamed@example.com")
         # The existing token keeps working (the JWT only carries the user id).
         assert client.get("/api/auth/me", headers=user["headers"]).status_code == 200
         # Login with the new email + the unchanged password works; the old email
@@ -170,10 +223,7 @@ class TestUpdateMe:
 
     def test_email_change_does_not_touch_the_password(self, client, user, db_session):
         before = get_user_by_email(db_session, user["email"])
-        response = client.patch(
-            "/api/auth/me", json={"email": "renamed@example.com"}, headers=user["headers"]
-        )
-        assert response.status_code == 200
+        _change_email(client, user, "renamed@example.com")
         # Re-read from the database (the session caches the earlier object).
         db_session.expire_all()
         after = get_user_by_email(db_session, "renamed@example.com")

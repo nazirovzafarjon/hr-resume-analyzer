@@ -135,6 +135,18 @@ class Settings(BaseSettings):
     # several API processes cannot race). When False, the API refuses to
     # start on an out-of-date schema and asks for `alembic upgrade head`.
     DB_AUTO_MIGRATE: bool = True
+    # Connection pool of each process (the API, every Celery child). The API
+    # serves up to ~40 requests at once from its thread pool; SQLAlchemy's
+    # default 5 + 10 ran out under the load test (loadtest/). A short
+    # DB_POOL_TIMEOUT turns an exhausted pool into a quick 503 instead of a
+    # half-minute stall. Keep pool_size + max_overflow, times the processes
+    # that can be busy at once, under Postgres max_connections (default 100).
+    DB_POOL_SIZE: int = Field(default=10, ge=1, le=100)
+    DB_MAX_OVERFLOW: int = Field(default=10, ge=0, le=100)
+    DB_POOL_TIMEOUT: float = Field(default=10.0, gt=0, le=60)
+    # Recycle connections older than this (seconds), ahead of server or
+    # proxy idle timeouts; pool_pre_ping still checks each one on checkout.
+    DB_POOL_RECYCLE: int = Field(default=1800, ge=60)
 
     # CORS - comma-separated list of browser origins allowed to call this API.
     # Both Vite dev servers must be listed: the CRM (http://localhost:5173) and
@@ -196,6 +208,12 @@ class Settings(BaseSettings):
     PLATFORM_AI_MONTHLY_JOB_LIMIT: int = Field(default=3, ge=0)
     # IANA time zone whose 1st-of-month midnight resets the monthly limits above.
     PLATFORM_AI_LIMIT_TIMEZONE: str = "Asia/Tashkent"
+    # USD price per 1M tokens for models whose provider does not report the
+    # cost itself (OpenRouter does), as JSON keyed by the exact model id:
+    #   AI_MODEL_PRICES={"some-model-id": [0.30, 2.50]}  (take the numbers from the provider's price page)
+    # [input, output]; Gemini thinking tokens count as output. A model missing
+    # here gets tokens but no cost on the admin AI usage page (never a guess).
+    AI_MODEL_PRICES: dict[str, tuple[float, float]] = Field(default_factory=dict)
     # Maximum number of retry attempts for transient failures (429, 503, network).
     AI_MAX_RETRIES: int = 3
     # Base delay in seconds for exponential backoff between retries.
@@ -292,10 +310,37 @@ class Settings(BaseSettings):
             return None
         return base
 
-    # Profile images (local storage, served from the /uploads static mount)
-    # Directory that stores uploaded files (profile images), relative to the
-    # directory the backend is started from.
+    # Uploaded files: CVs, CV drafts, profile images, exports
+    # (app.core.file_storage). "local" keeps them under UPLOAD_DIR (relative to
+    # the directory the backend is started from); "s3" in an S3-compatible
+    # bucket (SeaweedFS, MinIO, a regional provider, AWS).
+    STORAGE_BACKEND: Literal["local", "s3"] = "local"
     UPLOAD_DIR: str = "uploads"
+    S3_BUCKET: str = ""
+    # Empty = AWS S3; set for any other S3-compatible store (path-style URLs).
+    S3_ENDPOINT_URL: str = ""
+    S3_REGION: str = "us-east-1"
+    S3_ACCESS_KEY_ID: str = ""
+    S3_SECRET_ACCESS_KEY: str = ""
+    # Optional key prefix inside the bucket (several environments, one bucket).
+    S3_PREFIX: str = ""
+    # Optional provider-side encryption ("AES256" or "aws:kms"); files are
+    # already sealed by the app when FILE_ENCRYPTION_KEY is set.
+    S3_SERVER_SIDE_ENCRYPTION: str = ""
+    # AES-256-GCM key (32 bytes, url-safe base64) sealing every stored file.
+    # Required when DEBUG is off: the API does not start without it. Generate:
+    # python -c "import base64,secrets;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"
+    # Losing it makes every stored file unreadable: back it up apart from the
+    # data. To rotate, move the old key to FILE_ENCRYPTION_PREVIOUS_KEYS, set a
+    # new one, then run `python -m app.core.storage_cli encrypt`.
+    FILE_ENCRYPTION_KEY: str = ""
+    # Comma-separated older keys, only for reading files sealed with them.
+    FILE_ENCRYPTION_PREVIOUS_KEYS: str = ""
+    # Days a candidate's data is kept once nothing happens with it (no status
+    # change, no interview); hired candidates are kept. A daily task deletes
+    # the application, its answers and its files (app.services.data_retention).
+    # 0 turns the deletion off.
+    CANDIDATE_DATA_RETENTION_DAYS: int = Field(default=183, ge=0)
     # Maximum accepted size for a profile image upload, in megabytes.
     PROFILE_IMAGE_MAX_SIZE_MB: int = 5
 
@@ -311,6 +356,14 @@ class Settings(BaseSettings):
 
     # Logging format ("json" or "text"; defaults to "json" in production, "text" in debug)
     LOG_FORMAT: str = ""
+
+    @field_validator("AI_MODEL_PRICES")
+    @classmethod
+    def _non_negative_prices(cls, value: dict[str, tuple[float, float]]) -> dict[str, tuple[float, float]]:
+        for model, prices in value.items():
+            if not model.strip() or any(p < 0 or p != p for p in prices):
+                raise ValueError("AI_MODEL_PRICES needs a model id and two non-negative prices")
+        return value
 
     @field_validator("DEBUG", mode="before")
     @classmethod

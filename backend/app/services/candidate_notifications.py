@@ -35,6 +35,8 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.crud.query_utils import affected_rows
+
 from app.core.config import settings
 from app.core.security import (
     TOKEN_PURPOSE_CANDIDATE_OPTOUT,
@@ -291,14 +293,14 @@ def unsubscribe_api_url(token: str) -> str:
 
 def _claim_for_sending(db: Session, notification_id: int) -> bool:
     """``queued`` -> ``sending`` atomically: only one worker may send."""
-    claimed = db.execute(
+    claimed = affected_rows(db.execute(
         update(CandidateNotification)
         .where(
             CandidateNotification.id == notification_id,
             CandidateNotification.status == NotificationStatus.QUEUED.value,
         )
         .values(status=NotificationStatus.SENDING.value, updated_at=_utcnow())
-    ).rowcount
+    ))
     db.commit()
     return claimed == 1
 
@@ -479,7 +481,8 @@ def handle_provider_event(db: Session, event: dict[str, Any]) -> str:
     emails this module did not send are ignored.
     """
     kind = str(event.get("type") or "")
-    data = event.get("data") if isinstance(event.get("data"), dict) else {}
+    raw_data = event.get("data")
+    data: dict[str, Any] = raw_data if isinstance(raw_data, dict) else {}
     message_id = str(data.get("email_id") or "")[:128]
     if kind not in ("email.delivered", "email.bounced", "email.complained") or not message_id:
         return "ignored"
@@ -496,7 +499,8 @@ def handle_provider_event(db: Session, event: dict[str, Any]) -> str:
         return "delivered"
 
     if kind == "email.bounced":
-        bounce = data.get("bounce") if isinstance(data.get("bounce"), dict) else {}
+        raw_bounce = data.get("bounce")
+        bounce: dict[str, Any] = raw_bounce if isinstance(raw_bounce, dict) else {}
         if str(bounce.get("type") or "").lower() == "transient":
             return "transient_bounce"
         new_status, reason = NotificationStatus.BOUNCED, OptOutReason.BOUNCED

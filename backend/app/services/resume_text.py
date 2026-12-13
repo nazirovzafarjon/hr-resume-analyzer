@@ -32,7 +32,7 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.core.config import settings
+from app.core.file_storage import StorageError, StoredFileNotFoundError, get_file_storage, validate_key
 
 logger = logging.getLogger(__name__)
 
@@ -63,22 +63,16 @@ class ResumeText:
         return bool(self.text.strip())
 
 
-def _resolve_path(relative_path: str) -> Path | None:
-    """Map a stored ``resumes/<file>`` reference to a path inside UPLOAD_DIR.
+def _storage_key(relative_path: str) -> str | None:
+    """The storage key of a stored ``resumes/<file>`` reference, or ``None``.
 
-    Returns ``None`` for empty references or any path that would escape the
-    uploads directory (defence in depth: values come from our own database).
+    Anything that is not a plain ``<folder>/<server-generated name>`` key is
+    refused (defence in depth: values come from our own database).
     """
-    if not relative_path:
+    try:
+        return validate_key(relative_path) if relative_path else None
+    except ValueError:
         return None
-    candidate = Path(relative_path)
-    if candidate.is_absolute() or ".." in candidate.parts:
-        return None
-    uploads_root = Path(settings.UPLOAD_DIR).resolve()
-    resolved = (uploads_root / candidate).resolve()
-    if uploads_root not in resolved.parents:
-        return None
-    return resolved
 
 
 def _decode_text_file(content: bytes) -> str:
@@ -115,8 +109,11 @@ _PDF_BUSY = (
 )
 
 
-def _run_pdf_reader(path: Path) -> dict | None:
-    """Run ``document_reader`` on the PDF at ``path`` in its own process group.
+def _run_pdf_reader(content: bytes) -> dict | None:
+    """Run ``document_reader`` on the PDF ``content`` in its own process group.
+
+    The (decrypted) bytes are written to a private temporary directory that
+    is removed as soon as the reader is done.
 
     PDFium parses the untrusted bytes there under memory, CPU and time caps,
     with no settings or secrets in its environment. Returns the reader's JSON
@@ -128,6 +125,8 @@ def _run_pdf_reader(path: Path) -> dict | None:
         return {"error": "busy"}
     try:
         with tempfile.TemporaryDirectory(prefix="resume-") as workdir:
+            path = Path(workdir) / "resume.pdf"
+            path.write_bytes(content)
             process = subprocess.Popen(
                 [sys.executable, "-I", str(_PDF_READER), "pdf", str(path), str(PDF_OCR_PAGES)],
                 stdin=subprocess.DEVNULL,
@@ -142,7 +141,7 @@ def _run_pdf_reader(path: Path) -> dict | None:
             except subprocess.TimeoutExpired:
                 os.killpg(process.pid, signal.SIGKILL)
                 process.communicate()
-                logger.warning("Resume PDF reader timed out: size=%s", path.stat().st_size)
+                logger.warning("Resume PDF reader timed out: size=%s", len(content))
                 return {"error": "timeout"}
     except OSError:
         logger.exception("Resume PDF reader could not be started")
@@ -164,7 +163,7 @@ def _run_pdf_reader(path: Path) -> dict | None:
     return result
 
 
-def _extract_pdf_text(path: Path) -> tuple[str, bool, str | None]:
+def _extract_pdf_text(content: bytes) -> tuple[str, bool, str | None]:
     """``(text, truncated, reason)`` for a PDF CV; ``reason`` explains no text.
 
     PDFium reads the text with each font's Unicode map, so Cyrillic and
@@ -172,7 +171,7 @@ def _extract_pdf_text(path: Path) -> tuple[str, bool, str | None]:
     come out as real letters, whatever filters the streams use. A scan with
     almost no text layer has its first pages read by OCR.
     """
-    result = _run_pdf_reader(path)
+    result = _run_pdf_reader(content)
     if result is None:
         return "", False, _PDF_DAMAGED
     error = result.get("error")
@@ -235,17 +234,13 @@ def extract_resume_text(
         A :class:`ResumeText` with either the extracted text or a reason why no
         text is available. Never raises.
     """
-    path = _resolve_path(relative_path)
-    if path is None:
+    key = _storage_key(relative_path)
+    if key is None:
         return ResumeText(
             unavailable_reason="No resume file is attached to this application."
         )
-    if not path.is_file():
-        return ResumeText(
-            unavailable_reason="The uploaded resume file could not be found."
-        )
 
-    suffix = path.suffix.lower()
+    suffix = Path(key).suffix.lower()
     if suffix == ".doc":
         return ResumeText(
             unavailable_reason=(
@@ -263,17 +258,22 @@ def extract_resume_text(
         )
 
     try:
-        if path.stat().st_size > MAX_RESUME_FILE_BYTES:
-            return ResumeText(
-                unavailable_reason=(
-                    "The uploaded resume file is too large to be read; the "
-                    "analysis used the application answers only."
-                )
-            )
-        content = b"" if suffix == ".pdf" else path.read_bytes()
-    except OSError:
+        content = get_file_storage().load(key)
+    except StoredFileNotFoundError:
+        return ResumeText(
+            unavailable_reason="The uploaded resume file could not be found."
+        )
+    except StorageError:
+        logger.exception("Resume file could not be read from storage")
         return ResumeText(
             unavailable_reason="The uploaded resume file could not be read."
+        )
+    if len(content) > MAX_RESUME_FILE_BYTES:
+        return ResumeText(
+            unavailable_reason=(
+                "The uploaded resume file is too large to be read; the "
+                "analysis used the application answers only."
+            )
         )
 
     cut = False
@@ -282,7 +282,7 @@ def extract_resume_text(
     elif suffix == ".docx":
         text = _extract_docx_text(content)
     else:
-        text, cut, reason = _extract_pdf_text(path)
+        text, cut, reason = _extract_pdf_text(content)
         if reason:
             return ResumeText(unavailable_reason=reason)
 

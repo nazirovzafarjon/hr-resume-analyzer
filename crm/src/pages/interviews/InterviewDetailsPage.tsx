@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Video, Edit3, Trash2 } from "lucide-react";
 import { formatDateTime } from "../../utils/date";
+import { safeWebLink } from "../../utils/profileLinks";
 import { getErrorMessage } from "../../utils/apiError";
 import PageHeader from "../../components/ui/PageHeader";
 import BackButton from "../../components/ui/BackButton";
@@ -216,12 +217,12 @@ export default function InterviewDetailsPage() {
             <dd>{interview.interviewer}</dd>
             <dt>{t("interviews.meetingLink")}</dt>
             <dd>
-              {interview.meeting_link ? (
-                <a className="link" href={interview.meeting_link} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+              {interview.meeting_link && safeWebLink(interview.meeting_link) ? (
+                <a className="link" href={safeWebLink(interview.meeting_link) ?? undefined} target="_blank" rel="noopener noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
                   <Video size={14} /> {interview.meeting_link}
                 </a>
               ) : (
-                "—"
+                interview.meeting_link || "—"
               )}
             </dd>
           </dl>

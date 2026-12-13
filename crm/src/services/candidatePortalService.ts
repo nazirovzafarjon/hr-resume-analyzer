@@ -91,6 +91,16 @@ export function updateCandidateProfile(changes: {
   return apiRequest("/candidate/profile", { ...candidate, method: "PATCH", body: changes });
 }
 
+/** POST /candidate/profile/email/confirm — switch to the pending email with its code. */
+export function confirmCandidateEmailChange(code: string): Promise<CandidateProfile> {
+  return apiRequest("/candidate/profile/email/confirm", { ...candidate, method: "POST", body: { code } });
+}
+
+/** DELETE /candidate/profile/email/pending — forget a pending email change. */
+export function cancelCandidateEmailChange(): Promise<CandidateProfile> {
+  return apiRequest("/candidate/profile/email/pending", { ...candidate, method: "DELETE" });
+}
+
 export function changeCandidatePassword(currentPassword: string, newPassword: string): Promise<CandidateTokens> {
   return apiRequest("/candidate/profile/password", {
     ...candidate,

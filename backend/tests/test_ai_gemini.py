@@ -13,14 +13,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.services.ai.application_analyzer import _ANALYSIS_MAX_TOKENS, analyze_application
-from app.services.ai.job_analyzer import (
+from app.services.ai.errors import AIEmptyResponseError, AIInvalidResponseError
+from app.services.ai.job_analyzer import analyze_vacancy
+from app.services.ai.transport import (
     _DEFAULT_MAX_TOKENS,
     _GEMINI_THINKING_HEADROOM,
-    AIEmptyResponseError,
-    AIInvalidResponseError,
     _build_payload,
     _parse_response,
-    analyze_vacancy,
 )
 from tests.test_ai_rate_limit import (
     AI_ANALYSIS_RESPONSE,
@@ -101,7 +100,7 @@ class TestGeminiPayload:
         ],
     )
     def test_gemini_3_models_think_at_a_low_level(self, model):
-        config = _build_payload(_cfg(model), "Prompt")["generationConfig"]
+        config = _build_payload(_cfg(model), "Prompt", system_prompt="Sys")["generationConfig"]
 
         assert config["thinkingConfig"] == {"thinkingLevel": "low"}
 
@@ -118,14 +117,14 @@ class TestGeminiPayload:
         ],
     )
     def test_other_models_get_no_thinking_config(self, model):
-        config = _build_payload(_cfg(model), "Prompt", max_tokens=500)["generationConfig"]
+        config = _build_payload(_cfg(model), "Prompt", system_prompt="Sys", max_tokens=500)["generationConfig"]
 
         assert "thinkingConfig" not in config
         assert config["maxOutputTokens"] == 500 + _GEMINI_THINKING_HEADROOM
 
     @pytest.mark.parametrize("provider", ["openrouter", "groq", "openai", "anthropic"])
     def test_other_providers_keep_their_budget(self, provider):
-        payload = _build_payload(_make_cfg(provider=provider), "Prompt", max_tokens=700)
+        payload = _build_payload(_make_cfg(provider=provider), "Prompt", system_prompt="Sys", max_tokens=700)
 
         assert payload["max_tokens"] == 700
 

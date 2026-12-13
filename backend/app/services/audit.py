@@ -74,6 +74,8 @@ class AuditAction:
     TELEGRAM_UNLINKED = "TELEGRAM_UNLINKED"
     # Help Center
     SUPPORT_CLOSED = "SUPPORT_CLOSED"
+    # Data protection (counts only, never what was deleted)
+    RETENTION_PURGE = "RETENTION_PURGE"
 
     @classmethod
     def all(cls) -> list[str]:

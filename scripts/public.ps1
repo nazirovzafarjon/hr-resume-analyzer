@@ -3,10 +3,10 @@
     Open (or close) public test access to the local stack through ngrok.
 
 .DESCRIPTION
-    up      Builds and starts the stack with docker-compose.public.yml: the CRM,
-            the API and the Telegram bot become reachable at https://<NGROK_DOMAIN>
-            while this machine keeps running.
-    down    Removes the public services (ngrok, edge, crm) and restarts the
+    up      Builds and starts the stack with docker-compose.public.yml: the landing
+            site, the CRM, the API and the Telegram bot become reachable at
+            https://<NGROK_DOMAIN> while this machine keeps running.
+    down    Removes the public services (ngrok, edge, crm, landing) and restarts the
             backend with its local settings again.
     status  Shows the public containers and the URL ngrok is serving.
     logs    Follows the ngrok and edge logs.
@@ -99,13 +99,13 @@ switch ($Action) {
         Write-Host "Stop       : .\scripts\public.ps1 down"
     }
     "down" {
-        # Only the base file: --remove-orphans drops ngrok, edge and crm, and the
+        # Only the base file: --remove-orphans drops ngrok, edge, crm and landing, and the
         # backend containers are recreated with their local FRONTEND_BASE_URL.
         docker compose @profileArgs up -d --remove-orphans
         exit $LASTEXITCODE
     }
     "status" {
-        docker compose @publicFiles @profileArgs ps ngrok edge crm
+        docker compose @publicFiles @profileArgs ps ngrok edge crm landing
         try {
             $tunnels = Invoke-RestMethod -Uri "http://127.0.0.1:4040/api/tunnels" -TimeoutSec 2
             $tunnels.tunnels | ForEach-Object { Write-Host "Public URL: $($_.public_url) -> $($_.config.addr)" }

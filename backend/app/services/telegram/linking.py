@@ -17,6 +17,7 @@ import hashlib
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 from sqlalchemy import or_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -190,9 +191,17 @@ def unlink(db: Session, owner: Owner) -> bool:
 
 
 def _resolve_owner(db: Session, token: TelegramLinkToken) -> Owner | None:
-    if token.kind == TelegramAccountKind.HR:
-        return user_crud.get_user_by_id(db, token.user_id)
-    return candidate_crud.get_by_id(db, token.candidate_account_id)
+    return _account(db, token.kind, token.user_id, token.candidate_account_id)
+
+
+def _account(
+    db: Session, kind: TelegramAccountKind, user_id: int | None, candidate_account_id: int | None
+) -> Owner | None:
+    if kind == TelegramAccountKind.HR:
+        return user_crud.get_user_by_id(db, user_id) if user_id is not None else None
+    if candidate_account_id is None:
+        return None
+    return candidate_crud.get_by_id(db, candidate_account_id)
 
 
 def _replaced_email(db: Session, owner: Owner, kind: TelegramAccountKind, telegram_user_id: int) -> str | None:
@@ -231,7 +240,7 @@ def consume_link_token(db: Session, raw_token: str, profile: TelegramProfile) ->
         db.rollback()
         raise LinkTokenError("expired")
     owner = _resolve_owner(db, token)
-    if not _owner_can_link(owner):
+    if owner is None or not _owner_can_link(owner):
         db.rollback()
         raise LinkTokenError("inactive")
 
@@ -281,9 +290,7 @@ def links_for_telegram_user(db: Session, telegram_user_id: int) -> list[Telegram
 
 
 def owner_of(db: Session, link: TelegramLink) -> Owner | None:
-    if link.kind == TelegramAccountKind.HR:
-        return user_crud.get_user_by_id(db, link.user_id)
-    return candidate_crud.get_by_id(db, link.candidate_account_id)
+    return _account(db, link.kind, link.user_id, link.candidate_account_id)
 
 
 def chosen_language(db: Session, telegram_user_id: int) -> str | None:
@@ -331,7 +338,7 @@ def touch(db: Session, telegram_user_id: int, chat_id: int, language_code: str |
     languages. Telegram does not always send a language; then the stored
     one stays.
     """
-    values = {
+    values: dict[Any, Any] = {
         TelegramLink.last_seen_at: _utcnow(),
         TelegramLink.chat_id: chat_id,
         TelegramLink.is_active: True,

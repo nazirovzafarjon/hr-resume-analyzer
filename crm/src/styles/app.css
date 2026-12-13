@@ -264,6 +264,37 @@
   font-variant-numeric: tabular-nums;
 }
 
+.sidebar-link-badge--soon {
+  min-width: 0;
+  background-color: var(--color-primary-subtle);
+  border-color: var(--color-primary-border);
+  color: var(--color-primary-text);
+  font-variant-numeric: normal;
+}
+
+/* /team "coming soon": what the workspace will bring, under the empty state. */
+.team-planned {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0 var(--space-md) var(--space-xl);
+  display: grid;
+  gap: var(--space-sm);
+  max-width: 420px;
+}
+
+.team-planned li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.team-planned svg {
+  flex-shrink: 0;
+  color: var(--color-primary-text);
+}
+
 .sidebar-link.is-active .sidebar-link-badge {
   background-color: var(--color-surface);
   border-color: var(--color-primary-border);

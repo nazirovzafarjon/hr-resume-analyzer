@@ -33,10 +33,9 @@ from pydantic import ValidationError
 
 from app.core.config import settings
 from app.schemas.application_analysis import ApplicationAnalysis
-from app.services.ai.job_analyzer import (
-    AIEmptyResponseError,
-    AIInvalidResponseError,
-    AIServiceError,
+from app.services.ai.errors import AIEmptyResponseError, AIInvalidResponseError, AIServiceError
+from app.services.ai.usage import prompt_version
+from app.services.ai.transport import (
     _build_endpoint_url,
     _build_headers,
     _build_payload,
@@ -68,6 +67,11 @@ _RESPONSE_SHAPE = """{
   "relevant_projects": ["string"],
   "ai_recommendation": "strong_hire | hire | weak_hire | do_not_hire"
 }"""
+
+#: Bump when the system prompt or the prompt builder changes, so scores of
+#: different prompts are never compared as equals. ``tests/test_ai_cost_tracking.py``
+#: pins the prompt text to this version and fails until it is bumped.
+PROMPT_VERSION = prompt_version("application", "v1")
 
 _SYSTEM_PROMPT = (
     "You are an HR recruitment analysis assistant. You compare ONE applicant\n"
@@ -265,7 +269,13 @@ async def analyze_application(
     client = _get_client()
 
     analysis = await _request_and_parse(
-        client, url, payload=payload, headers=headers, cfg=cfg, parse=_parse_analysis_response
+        client,
+        url,
+        payload=payload,
+        headers=headers,
+        cfg=cfg,
+        parse=_parse_analysis_response,
+        prompt_version=PROMPT_VERSION,
     )
 
     logger.info(

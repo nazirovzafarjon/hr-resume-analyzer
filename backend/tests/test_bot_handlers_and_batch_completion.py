@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from aiogram.exceptions import TelegramBadRequest
+from aiogram.types import InaccessibleMessage
 
 from app.bot import actions, handlers
 from app.core.config import settings
@@ -88,12 +89,32 @@ def test_show_sends_anew_when_the_message_cannot_be_edited():
     query.answer.assert_awaited_once()
 
 
-def test_send_falls_back_when_the_document_fails(tmp_path):
+def test_show_sends_anew_for_a_message_too_old_to_read():
+    """A button under a message Telegram no longer lets bots read (InaccessibleMessage).
+
+    It has no ``edit_text``: the reply comes as a new message instead of an
+    AttributeError that left the button spinning.
+    """
+    query = _query()
+    query.message = MagicMock(spec=InaccessibleMessage)
+    query.message.answer = AsyncMock()
+    asyncio.run(handlers._show(query, actions.Reply("fresh")))
+    query.message.answer.assert_awaited_once()
+    assert query.message.answer.await_args.args[0] == "fresh"
+    query.answer.assert_awaited_once()
+
+
+def test_show_without_a_message_only_stops_the_spinner():
+    query = _query()
+    query.message = None
+    asyncio.run(handlers._show(query, actions.Reply("x")))
+    query.answer.assert_awaited_once()
+
+
+def test_send_falls_back_when_the_document_fails():
     query = _query()
     query.message.answer_document.side_effect = _bad_request("file is too big")
-    path = tmp_path / "cv.pdf"
-    path.write_bytes(b"%PDF")
-    asyncio.run(handlers._send(query, actions.Reply("cv", document=(str(path), "cv.pdf"))))
+    asyncio.run(handlers._send(query, actions.Reply("cv", document=(b"%PDF", "cv.pdf"))))
     query.message.answer.assert_awaited_once()
     assert "Rezyume" in query.message.answer.await_args.args[0]
     query.answer.assert_awaited_once()

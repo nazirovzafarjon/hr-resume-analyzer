@@ -11,8 +11,11 @@ import TelegramLinkCard from "../../components/settings/TelegramLinkCard";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { useNotify } from "../../contexts/ToastContext";
 import { useCandidateAuth } from "../../context/CandidateAuthContext";
+import PendingEmailChange from "../../components/settings/PendingEmailChange";
 import {
+  cancelCandidateEmailChange,
   changeCandidatePassword,
+  confirmCandidateEmailChange,
   removeCandidateProfileImage,
   updateCandidateProfile,
   uploadCandidateProfileImage,
@@ -60,8 +63,19 @@ export default function CandidateProfilePage() {
     if (Object.keys(errors).length) return;
     setSavingDetails(true);
     try {
-      setProfile(await updateCandidateProfile({ full_name: fullName.trim(), email: email.trim(), phone: phone.trim() || null }));
-      notify.success(t("portal.profile.saved"));
+      // The email goes only when it changed: it then waits for its code.
+      const nextEmail = email.trim();
+      const updated = await updateCandidateProfile({
+        full_name: fullName.trim(),
+        phone: phone.trim() || null,
+        ...(nextEmail.toLowerCase() !== (profile?.email ?? "").toLowerCase() ? { email: nextEmail } : {}),
+      });
+      setProfile(updated);
+      notify.success(
+        updated.pending_email
+          ? t("settings.emailChange.codeSent", { email: updated.pending_email })
+          : t("portal.profile.saved"),
+      );
     } catch (error) {
       notify.error(t("portal.profile.saveFailed"), getErrorMessage(error));
     } finally {
@@ -199,6 +213,18 @@ export default function CandidateProfilePage() {
               </Button>
             </div>
           </form>
+          {profile.pending_email && (
+            <PendingEmailChange
+              pendingEmail={profile.pending_email}
+              onConfirm={async (code) => {
+                setProfile(await confirmCandidateEmailChange(code));
+                notify.success(t("settings.emailChange.confirmed"));
+              }}
+              onCancel={async () => {
+                setProfile(await cancelCandidateEmailChange());
+              }}
+            />
+          )}
         </Card>
 
         {profile.has_password ? (

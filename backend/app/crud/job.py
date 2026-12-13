@@ -3,7 +3,6 @@
 Contains only database access. Business logic belongs in services.
 """
 
-import uuid
 from sqlalchemy.orm import Session, selectinload
 
 from app.crud.query_utils import owner_filter
@@ -30,11 +29,6 @@ def create_job(db: Session, owner_id: int, payload: JobCreate) -> Job:
 def get_job(db: Session, job_id: int) -> Job | None:
     """Return the job with the given id, or ``None`` if it does not exist."""
     return db.get(Job, job_id)
-
-
-def get_job_by_public_id(db: Session, public_id: uuid.UUID) -> Job | None:
-    """Return the job with the given public_id, or ``None`` if it does not exist."""
-    return db.query(Job).filter(Job.public_id == public_id).first()
 
 
 def get_jobs_for_user(db: Session, owner_id: int | None) -> list[Job]:

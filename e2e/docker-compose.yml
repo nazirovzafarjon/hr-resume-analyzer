@@ -15,8 +15,15 @@ x-backend-env: &backend-env
   REDIS_URL: redis://redis:6379/0
   CELERY_BROKER_URL: redis://redis:6379/0
   CELERY_RESULT_BACKEND: redis://redis:6379/1
-  UPLOAD_DIR: /app/uploads
   APP_ENV_FILE: ""
+  # Files go to a real S3 API (SeaweedFS below), sealed by the app: the
+  # hiring flow then covers object storage and encryption at rest end to end.
+  STORAGE_BACKEND: s3
+  S3_BUCKET: yollab-e2e
+  S3_ENDPOINT_URL: http://s3:8333
+  S3_ACCESS_KEY_ID: e2e-s3-access
+  S3_SECRET_ACCESS_KEY: e2e-test-secret-s3-not-for-any-real-deployment
+  FILE_ENCRYPTION_KEY: test-secret-e2e-file-key-never-for-real-usc=
   SECRET_KEY: e2e-test-secret-key-not-for-any-real-deployment-0123456789
   FRONTEND_BASE_URL: http://localhost:${E2E_PORT:-8095}
   BACKEND_CORS_ORIGINS: http://localhost:${E2E_PORT:-8095}
@@ -74,6 +81,23 @@ services:
       timeout: 3s
       retries: 20
 
+  # S3-compatible object store. `weed mini` also serves an unauthenticated
+  # admin UI and WebDAV: fine on this private test network, never in production.
+  s3:
+    image: chrislusf/seaweedfs:4.57
+    command: ["mini", "-dir=/data", "-bucket=yollab-e2e"]
+    environment:
+      AWS_ACCESS_KEY_ID: e2e-s3-access
+      AWS_SECRET_ACCESS_KEY: e2e-test-secret-s3-not-for-any-real-deployment
+    tmpfs:
+      - /data
+    healthcheck:
+      # Anonymous requests are refused (403): the API is up and enforcing auth.
+      test: ["CMD-SHELL", "[ \"$$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8333/yollab-e2e)\" = 403 ]"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
   api:
     build: ../backend
     <<: *no-outside-dns
@@ -81,10 +105,9 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
       mock: { condition: service_healthy }
+      s3: { condition: service_healthy }
     environment:
       <<: *backend-env
-    volumes:
-      - uploads:/app/uploads
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health/liveness"]
       interval: 3s
@@ -98,8 +121,6 @@ services:
       api: { condition: service_healthy }
     environment:
       <<: *backend-env
-    volumes:
-      - uploads:/app/uploads
     command: ["celery", "-A", "app.core.celery_app", "worker", "-Q", "ai_analysis,batch_analysis,notifications,exports,default", "-c", "2", "-l", "info"]
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10"]
@@ -129,6 +150,3 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
-
-volumes:
-  uploads:

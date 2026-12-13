@@ -40,9 +40,11 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import event, func, select, update
+from sqlalchemy import delete, event, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
+
+from app.crud.query_utils import affected_rows
 
 from app.crud.query_utils import owner_filter
 from app.models.application import Application, ApplicationStatus
@@ -540,11 +542,9 @@ def scan_upcoming_interviews(db: Session, now: datetime | None = None) -> int:
 def purge_old(db: Session, now: datetime | None = None) -> int:
     """Delete notifications older than ``RETENTION`` (daily beat task)."""
     now = _as_utc(now) if now is not None else _utcnow()
-    result = db.execute(
-        Notification.__table__.delete().where(Notification.created_at < now - RETENTION)
-    )
+    result = db.execute(delete(Notification).where(Notification.created_at < now - RETENTION))
     db.commit()
-    return result.rowcount or 0
+    return affected_rows(result)
 
 
 # ---------------------------------------------------------------------------
@@ -692,4 +692,4 @@ def mark_all_read(db: Session, user_id: int, up_to_id: int) -> int:
         .execution_options(synchronize_session=False)
     )
     db.commit()
-    return result.rowcount or 0
+    return affected_rows(result)

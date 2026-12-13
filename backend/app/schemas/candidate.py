@@ -102,6 +102,8 @@ class CandidateProfile(BaseModel):
     #: False until the candidate confirms their email; the Candidate Portal is
     #: gated until then.
     is_email_verified: bool = True
+    #: A new email waiting for its code; ``email`` changes only once confirmed.
+    pending_email: str | None = None
 
 
 class CandidateProfileUpdate(BaseModel):

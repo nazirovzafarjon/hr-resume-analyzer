@@ -36,7 +36,7 @@ def telegram_on(monkeypatch):
 
 @pytest.fixture
 def clock(monkeypatch):
-    monkeypatch.setattr(actions, "_now", lambda: NOW)
+    monkeypatch.setattr(actions.clock, "now", lambda: NOW)
     monkeypatch.setattr(notifier, "_utcnow", lambda: NOW)
     return NOW
 
@@ -165,7 +165,6 @@ def test_adding_a_meeting_link_tells_the_candidate(client, user, application_id,
         {"notes": "Bring the portfolio"},
         {"interviewer": "Bob"},
         {"duration_minutes": 90},
-        {"meeting_link": "not a link"},
         {"status": "completed"},
     ],
 )

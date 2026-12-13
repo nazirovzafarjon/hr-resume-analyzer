@@ -133,6 +133,8 @@ def _requester_of(conversation: SupportConversation) -> Requester:
     owner_id = (
         conversation.user_id if kind is SupportRequesterKind.HR else conversation.candidate_account_id
     )
+    if owner_id is None:
+        raise ValueError(f"support conversation {conversation.id} has no requester")
     return Requester(kind, int(owner_id))
 
 

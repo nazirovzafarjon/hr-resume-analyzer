@@ -1,6 +1,13 @@
 # Dockerfile for YolLab Backend & Celery Background Workers
 # Hardened for Production: Non-root user, minimal base image, health checks
-FROM python:3.15-slim AS runtime
+#
+# The image is the production one unless built with
+# `--build-arg PYTHON_DEPS=dev-deps`, which adds the test and development
+# tools of requirements-dev.txt (pytest, ruff, flower...): local test runs and
+# docker-compose.yml's flower use that. Production never ships them.
+ARG PYTHON_DEPS=runtime-deps
+
+FROM python:3.15-slim AS runtime-deps
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -33,14 +40,29 @@ WORKDIR /app
 # package, transitive ones included, at an exact version with its sha256, so
 # each build installs the same files and a tampered or swapped download
 # (index compromise, a new malicious transitive release) fails the build.
+# Wheels only: a package without a wheel for this Python (lxml 6.2.1 on 3.15)
+# fails here with its name instead of a source build with no compiler.
 COPY requirements.txt .
+# The import line loads what the code only reaches at run time (the Celery
+# broker transport and result backend, the PostgreSQL driver), so a missing
+# dependency of theirs fails the build instead of every worker at start.
+RUN pip install --no-cache-dir --require-hashes --no-deps --only-binary=:all: -r requirements.txt \
+    && pip check \
+    && python -c "import kombu.transport.redis, celery.backends.redis, psycopg, sqlalchemy.dialects.postgresql.psycopg"
+
+# Test and development tools, only with --build-arg PYTHON_DEPS=dev-deps.
+FROM runtime-deps AS dev-deps
+COPY requirements-dev.txt .
+RUN pip install --no-cache-dir --require-hashes --no-deps --only-binary=:all: -r requirements-dev.txt \
+    && pip check
+
+FROM ${PYTHON_DEPS} AS app
+
 # pip is only needed to install the dependencies: a running API, worker, beat
 # or bot never calls it. Removing it leaves no package manager in the runtime
 # image, and with it the copies pip vendors for itself (urllib3, msgpack,
 # pkg_resources), which were the image's only Python vulnerabilities.
-RUN pip install --no-cache-dir --require-hashes --no-deps -r requirements.txt \
-    && pip check \
-    && pip uninstall -y pip
+RUN pip uninstall -y pip
 
 # Create persistent upload directory with appropriate ownership
 RUN mkdir -p /app/uploads/profile /app/uploads/resumes && \

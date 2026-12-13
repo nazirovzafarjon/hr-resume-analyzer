@@ -21,14 +21,16 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
-from app.services.ai.job_analyzer import (
+from app.services.ai.errors import (
     AIServiceError,
     AIRateLimitError,
     AIProviderAuthError,
     AIProviderUnavailableError,
     AIInvalidResponseError,
-    analyze_vacancy,
     rate_limit_message,
+)
+from app.services.ai.job_analyzer import analyze_vacancy
+from app.services.ai.transport import (
     _strip_json_markdown,
     _get_retry_delay,
     _error_reason,
@@ -212,7 +214,7 @@ class TestAnalyzeVacancySuccess:
         mock_client = _mock_client_with_response(fake_resp)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             result = _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
         assert result.company_name == "Acme Corp"
@@ -227,7 +229,7 @@ class TestAnalyzeVacancySuccess:
         mock_client = _mock_client_with_response(fake_resp)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             result = _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
         assert result.company_name == "Acme Corp"
@@ -237,7 +239,7 @@ class TestAnalyzeVacancySuccess:
         mock_client = _mock_client_with_response(fake_resp)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with caplog.at_level(logging.INFO, logger="app.services.ai.job_analyzer"):
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -256,7 +258,7 @@ class TestAnalyzeVacancyInvalidJson:
         mock_client = _mock_client_with_response(fake_resp)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with pytest.raises(AIInvalidResponseError):
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -266,7 +268,7 @@ class TestAnalyzeVacancyInvalidJson:
         mock_client = _mock_client_with_response(fake_resp)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with pytest.raises(AIInvalidResponseError):
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -286,7 +288,7 @@ class TestAnalyzeVacancy429Retry:
         mock_client.post = AsyncMock(side_effect=[fake_429, fake_200])
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with patch("asyncio.sleep") as mock_sleep:
                 result = _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -299,7 +301,7 @@ class TestAnalyzeVacancy429Retry:
         mock_client.post = AsyncMock(return_value=fake_429)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with patch("asyncio.sleep") as mock_sleep:
                 with pytest.raises(AIRateLimitError):
@@ -313,7 +315,7 @@ class TestAnalyzeVacancy429Retry:
         mock_client.post = AsyncMock(return_value=fake_429)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with patch("asyncio.sleep"), pytest.raises(AIRateLimitError):
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -329,7 +331,7 @@ class TestAnalyzeVacancy429Retry:
         mock_client.post = AsyncMock(side_effect=[fake_429, fake_200])
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with patch("asyncio.sleep") as mock_sleep:
                 result = _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -344,7 +346,7 @@ class TestAnalyzeVacancy429Retry:
         mock_client.post = AsyncMock(side_effect=[fake_429, fake_200])
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with patch("asyncio.sleep") as mock_sleep:
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -355,7 +357,7 @@ class TestAnalyzeVacancy429Retry:
         mock_client = _mock_client_with_response(fake_429)
         cfg = _make_cfg(model="qwen/qwen3.8-27b:free")
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with patch("asyncio.sleep") as mock_sleep, pytest.raises(AIRateLimitError) as caught:
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -370,7 +372,7 @@ class TestAnalyzeVacancy429Retry:
         mock_client = _mock_client_with_response(fake_429)
         cfg = {**_make_cfg(), "retry_budget": 7}  # backoff 2 + 4 fits, the next 8 does not
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with patch("asyncio.sleep") as mock_sleep, pytest.raises(AIRateLimitError):
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -391,7 +393,7 @@ class TestAnalyzeVacancy503Retry:
         mock_client.post = AsyncMock(side_effect=[fake_503, fake_200])
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with patch("asyncio.sleep"):
                 result = _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -403,7 +405,7 @@ class TestAnalyzeVacancy503Retry:
         mock_client.post = AsyncMock(return_value=fake_503)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with patch("asyncio.sleep"), pytest.raises(AIProviderUnavailableError):
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -421,7 +423,7 @@ class TestAnalyzeVacancy401:
         mock_client.post = AsyncMock(return_value=fake_401)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with patch("asyncio.sleep") as mock_sleep:
                 with pytest.raises(AIProviderAuthError):
@@ -441,7 +443,7 @@ class TestAnalyzeVacancyNetworkFailure:
         mock_client.post = AsyncMock(side_effect=httpx.NetworkError("connection failed"))
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with patch("asyncio.sleep"), pytest.raises(AIProviderUnavailableError):
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -452,7 +454,7 @@ class TestAnalyzeVacancyNetworkFailure:
         mock_client.post = AsyncMock(side_effect=httpx.NetworkError("connection failed"))
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with patch("asyncio.sleep"), pytest.raises(AIProviderUnavailableError):
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -478,39 +480,41 @@ class TestProviderSelection:
 
     def test_openrouter_headers_include_attribution(self):
         cfg = _make_cfg(provider="openrouter")
-        from app.services.ai.job_analyzer import _build_headers
+        from app.services.ai.transport import _build_headers
         headers = _build_headers(cfg)
         assert "HTTP-Referer" in headers
         assert "X-Title" in headers
 
     def test_groq_headers_include_attribution(self):
         cfg = _make_cfg(provider="groq")
-        from app.services.ai.job_analyzer import _build_headers
+        from app.services.ai.transport import _build_headers
         headers = _build_headers(cfg)
         assert "HTTP-Referer" in headers
         assert "X-Title" in headers
 
     def test_gemini_headers_do_not_include_attribution(self):
         cfg = _make_cfg(provider="gemini")
-        from app.services.ai.job_analyzer import _build_headers
+        from app.services.ai.transport import _build_headers
         headers = _build_headers(cfg)
         assert "HTTP-Referer" not in headers
         assert "X-Title" not in headers
 
     def test_gemini_payload_format(self):
         cfg = _make_cfg(provider="gemini", model="gemini-2.0-flash")
-        from app.services.ai.job_analyzer import _build_payload, _build_prompt
+        from app.services.ai.job_analyzer import _build_prompt
+        from app.services.ai.transport import _build_payload
         prompt = _build_prompt("test")
-        payload = _build_payload(cfg, prompt)
+        payload = _build_payload(cfg, prompt, system_prompt="Sys")
         assert "contents" in payload
         assert "model" not in payload
         assert "messages" not in payload
 
     def test_openrouter_payload_format(self):
         cfg = _make_cfg(provider="openrouter")
-        from app.services.ai.job_analyzer import _build_payload, _build_prompt
+        from app.services.ai.job_analyzer import _build_prompt
+        from app.services.ai.transport import _build_payload
         prompt = _build_prompt("test")
-        payload = _build_payload(cfg, prompt)
+        payload = _build_payload(cfg, prompt, system_prompt="Sys")
         assert "model" in payload
         assert "messages" in payload
         assert "response_format" in payload
@@ -518,8 +522,9 @@ class TestProviderSelection:
 
     def test_groq_payload_has_no_openrouter_reasoning_flag(self):
         cfg = _make_cfg(provider="groq")
-        from app.services.ai.job_analyzer import _build_payload, _build_prompt
-        payload = _build_payload(cfg, _build_prompt("test"))
+        from app.services.ai.job_analyzer import _build_prompt
+        from app.services.ai.transport import _build_payload
+        payload = _build_payload(cfg, _build_prompt("test"), system_prompt="Sys")
         assert "reasoning" not in payload
 
     def test_gemini_analyze_vacancy(self):
@@ -527,7 +532,7 @@ class TestProviderSelection:
         mock_client = _mock_client_with_response(fake_resp)
         cfg = _make_cfg(provider="gemini", model="gemini-2.0-flash")
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             result = _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
         assert result.company_name == "Acme Corp"
@@ -538,7 +543,7 @@ class TestProviderSelection:
         mock_client = _mock_client_with_response(fake_resp)
         cfg = _make_cfg(provider="groq")
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             result = _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
         assert result.company_name == "Acme Corp"
@@ -582,7 +587,7 @@ class TestAnalyzeEndpointIntegration:
         mock_client = _mock_client_with_response(fake_resp)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             response = client.post("/api/jobs/analyze", json={"content": VACANCY_CONTENT}, headers=user["headers"])
         assert response.status_code == 429
@@ -596,7 +601,7 @@ class TestAnalyzeEndpointIntegration:
         mock_client = _mock_client_with_response(fake_resp)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             response = client.post("/api/jobs/analyze", json={"content": VACANCY_CONTENT}, headers=user["headers"])
         assert response.status_code == 502
@@ -607,7 +612,7 @@ class TestAnalyzeEndpointIntegration:
         mock_client = _mock_client_with_response(fake_resp)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             response = client.post("/api/jobs/analyze", json={"content": VACANCY_CONTENT}, headers=user["headers"])
         assert response.status_code == 503
@@ -618,7 +623,7 @@ class TestAnalyzeEndpointIntegration:
         mock_client = _mock_client_with_response(fake_resp)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             response = client.post("/api/jobs/analyze", json={"content": VACANCY_CONTENT}, headers=user["headers"])
         assert response.status_code == 502
@@ -629,7 +634,7 @@ class TestAnalyzeEndpointIntegration:
         mock_client = _mock_client_with_response(fake_resp)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with pytest.raises(AIRateLimitError):
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -657,7 +662,7 @@ class TestAnalyzeVacancyValidation:
 
     def test_content_too_long_raises_422(self):
         cfg = _make_cfg()
-        with patch("app.services.ai.job_analyzer.settings") as mock_settings:
+        with patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with pytest.raises(AIServiceError) as exc_info:
                 _run(analyze_vacancy("x" * 50001, cfg=cfg))
@@ -665,7 +670,7 @@ class TestAnalyzeVacancyValidation:
 
     def test_missing_api_key_raises_auth_error(self):
         cfg = _make_cfg(api_key="")
-        with patch("app.services.ai.job_analyzer.settings") as mock_settings:
+        with patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with pytest.raises(AIProviderAuthError):
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -725,7 +730,7 @@ class TestProviderErrorBodyLogging:
         mock_client = _mock_client_with_response(fake_429)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with patch("asyncio.sleep"), pytest.raises(AIRateLimitError):
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -743,7 +748,7 @@ class TestProviderErrorBodyLogging:
         mock_client = _mock_client_with_response(fake_400)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with pytest.raises(AIServiceError) as excinfo:
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
@@ -762,7 +767,7 @@ class TestProviderErrorBodyLogging:
         mock_client = _mock_client_with_response(fake)
         cfg = _make_cfg()
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.settings") as mock_settings:
+             patch("app.services.ai.transport.settings") as mock_settings:
             mock_settings.ai_provider_config.return_value = cfg
             with pytest.raises(AIProviderAuthError) as excinfo:
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))

@@ -7,11 +7,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.services.ai.application_analyzer import analyze_application
-from app.services.ai.job_analyzer import (
-    AIEmptyResponseError,
-    AIInvalidResponseError,
-    analyze_vacancy,
-)
+from app.services.ai.errors import AIEmptyResponseError, AIInvalidResponseError
+from app.services.ai.job_analyzer import analyze_vacancy
 from tests.test_ai_rate_limit import (
     AI_ANALYSIS_RESPONSE,
     VACANCY_CONTENT,

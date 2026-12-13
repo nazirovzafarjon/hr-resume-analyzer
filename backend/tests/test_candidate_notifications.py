@@ -26,7 +26,7 @@ from app.core.security import (
 from app.models.application import Application
 from app.models.application_form import ApplicationForm
 from app.models.candidate_notification import CandidateEmailOptOut, CandidateNotification
-from app.routers import applications as applications_router
+from app.routers import application_cv as applications_router
 from app.routers import candidate_email as candidate_email_router
 from app.services import candidate_emails, candidate_notifications, cv_upload, resend_webhook
 from app.services import email as email_service
@@ -569,6 +569,5 @@ def test_hide_company_flag_on_jobs(client, user):
     # null leaves the flag alone.
     again = client.put(f"/api/jobs/{job['id']}", json={"hide_company_in_emails": None}, headers=user["headers"])
     assert again.json()["hide_company_in_emails"] is True
-    public = client.get(f"/api/public/jobs/{job['data']['public_id']}")
-    if public.status_code == 200:
-        assert "hide_company_in_emails" not in public.json()
+    # The old id-based public lookup is gone: jobs are never listed by id.
+    assert client.get(f"/api/public/jobs/{job['id']}").status_code == 404

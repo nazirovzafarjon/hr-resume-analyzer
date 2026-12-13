@@ -589,7 +589,7 @@ def interview_changes(
         return [(after, CHANGE_SCHEDULED, None)] if after.is_ahead else []
     if before.application_id != after.application_id:
         # Moved to another candidate (admin only): one loses it, one gains it.
-        changes = []
+        changes: list[tuple[InterviewState, str, datetime | None]] = []
         if before.is_ahead:
             changes.append((before, CHANGE_CANCELLED, None))
         if after.is_ahead:
@@ -662,16 +662,18 @@ def _build_interview_update_message(db: Session, payload: dict) -> OutgoingMessa
     if change == CHANGE_CANCELLED:
         # Reinstated since, or the cancelled time has passed anyway.
         scheduled_at = datetime.fromisoformat(payload["scheduled_at"])
-        if (same_slot and current.is_ahead) or scheduled_at <= _utcnow():
+        if (same_slot and current is not None and current.is_ahead) or scheduled_at <= _utcnow():
             return None
         duration = None
         meeting = None
     elif change in (CHANGE_SCHEDULED, CHANGE_RESCHEDULED, CHANGE_LINK):
         # Moved again, cancelled or over since it was queued: a newer message
         # (or none at all) tells the current state.
-        if not same_slot or not current.is_ahead:
+        if not same_slot or current is None or not current.is_ahead:
             return None
         interview = db.get(Interview, current.interview_id)
+        if interview is None:
+            return None
         scheduled_at = current.scheduled_at
         duration = interview.duration_minutes
         meeting = _meeting_line(current.meeting_link)
