@@ -6,7 +6,7 @@ Endpoints here translate presentation data without modifying database records.
 import logging
 import math
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -60,12 +60,8 @@ async def translate_analysis(
             detail=exc.message,
             headers={"Retry-After": str(max(1, math.ceil(retry_after)))} if retry_after else None,
         ) from exc
-    except Exception as exc:
-        logger.exception("Unexpected error during analysis translation: %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to translate analysis content.",
-        ) from exc
+    # Anything else reaches the app-wide handler (generic 500 + request id,
+    # the real error in the admin error log).
 
     return TranslateAnalysisResponse(
         target_language=req.target_language,

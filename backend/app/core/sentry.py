@@ -124,6 +124,6 @@ def init_sentry() -> bool:
             settings.SENTRY_RELEASE,
         )
         return True
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- error reporting must never stop startup
         logger.warning("Failed to initialize Sentry: %s", exc)
         return False

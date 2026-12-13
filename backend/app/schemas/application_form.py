@@ -21,7 +21,7 @@ import secrets
 from datetime import datetime
 from typing import Any, Literal, cast
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 # ---------------------------------------------------------------------------
 # Fixed field-type registry (mirrored by the frontend ``utils/fieldTypes.ts``)
@@ -313,7 +313,7 @@ def _normalise_single(raw: Any) -> ApplicationFieldDefinition | None:
             options=options,
             order=0,
         )
-    except Exception:  # noqa: BLE001 — normalisation must never raise
+    except ValidationError:  # an AI-made field that does not fit: drop it
         return None
 
 
@@ -421,7 +421,7 @@ def validate_application_form_fields(raw_fields: Any) -> list[dict[str, Any]]:
                 options=options,
                 order=index,
             )
-        except Exception:
+        except ValidationError:
             raise FormValidationError(  # noqa: TRY003 — translated to an HR message
                 f"Field \"{label[:60]}\" has invalid data."
             ) from None

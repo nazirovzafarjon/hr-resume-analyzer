@@ -26,6 +26,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.core.database import rollback_quietly
 from app.crud import audit_log as audit_crud
 from app.models.user import User
 
@@ -181,10 +182,7 @@ def record(
         )
     except Exception:  # noqa: BLE001 -- auditing must never break the request
         logger.exception("Could not write audit log entry: action=%s", action)
-        try:
-            db.rollback()
-        except Exception:  # noqa: BLE001
-            pass
+        rollback_quietly(db)
     # The owner's in-app notification for this action, if it has one. Runs on
     # the raw details (not the stored, sanitized copy) and never raises.
     # Imported here: the notification service imports models that import this.
