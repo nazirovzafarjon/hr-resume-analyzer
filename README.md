@@ -180,19 +180,19 @@ graph TB
 - **Testing**: Pytest, FastAPI TestClient
 
 ### CRM Frontend Application (`crm/`)
-- **Runtime**: Node.js 20+
-- **Framework**: React 19, TypeScript ~5.7
-- **Bundler & Dev Server**: Vite 6
+- **Runtime**: Node.js 22.22+ or 24.15+ (Docker builds use Node 26)
+- **Framework**: React 19, TypeScript 6
+- **Bundler & Dev Server**: Vite 8
 - **Routing**: React Router v7 (code-splitting with React `lazy` and `Suspense`)
 - **UI Components & Icons**: Custom token-based design system, Lucide React
 - **Data Visualization**: Recharts (trend charts, breakdown charts, pipeline funnels)
-- **Authentication**: Native JWT token storage with silent refresh interceptors, `@react-oauth/google`
+- **Authentication**: Short-lived access JWT in `localStorage`, refresh token in an HttpOnly cookie, silent refresh interceptors, `@react-oauth/google`
 - **Testing**: Vitest, React Testing Library, JSDOM
 
 ### Landing Website (`landing/`)
-- **Runtime**: Node.js 20+
-- **Framework**: React 19, TypeScript ~5.7
-- **Bundler & Dev Server**: Vite 6
+- **Runtime**: Node.js 22.22+ or 24.15+ (Docker builds use Node 26)
+- **Framework**: React 19, TypeScript 7
+- **Bundler & Dev Server**: Vite 8
 - **Internationalization (i18n)**: Fully typed multi-language system (`en`, `ru`, `uz`, `kiril`)
 - **Theme Engine**: Light / Dark / System themes with CSS custom properties synced via `localStorage`
 - **Integration**: CRM session detection via shared cookie, direct Contact form submission to FastAPI
@@ -202,9 +202,12 @@ graph TB
 ## Repository Structure
 
 ```text
-resume_analyzer/
+hr-resume-analyzer/
 ├── README.md                      # Primary technical documentation and onboarding guide
-├── docker-compose.yml             # Multi-worker background processing orchestration (API, Redis, Postgres, Workers)
+├── docker-compose.yml             # Local development stack (API, Redis, Postgres, Celery workers)
+├── docker-compose.prod.yml        # Production stack (split workers, Nginx edge, monitoring)
+├── docker-compose.staging.yml     # Staging overrides for the production stack
+├── docker-compose.public.yml      # Public demo overlay (ngrok edge, CRM and landing builds)
 ├── .gitignore                     # Repository-wide Git ignore rules
 │
 ├── backend/                       # FastAPI REST API & Database Service
@@ -216,18 +219,18 @@ resume_analyzer/
 │   ├── .env.example               # Backend environment variable template
 │   ├── alembic/                   # Database migration scripts
 │   │   ├── env.py                 # Alembic migration environment
-│   │   └── versions/              # 23 incremental schema migration versions
+│   │   └── versions/              # 35 incremental schema migration versions
 │   ├── app/
 │   │   ├── main.py                # FastAPI initialization, middleware, lifecycle, static mounts
 │   │   ├── core/                  # Core infrastructure (config, database, security, celery_app, redis)
 │   │   ├── crud/                  # Database access layer (SQLAlchemy query models)
 │   │   ├── dependencies/          # Dependency injection (HR auth, admin scope, candidate auth)
-│   │   ├── models/                # 21 SQLAlchemy database models (including batch items & outbox)
-│   │   ├── routers/               # 10 API route groups (auth, jobs, applications, admin, etc.)
+│   │   ├── models/                # 24 SQLAlchemy model modules (including batch items & outbox)
+│   │   ├── routers/               # 16 API router modules (auth, jobs, applications, admin, support, etc.)
 │   │   ├── schemas/               # Pydantic validation and serialization schemas
 │   │   ├── services/              # Business logic (AI pipelines, exports, auth, email, parsing, outbox)
 │   │   └── tasks/                 # Celery background tasks (ai_analysis, notifications, exports)
-│   ├── tests/                     # ~2,000 automated tests covering all backend domains & background queues
+│   ├── tests/                     # 1,650+ test functions covering all backend domains & background queues
 │   └── uploads/                   # Shared file storage (profile avatars, uploaded resumes, exports)
 │
 ├── crm/                           # HR & Admin CRM Single Page Application
@@ -252,22 +255,30 @@ resume_analyzer/
 │       ├── translations/          # UI translation bundles
 │       └── types/                 # TypeScript type and interface definitions
 │
-└── landing/                       # Public Marketing & Lead Generation Website
-    ├── package.json               # Landing dependencies and scripts
-    ├── vite.config.ts             # Vite configuration
-    ├── tsconfig.json              # TypeScript compiler configuration
-    ├── .env.example               # Landing environment variable template
-    ├── index.html                 # Landing HTML entry point
-    ├── README.md                  # Landing site documentation
-    └── src/
-        ├── main.tsx               # React application entry point
-        ├── App.tsx                # Router-free page switcher
-        ├── components/            # Section components (Hero, Features, Pricing, Contact, etc.)
-        ├── hooks/                 # Document metadata and section reveal hooks
-        ├── i18n/                  # Typed translation catalogs (EN, RU, UZ, Kiril)
-        ├── lib/                   # API clients, theme utilities, configuration
-        ├── pages/                 # LandingPage, SimplePage (Terms, Privacy, 404)
-        └── styles/                # CSS tokens, base styles, landing page layouts
+├── landing/                       # Public Marketing & Lead Generation Website
+│   ├── package.json               # Landing dependencies and scripts
+│   ├── vite.config.ts             # Vite configuration
+│   ├── tsconfig.json              # TypeScript compiler configuration
+│   ├── .env.example               # Landing environment variable template
+│   ├── index.html                 # Landing HTML entry point
+│   ├── README.md                  # Landing site documentation
+│   └── src/
+│       ├── main.tsx               # React application entry point
+│       ├── App.tsx                # Router-free page switcher
+│       ├── components/            # Section components (Hero, Features, Pricing, Contact, etc.)
+│       ├── hooks/                 # Document metadata and section reveal hooks
+│       ├── i18n/                  # Typed translation catalogs (EN, RU, UZ, Kiril)
+│       ├── lib/                   # API clients, theme utilities, configuration
+│       ├── pages/                 # LandingPage, SimplePage (Terms, Privacy, 404)
+│       └── styles/                # CSS tokens, base styles, landing page layouts
+│
+├── e2e/                           # Playwright end-to-end tests on a hermetic stack (mock AI and mail)
+├── loadtest/                      # k6 load test (parallel applies, CV uploads, AI batch, abuse limits)
+├── monitoring/                    # Prometheus, Alertmanager and Grafana provisioning
+├── deploy/                        # Nginx edge configs (production with TLS, public demo) and certbot
+├── scripts/                       # Deploy, backup/restore, staging rehearsal, brand assets, demo videos
+├── docs/                          # Operations guides and the brand kit
+└── .github/                       # CI, security scans, E2E and load-test workflows, Dependabot
 ```
 
 ---
@@ -795,6 +806,7 @@ The CRM uses React Router v7 with fine-grained route guards:
   │     ├── /candidates, /candidates/:id (Candidate pipeline details)
   │     ├── /interviews, /interviews/:id (Scheduling calendar)
   │     ├── /analytics (Trend charts, funnel analysis)
+  │     ├── /team (Team workspace, "coming soon" placeholder)
   │     └── /settings (Profile, password, custom AI provider keys)
   │
   ├──► Admin Console (RequireAdmin -> AppLayout[variant="admin"])
@@ -819,7 +831,7 @@ The CRM uses React Router v7 with fine-grained route guards:
 
 ### State Management & HTTP Layer
 - **Centralized Authentication Contexts**: `AuthContext` manages HR/Admin tokens, active workspace roles, and automatic token refresh upon encountering 401 responses. `CandidateAuthContext` independently manages candidate portal sessions.
-- **Silent JWT Refresh Interceptor**: The Axios/fetch client detects expired access tokens and seamlessly invokes `POST /api/auth/refresh` or `POST /api/candidate/auth/refresh` using the single-use refresh token, replaying the original request without disrupting the user.
+- **Silent JWT Refresh Interceptor**: The Axios/fetch client detects expired access tokens and seamlessly invokes `POST /api/auth/refresh` or `POST /api/candidate/auth/refresh`, replaying the original request without disrupting the user. The single-use refresh token never reaches page scripts: the CRM sends `X-Refresh-Token-Transport: cookie`, and the API moves the token into an HttpOnly, `SameSite=Strict` cookie scoped to the auth path (`yl_refresh`, `yl_candidate_refresh`), so an XSS cannot steal a long-lived credential. Only the short-lived access token is kept in `localStorage`.
 - **URL-Driven Filtering (`useUrlFilters`)**: Data tables across jobs, applications, candidates, interviews, and admin directories synchronize search queries, status filters, sort columns, and pagination directly into browser URL search parameters for shareable states.
 
 ---
@@ -1306,6 +1318,8 @@ The platform issues HMAC-SHA256 JWT tokens containing dedicated `typ` purpose cl
 
 Neither token type can be used on the other party's endpoints: the HR dependency rejects candidate tokens, and the candidate dependency rejects HR tokens.
 
+**Refresh-token transport.** A browser client that sends `X-Refresh-Token-Transport: cookie` (the CRM does) never sees a refresh token: `app/core/refresh_cookie.py` moves it from every auth response into an HttpOnly cookie (`yl_refresh` with `Path=/api/auth`, `yl_candidate_refresh` with `Path=/api/candidate/auth`; `SameSite=Strict`, `Secure` on HTTPS). The refresh and logout endpoints read the cookie when the body has no token; logout and a refused refresh clear it. Clients that do not send the header (the Telegram bot, scripts, the test suite) keep getting the token in the JSON body.
+
 ### Token Revocation Registry
 - **JTI Blacklist (`revoked_tokens`)**: Tokens invalidated by explicit logout are recorded in the database and rejected immediately.
 - **Monotonic Session Cutoffs (`session_cutoffs`)**: When a user changes their password, a cutoff timestamp is recorded. All tokens issued before that cutoff timestamp are invalidated instantly.
@@ -1630,7 +1644,7 @@ alembic revision --autogenerate -m "describe_schema_changes"
 ## Testing & Quality Assurance
 
 ### Backend Test Suite (Pytest)
-The backend features 960 automated test cases covering authentication, security, AI rate limiting, application forms, candidate portal flows, role authorization, and data exports.
+The backend features 1,650+ test functions (more cases once parametrized) covering authentication, security, AI rate limiting, application forms, candidate portal flows, role authorization, and data exports.
 
 The test suite runs against a dedicated test database (`resume_analyzer_test`) configured in `backend/tests/conftest.py`, ensuring real development data is never altered:
 
@@ -1696,6 +1710,35 @@ cd .. && docker compose -f e2e/docker-compose.yml down -v
 The `End-to-end tests` workflow runs the same on every pull request and keeps
 the Playwright report, traces and stack logs of a failed run as an artifact.
 
+### Load Test (k6)
+`loadtest/` puts the E2E stack under load: many candidates apply at once, HR
+uploads a batch of CVs, and the AI works through a large Auto Analyze batch,
+all at the same time (production-split Celery workers, a mock AI with a 1.5 s
+delay). It also checks that abuse (one address flooding the apply form,
+password guessing) is refused with `429` and never becomes a `5xx`.
+
+```bash
+docker compose -f e2e/docker-compose.yml -f loadtest/docker-compose.yml up -d --build --wait
+docker compose -f e2e/docker-compose.yml -f loadtest/docker-compose.yml --profile load run --rm k6
+docker compose -f e2e/docker-compose.yml -f loadtest/docker-compose.yml --profile load down -v
+```
+
+k6 exits non-zero when a threshold fails. Knobs, thresholds and the recorded
+baseline are in [`loadtest/README.md`](loadtest/README.md); the `Load test`
+workflow runs it weekly, by hand, and on pull requests that change the load
+test (not a required check: shared runners are noisy).
+
+### Security Scans in CI
+Every pull request and `main` commit runs, besides the test jobs:
+- **Gitleaks** secret scanning (pinned, checksum-verified binary).
+- **Dependency audit** (blocking): `pip-audit --require-hashes` on the hashed
+  Python locks and `npm audit` for the CRM and landing. A finding fails the
+  build unless it has a reviewed, dated entry in `.github/audit-exceptions.txt`
+  (policy in `.github/scripts/audit-gate.py`).
+- **Trivy** image scanning.
+
+The `main` branch requires all of these checks to pass on an up-to-date branch.
+
 ---
 
 ## Production Build Instructions
@@ -1715,11 +1758,10 @@ npm run build
 Produces an optimized static bundle in `landing/dist/`.
 
 ### Production Backend Execution
-For production environments, run Uvicorn with multiple worker processes behind a reverse proxy (e.g., Nginx):
+Production runs the API image (`backend/Dockerfile`) behind the Nginx edge in `docker-compose.prod.yml`. The image starts Uvicorn, which reads `WEB_CONCURRENCY` for its number of worker processes (`2` in the production compose file):
 ```bash
 cd backend
-source env/bin/activate
-gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:8000
+WEB_CONCURRENCY=2 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
 ---
