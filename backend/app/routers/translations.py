@@ -16,7 +16,7 @@ from app.schemas.translation import (
     TranslateAnalysisRequest,
     TranslateAnalysisResponse,
 )
-from app.services.ai.job_analyzer import AIServiceError
+from app.services.ai.errors import AIServiceError
 from app.services.ai.translation_service import translate_analysis_payload
 
 logger = logging.getLogger(__name__)

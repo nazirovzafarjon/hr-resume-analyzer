@@ -26,7 +26,7 @@ from app.models.user import User
 from app.models.analysis_batch import AnalysisBatch
 from app.models.application import AnalysisStatus, Application
 from app.services.ai import provider as provider_kinds
-from app.services.ai.job_analyzer import (
+from app.services.ai.errors import (
     AIInvalidResponseError,
     AIProviderAuthError,
     AIProviderUnavailableError,

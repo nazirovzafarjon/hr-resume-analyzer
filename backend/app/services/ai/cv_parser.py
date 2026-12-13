@@ -19,10 +19,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from app.services.ai.job_analyzer import (
-    AIEmptyResponseError,
-    AIInvalidResponseError,
-    AIServiceError,
+from app.services.ai.errors import AIEmptyResponseError, AIInvalidResponseError, AIServiceError
+from app.services.ai.transport import (
     _build_endpoint_url,
     _build_headers,
     _build_payload,

@@ -62,9 +62,8 @@ from app.schemas.ai_provider import (
     AIUsageQuota,
     AIUsageResponse,
 )
-from app.services.ai.job_analyzer import (
-    AIProviderAuthError,
-    AIServiceError,
+from app.services.ai.errors import AIProviderAuthError, AIServiceError
+from app.services.ai.transport import (
     _build_endpoint_url,
     _build_headers,
     _build_payload,

@@ -46,11 +46,8 @@ from app.services import audit
 from app.services import notifications
 from app.services import requirement_file
 from app.services.audit import AuditAction, AuditContext, AuditResource
-from app.services.ai.job_analyzer import (
-    AIServiceError,
-    AIRateLimitError,
-    analyze_vacancy,
-)
+from app.services.ai.errors import AIServiceError, AIRateLimitError
+from app.services.ai.job_analyzer import analyze_vacancy
 
 
 logger = logging.getLogger(__name__)

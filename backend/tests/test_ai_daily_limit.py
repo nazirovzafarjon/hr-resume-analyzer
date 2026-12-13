@@ -171,7 +171,7 @@ class TestEnforcement:
         assert a3.await_count == 0
 
     def test_failed_vacancy_analysis_does_not_consume_monthly_quota(self, client, db_session, user):
-        from app.services.ai.job_analyzer import AIProviderUnavailableError
+        from app.services.ai.errors import AIProviderUnavailableError
 
         with patch("app.routers.jobs.analyze_vacancy", new_callable=AsyncMock) as analyze:
             analyze.side_effect = AIProviderUnavailableError()
@@ -306,7 +306,7 @@ class TestSettingsStatus:
 
 
 def test_gemini_sends_api_key_in_goog_header():
-    from app.services.ai.job_analyzer import _build_headers
+    from app.services.ai.transport import _build_headers
 
     headers = _build_headers({"provider": "gemini", "api_key": "AIza-test"})
 

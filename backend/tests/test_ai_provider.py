@@ -11,13 +11,8 @@ from app.core.encryption import decrypt_secret, encrypt_secret
 from app.models.ai_provider_config import UserAIProviderConfig
 from app.schemas.application_analysis import ApplicationAnalysis
 from app.services.ai import provider as service
-from app.services.ai.job_analyzer import (
-    AIProviderAuthError,
-    AIServiceError,
-    _build_endpoint_url,
-    _get_client,
-    close_ai_client,
-)
+from app.services.ai.errors import AIProviderAuthError, AIServiceError
+from app.services.ai.transport import _build_endpoint_url, _get_client, close_ai_client
 from tests.test_auto_analyze_filters import ANALYSIS
 
 URL = "/api/auth/me/ai-provider"
@@ -615,7 +610,7 @@ class TestOwnConfigurationRequired:
         fake = _FakeResponse(status_code=status_code, json_data={"error": {"message": "nope"}})
         mock_client = _mock_client_with_response(fake)
         with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
-             patch("app.services.ai.job_analyzer.asyncio.sleep", new_callable=AsyncMock), \
+             patch("app.services.ai.transport.asyncio.sleep", new_callable=AsyncMock), \
              caplog.at_level(logging.DEBUG):
             response = client.post(
                 "/api/jobs/analyze", json={"content": "Acme hires a Python developer"},
@@ -723,7 +718,7 @@ class TestProviderPayloadAndResponseParsing:
     """Verify request headers, payloads, and response parsing across all providers."""
 
     def test_anthropic_headers_and_payload(self):
-        from app.services.ai.job_analyzer import _build_headers, _build_payload, _parse_response
+        from app.services.ai.transport import _build_headers, _build_payload, _parse_response
         cfg = {"provider": "anthropic", "api_key": "sk-ant-test", "model": "claude-3-opus"}
         headers = _build_headers(cfg)
         assert headers["x-api-key"] == "sk-ant-test"
@@ -745,11 +740,8 @@ class TestProviderPayloadAndResponseParsing:
         assert parsed == '{"result": "success"}'
 
     def test_anthropic_empty_and_malformed_response_handling(self):
-        from app.services.ai.job_analyzer import (
-            AIEmptyResponseError,
-            AIInvalidResponseError,
-            _parse_response,
-        )
+        from app.services.ai.errors import AIEmptyResponseError, AIInvalidResponseError
+        from app.services.ai.transport import _parse_response
         cfg = {"provider": "anthropic", "api_key": "x", "model": "claude"}
 
         # Empty content
@@ -768,7 +760,7 @@ class TestProviderPayloadAndResponseParsing:
             _parse_response(mock_resp, cfg)
 
     def test_openai_and_deepseek_headers_and_payload(self):
-        from app.services.ai.job_analyzer import _build_headers, _build_payload, _parse_response
+        from app.services.ai.transport import _build_headers, _build_payload, _parse_response
         for p in ("openai", "deepseek", "generic"):
             cfg = {"provider": p, "api_key": "sk-test", "model": "test-model"}
             headers = _build_headers(cfg)
@@ -921,7 +913,7 @@ class TestGenericProviderLifecycleAndIsolation:
 
     def test_resolve_for_user_validates_generic_url_at_request_time(self, db_session, user):
         from app.crud.ai_provider_config import upsert_config
-        from app.services.ai.job_analyzer import AIServiceError
+        from app.services.ai.errors import AIServiceError
 
         # Manually create generic config with an internal IP that bypassed save
         upsert_config(

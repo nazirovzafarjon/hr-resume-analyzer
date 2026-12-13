@@ -23,7 +23,7 @@ from app.crud import candidate_account as candidate_crud
 from app.models.ai_analysis_run import AIAnalysisRun
 from app.models.application_form import ApplicationForm
 from app.models.job import Job
-from app.routers import applications as applications_router
+from app.routers import application_cv as applications_router
 from app.routers import auth as auth_router
 from app.routers import candidate as candidate_router
 from app.routers import jobs as jobs_router
@@ -37,7 +37,7 @@ from app.services.ai import monitoring as ai_monitoring
 from app.services.ai import provider as ai_provider_service
 from app.services.ai import translation_service
 from app.services.ai.cv_parser import CVFacts
-from app.services.ai.job_analyzer import AIServiceError
+from app.services.ai.errors import AIServiceError
 from app.services.google_auth import GoogleUserProfile
 from tests.payloads import JOB_PAYLOAD
 from tests.test_application_forms import create_job_with_form, submit_application

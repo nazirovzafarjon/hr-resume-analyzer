@@ -178,7 +178,7 @@ def hr_start_analysis(
     """
     from app.services import application_analysis
     from app.services.ai import provider as ai_provider
-    from app.services.ai.job_analyzer import AIServiceError
+    from app.services.ai.errors import AIServiceError
 
     lang = profile.language_code
     with SessionLocal() as db:
@@ -217,7 +217,7 @@ def hr_analyze_all(profile: TelegramProfile, job_id: int = 0, *, confirmed: bool
     from app.services import outbox as outbox_service
     from app.services.ai import batch as auto_analyze
     from app.services.ai import provider as ai_provider
-    from app.services.ai.job_analyzer import AIServiceError
+    from app.services.ai.errors import AIServiceError
 
     lang = profile.language_code
     back = home_row(lang, HR_ROLE, _button(lang, "btn_back", f"hr:ls:new:{job_id}:0"))

@@ -33,10 +33,8 @@ from pydantic import ValidationError
 
 from app.core.config import settings
 from app.schemas.application_analysis import ApplicationAnalysis
-from app.services.ai.job_analyzer import (
-    AIEmptyResponseError,
-    AIInvalidResponseError,
-    AIServiceError,
+from app.services.ai.errors import AIEmptyResponseError, AIInvalidResponseError, AIServiceError
+from app.services.ai.transport import (
     _build_endpoint_url,
     _build_headers,
     _build_payload,

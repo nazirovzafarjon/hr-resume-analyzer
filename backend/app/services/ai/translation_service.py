@@ -24,9 +24,8 @@ from starlette.concurrency import run_in_threadpool
 from app.core.database import release_connection
 from app.core.rate_limit import SlidingWindowLimiter
 from app.services.ai import provider as provider_service
-from app.services.ai.job_analyzer import (
-    AIInvalidResponseError,
-    AIServiceError,
+from app.services.ai.errors import AIInvalidResponseError, AIServiceError
+from app.services.ai.transport import (
     _build_endpoint_url,
     _build_headers,
     _build_payload,

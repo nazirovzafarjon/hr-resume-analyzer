@@ -28,9 +28,9 @@ from app.core.metrics import PrometheusMiddleware, mark_metrics_process_dead, me
 from app.core.migrations import prepare_schema
 from app.core.request_context import REQUEST_ID_HEADER, RequestContextMiddleware, request_id_from_scope
 from app.core.sentry import init_sentry
-from app.routers import admin, applications, auth, candidate, candidate_email, dashboard, exports, interviews, job_drafts, jobs, notifications, public, support, telegram, translations, users
+from app.routers import admin, application_batches, application_comparisons, application_cv, applications, auth, candidate, candidate_email, dashboard, exports, interviews, job_drafts, jobs, notifications, public, support, telegram, translations, users
 from app.services.admin import errors as error_monitor
-from app.services.ai.job_analyzer import close_ai_client
+from app.services.ai.transport import close_ai_client
 
 # Initialize structured logging
 configure_logging()
@@ -397,9 +397,17 @@ def create_app() -> FastAPI:
     app.include_router(
         job_drafts.router, prefix=f"{settings.API_PREFIX}/job-drafts", tags=["jobs"]
     )
-    app.include_router(
-        applications.router, prefix=f"{settings.API_PREFIX}/applications", tags=["applications"]
-    )
+    # /api/applications is served by four routers, in the order the routes
+    # were declared before the split (see app.routers.applications).
+    for applications_router in (
+        applications.router,
+        application_cv.router,
+        application_batches.router,
+        application_comparisons.router,
+    ):
+        app.include_router(
+            applications_router, prefix=f"{settings.API_PREFIX}/applications", tags=["applications"]
+        )
     app.include_router(
         public.router, prefix=f"{settings.API_PREFIX}", tags=["public"]
     )
