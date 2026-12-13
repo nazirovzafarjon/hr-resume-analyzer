@@ -488,10 +488,16 @@ class ExportService:
             cell.font = header_font
             cell.alignment = Alignment(horizontal="center", vertical="center")
 
-        # Write data rows
+        # Write data rows. Every value is text, and openpyxl turns a string
+        # starting with "=" into a formula: a candidate typing
+        # =HYPERLINK(...) as their name would then run in HR's Excel
+        # (formula injection). Such cells are stored as plain text instead.
         for record in data:
             row = [self.format_value(record.get(col)) for col in columns]
             ws.append(row)
+            for cell in ws[ws.max_row]:
+                if cell.data_type == "f":
+                    cell.data_type = "s"
 
         # Auto-size columns
         for idx, col in enumerate(columns, start=1):
