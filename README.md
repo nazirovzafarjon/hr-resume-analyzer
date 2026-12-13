@@ -62,8 +62,8 @@ graph TB
     end
 
     subgraph Persistence["Data Layer"]
-        Postgres[("PostgreSQL Database<br/>19 Tables | Alembic Migrations")]
-        Storage[("Local File Storage (uploads/)<br/>Profile Avatars | Candidate Resumes")]
+        Postgres[("PostgreSQL Database<br/>Alembic Migrations")]
+        Storage[("File Storage (local or S3, AES-256-GCM)<br/>Profile Avatars | Candidate Resumes")]
     end
 
     subgraph ExternalServices["External Services"]
@@ -150,21 +150,21 @@ graph TB
 ## Technology Stack
 
 ### Backend Application (`backend/`)
-- **Runtime**: Python 3.14+
+- **Runtime**: Python 3.15 (Docker image `python:3.15-slim`; see [Development](docs/development.md) for when to revisit)
 - **Framework**: FastAPI, Uvicorn
 - **ORM & Database**: SQLAlchemy 2.x, PostgreSQL 14+, Alembic (database migrations)
 - **Validation & Settings**: Pydantic v2, Pydantic Settings, email-validator
-- **Security & Cryptography**: Python-Jose (JWT generation and verification), Passlib & Bcrypt (password hashing), Cryptography / Fernet (symmetric encryption for user AI API keys), Python-Multipart
+- **Security & Cryptography**: PyJWT (JWT generation and verification), bcrypt (password hashing), Cryptography (Fernet for user AI API keys, AES-256-GCM for stored files), Python-Multipart
 - **HTTP Client**: HTTPX (asynchronous client for AI provider APIs, Google OAuth 2.0 exchange, and Resend transactional email)
 - **Document Exporting**: ReportLab (PDF generation), OpenPyXL (Excel `.xlsx` generation), python-docx (Word `.docx` generation)
-- **Document Parsing**: Python standard library (`zlib`, `re`, `zipfile`, `html`) for dependency-free text extraction from PDF, DOCX, and TXT files
+- **Document Parsing**: PDFium (`pypdfium2`) in a separate, resource-capped process for PDF; Tesseract OCR for scanned PDFs (first pages); the standard library (`zipfile`, XML) for DOCX and plain decoding for TXT
 - **Background Processing & Message Broker**: Celery 5.x, Redis 7+ (distributed task execution, dedicated queues)
 - **Reliability & Data Consistency**: Transactional Outbox pattern, idempotent execution, bounded exponential backoff
 - **Testing**: Pytest, FastAPI TestClient
 
 ### CRM Frontend Application (`crm/`)
 - **Runtime**: Node.js 22.22+ or 24.15+ (Docker builds use Node 26)
-- **Framework**: React 19, TypeScript 6
+- **Framework**: React 19, TypeScript 6 (held on 6 until typescript-eslint supports TypeScript 7)
 - **Bundler & Dev Server**: Vite 8
 - **Routing**: React Router v7 (code-splitting with React `lazy` and `Suspense`)
 - **UI Components & Icons**: Custom token-based design system, Lucide React
@@ -202,14 +202,14 @@ hr-resume-analyzer/
 │   ├── .env.example               # Backend environment variable template
 │   ├── alembic/                   # Database migration scripts
 │   │   ├── env.py                 # Alembic migration environment
-│   │   └── versions/              # 35 incremental schema migration versions
+│   │   └── versions/              # Incremental Alembic schema migrations
 │   ├── app/
 │   │   ├── main.py                # FastAPI initialization, middleware, lifecycle, static mounts
 │   │   ├── core/                  # Core infrastructure (config, database, security, celery_app, redis)
 │   │   ├── crud/                  # Database access layer (SQLAlchemy query models)
 │   │   ├── dependencies/          # Dependency injection (HR auth, admin scope, candidate auth)
-│   │   ├── models/                # 24 SQLAlchemy model modules (including batch items & outbox)
-│   │   ├── routers/               # 16 API router modules (auth, jobs, applications, admin, support, etc.)
+│   │   ├── models/                # SQLAlchemy model modules (including batch items & outbox)
+│   │   ├── routers/               # API router modules (auth, jobs, applications, admin, support, etc.)
 │   │   ├── schemas/               # Pydantic validation and serialization schemas
 │   │   ├── services/              # Business logic (AI pipelines, exports, auth, email, parsing, outbox)
 │   │   └── tasks/                 # Celery background tasks (ai_analysis, notifications, exports)
