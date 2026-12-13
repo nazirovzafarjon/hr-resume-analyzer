@@ -228,10 +228,8 @@ async def translate_analysis_payload(
             cfg=cfg,
             parse=_parse_translation_response,
         )
-    except Exception as exc:
-        if isinstance(exc, AIServiceError):
-            raise provider_service.safe_error_for(cfg, exc) from exc
-        raise
+    except AIServiceError as exc:
+        raise provider_service.safe_error_for(cfg, exc) from exc
 
     # 5. Ensure all keys from input payload are preserved
     merged_result: dict[str, Any] = {}

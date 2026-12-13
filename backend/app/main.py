@@ -523,7 +523,7 @@ def create_app() -> FastAPI:
             with engine.connect() as conn:
                 conn.execute(text("SELECT 1;"))
             checks["database"] = "ok"
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- any failure means not ready
             logger.warning("Readiness probe database check failed: %s", exc)
             checks["database"] = "unhealthy"
             all_ready = False
@@ -536,7 +536,7 @@ def create_app() -> FastAPI:
             else:
                 checks["broker"] = "unhealthy"
                 all_ready = False
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- any failure means not ready
             logger.warning("Readiness probe broker check failed: %s", exc)
             checks["broker"] = "unhealthy"
             all_ready = False
@@ -545,7 +545,7 @@ def create_app() -> FastAPI:
         try:
             get_file_storage().probe()
             checks["storage"] = "ok"
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- any failure means not ready
             logger.warning("Readiness probe storage check failed: %s", exc)
             checks["storage"] = "unhealthy"
             all_ready = False

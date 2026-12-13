@@ -173,7 +173,7 @@ def check_celery_broker_health() -> dict[str, Any]:
                 "status": "ok" if connected else "unhealthy",
                 "broker": connection.as_uri(include_password=False),
             }
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- any failure means the broker is unhealthy
         logger.warning("Celery broker health check failed: %s", exc)
         return {
             "status": "unhealthy",

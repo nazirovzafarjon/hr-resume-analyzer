@@ -11,6 +11,8 @@ select = [
     "E",   # pycodestyle errors
     "W",   # pycodestyle warnings
     "F",   # pyflakes
+    "BLE", # blind `except Exception`: allowed only with a logged trace, a
+           # re-raise, or a `# noqa: BLE001 -- <why>` that says why it is safe
 ]
 ignore = [
     "E501",  # line length

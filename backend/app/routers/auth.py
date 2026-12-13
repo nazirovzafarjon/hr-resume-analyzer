@@ -213,12 +213,8 @@ async def google_login(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
-    except Exception as exc:  # noqa: BLE001 — last-resort guard with full trace
-        logger.exception("Unexpected failure in POST /auth/google")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Google sign-in failed unexpectedly. Please try again.",
-        ) from exc
+    # Anything else reaches the app-wide handler: a generic 500 with the
+    # request id, and the real error in the admin error log.
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

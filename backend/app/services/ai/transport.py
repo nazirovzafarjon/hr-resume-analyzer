@@ -525,11 +525,9 @@ async def _make_request_with_retry(
             if attempt >= max_retries:
                 raise AIProviderUnavailableError() from None
             continue
-        except Exception:
+        except Exception:  # noqa: BLE001 -- not a network problem: never retried
             logger.exception("Unexpected error calling AI provider (provider=%s)", provider)
-            if attempt >= max_retries:
-                raise AIProviderUnavailableError() from None
-            continue
+            raise AIProviderUnavailableError() from None
 
         status_code = response.status_code
 
