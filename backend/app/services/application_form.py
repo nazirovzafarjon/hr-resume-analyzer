@@ -18,7 +18,7 @@ import re
 from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 from fastapi import HTTPException, status
@@ -32,6 +32,8 @@ from app.models.application_form import ApplicationForm
 from app.models.job import Job
 from app.schemas.application_form import (
     MAX_TEXT_VALUE_LENGTH,
+    ApplicationFieldDefinition,
+    FormLanguage,
     PublicApplicationResponse,
     PublicApplicationJobInfo,
     generate_public_token,
@@ -145,10 +147,11 @@ def build_public_payload(job: Job, form: ApplicationForm) -> PublicApplicationRe
             required_skills=job.required_skills or "",
             required_experience=job.required_experience or "",
         ),
-        fields=sorted(
-            form.fields, key=lambda field: field.get("order", 0)
-        ),
-        language=form.language,
+        fields=[
+            ApplicationFieldDefinition.model_validate(field)
+            for field in sorted(form.fields, key=lambda field: field.get("order", 0))
+        ],
+        language=cast(FormLanguage | None, form.language),
     )
 
 

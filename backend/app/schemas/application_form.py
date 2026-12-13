@@ -19,7 +19,7 @@ part of this data.
 import re
 import secrets
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -307,7 +307,7 @@ def _normalise_single(raw: Any) -> ApplicationFieldDefinition | None:
             id=generate_field_id(),
             key=key or slugify_key(label),
             label=label,
-            type=field_type,
+            type=cast(FieldType, field_type),
             required=bool(raw.get("required", False)),
             description=description.strip()[:MAX_DESCRIPTION_LENGTH],
             options=options,

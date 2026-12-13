@@ -137,7 +137,7 @@ def login(
     payload: LoginRequest,
     db: Session = Depends(get_db),
     audit_ctx: AuditContext = Depends(get_audit_context),
-) -> Token:
+) -> SignInResult:
     """Authenticate credentials and return an access token.
 
     Repeated wrong passwords lock the email and the client address for a while
@@ -175,7 +175,7 @@ async def google_login(
     payload: GoogleAuthRequest,
     db: Session = Depends(get_db),
     audit_ctx: AuditContext = Depends(get_audit_context),
-) -> Token:
+) -> SignInResult:
     """Sign in with a Google authorization ``code``.
 
     The frontend (`@react-oauth/google`, auth-code flow) sends the one-time
@@ -384,7 +384,7 @@ def reset_password(
     payload: ResetPasswordRequest,
     db: Session = Depends(get_db),
     audit_ctx: AuditContext = Depends(get_audit_context),
-) -> Token:
+) -> SignInResult:
     """Reset a password using the token from the reset email.
 
     On success the new password is hashed, sessions issued before the change are
@@ -406,7 +406,7 @@ def skip_reset(
     payload: SkipResetRequest,
     db: Session = Depends(get_db),
     audit_ctx: AuditContext = Depends(get_audit_context),
-) -> Token:
+) -> SignInResult:
     """Keep the current password and turn the reset link into a live session.
 
     Backs the "Skip" button: the reset token is validated, the password is left

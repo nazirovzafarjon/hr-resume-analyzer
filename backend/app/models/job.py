@@ -9,7 +9,14 @@ from datetime import datetime
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, func, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from typing import TYPE_CHECKING
+
 from app.core.database import Base
+
+if TYPE_CHECKING:
+    from app.models.application import Application
+    from app.models.application_form import ApplicationForm
+    from app.models.user import User
 
 
 class Job(Base):

@@ -147,7 +147,7 @@ def check_storage() -> dict[str, Any]:
         return _component("storage", "down", "The upload directory is missing or not writable.")
     usage = shutil.disk_usage(upload_dir)
     free_ratio = usage.free / usage.total if usage.total else 0
-    metrics = {
+    metrics: dict[str, Any] = {
         "free_gb": round(usage.free / 1024**3, 1),
         "free_percent": round(free_ratio * 100, 1),
         "backend": "local",

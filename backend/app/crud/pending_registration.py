@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.crud.query_utils import affected_rows
+
 from app.models.pending_registration import PendingRegistration
 
 
@@ -90,4 +92,4 @@ def delete_expired(db: Session, cutoff: datetime) -> int:
         )
     )
     db.commit()
-    return result.rowcount
+    return affected_rows(result)

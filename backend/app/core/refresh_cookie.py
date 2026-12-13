@@ -88,7 +88,8 @@ def _set_cookie_for(token: str, secure: bool) -> str | None:
         claims = jwt.decode(token, options={"verify_signature": False})
     except jwt.InvalidTokenError:
         return None
-    spec = _BY_PURPOSE.get(claims.get("typ"))
+    purpose = claims.get("typ")
+    spec = _BY_PURPOSE.get(purpose) if isinstance(purpose, str) else None
     if spec is None:
         return None
     # The token itself expires; the cookie should not outlive it.

@@ -4,7 +4,8 @@ Creates the application and wires the routers.
 """
 import logging
 import re
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterator, MutableMapping
+from typing import Any
 from contextlib import asynccontextmanager, contextmanager
 
 from fastapi import FastAPI, Request, Response
@@ -84,7 +85,7 @@ def _handle_db_error(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
-async def _handle_http_exception(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+async def _handle_http_exception(request: Request, exc: StarletteHTTPException) -> Response:
     """Record deliberate 5xx responses (e.g. AI provider outages), then answer as usual."""
     if exc.status_code >= 500:
         # Sync DB write: keep it off the event loop.
@@ -106,7 +107,7 @@ async def _handle_email_verification_required(
     )
 
 
-def _report_unhandled_error(scope: dict, exc: Exception) -> None:
+def _report_unhandled_error(scope: MutableMapping[str, Any], exc: Exception) -> None:
     """Store an unhandled exception (called by RequestContextMiddleware)."""
     _record_error(Request(scope), 500, exc, str(exc))
 
@@ -374,10 +375,12 @@ def create_app() -> FastAPI:
     # (with the exception still logged server-side) instead of a 500 that
     # leaks a stack trace / connection internals.
     app.add_exception_handler(SQLAlchemyError, _handle_db_error)
+    # Starlette types handlers as taking any Exception; each one here is
+    # registered for (and only called with) its own exception class.
     app.add_exception_handler(
-        EmailVerificationRequiredError, _handle_email_verification_required
+        EmailVerificationRequiredError, _handle_email_verification_required  # type: ignore[arg-type]
     )
-    app.add_exception_handler(StarletteHTTPException, _handle_http_exception)
+    app.add_exception_handler(StarletteHTTPException, _handle_http_exception)  # type: ignore[arg-type]
     app.add_exception_handler(Exception, _handle_unexpected_error)
 
     # Added last so it wraps everything above: every response (including

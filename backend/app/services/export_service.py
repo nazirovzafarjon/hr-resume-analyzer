@@ -287,22 +287,22 @@ class ExportService:
 
         if filters.analysis_status:
             try:
-                status = AnalysisStatus(filters.analysis_status)
-                stmt = stmt.where(Application.analysis_status == status)
+                analysis_status = AnalysisStatus(filters.analysis_status)
+                stmt = stmt.where(Application.analysis_status == analysis_status)
             except ValueError:
                 pass
 
         if filters.hiring_status:
             try:
-                status = HiringStatus(filters.hiring_status)
-                stmt = stmt.where(Application.hiring_status == status)
+                hiring_status = HiringStatus(filters.hiring_status)
+                stmt = stmt.where(Application.hiring_status == hiring_status)
             except ValueError:
                 pass
 
         if filters.interview_status:
             try:
-                status = AppInterviewStatus(filters.interview_status)
-                stmt = stmt.where(Application.interview_status == status)
+                interview_status = AppInterviewStatus(filters.interview_status)
+                stmt = stmt.where(Application.interview_status == interview_status)
             except ValueError:
                 pass
 

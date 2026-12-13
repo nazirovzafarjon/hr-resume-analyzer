@@ -25,10 +25,11 @@ GET    /api/applications/{id}/resume   — view (inline) or download the stored 
 import logging
 import math
 import time
+from typing import cast
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
@@ -46,6 +47,7 @@ from app.models.application import SOURCE_HR_UPLOAD, HiringStatus, InterviewStat
 from app.schemas.application_analysis import ApplicationAnalysisResponse
 from app.schemas.application import (
     AutoAnalyzeAvailableResponse,
+    AutoAnalyzeFilterOption,
     AutoAnalyzeProgressResponse,
     AutoAnalyzeStartRequest,
     AutoAnalyzeStartResponse,
@@ -54,7 +56,15 @@ from app.schemas.application import (
     ApplicationManualCreate,
     ApplicationUpdate,
 )
-from app.schemas.cv_upload import CVConfirmRequest, CVDraftResponse, CVDuplicate
+from app.schemas.candidate_notification import CandidateNotificationInfo
+from app.schemas.cv_upload import (
+    CVAIStatus,
+    CVConfirmRequest,
+    CVDraftField,
+    CVDraftResponse,
+    CVDuplicate,
+    CVEmailStatus,
+)
 from app.services import application_analysis as analysis_service
 from app.services import cv_upload
 from app.services import candidate_notifications as candidate_notification_service
@@ -165,7 +175,11 @@ def _build_detail_response(application: Application, base_url: str = "") -> Appl
         candidate_at=application.candidate_at,
         source=application.source,
         candidate_notified_at=application.candidate_notified_at,
-        candidate_notification=application.candidate_notification,
+        candidate_notification=(
+            CandidateNotificationInfo.model_validate(application.candidate_notification)
+            if application.candidate_notification is not None
+            else None
+        ),
         created_at=application.created_at,
         submitted_at=application.submitted_at,
         company_name=application.job.company_name,
@@ -240,7 +254,7 @@ def list_applications(
 @router.post("", response_model=ApplicationItemResponse, status_code=status.HTTP_201_CREATED)
 def create_application(
     job_id: int = Query(..., description="Job the application is applying for"),
-    payload: ApplicationManualCreate = ...,
+    payload: ApplicationManualCreate = Body(...),
     db: Session = Depends(get_db),
     scope: AccessScope = Depends(get_access_scope),
     audit_ctx: AuditContext = Depends(get_audit_context),
@@ -318,7 +332,7 @@ def _reserve_cv_read(db: Session, owner_id: int, job_id: int) -> tuple[dict, AIA
 
 async def _read_cv_with_ai(
     db: Session, *, owner_id: int, job_id: int, text: str
-) -> tuple[cv_parser.CVFacts | None, str, bool]:
+) -> tuple[cv_parser.CVFacts | None, CVAIStatus, bool]:
     """Ask the AI for name and experience; never fails the upload.
 
     Returns ``(facts, ai_status, quota_charged)``. Without text, AI setup or
@@ -438,7 +452,7 @@ async def parse_cv(
         cv_upload.discard_draft_file(stored_name)
         raise
 
-    unsure: list[str] = []
+    unsure: list[CVDraftField] = []
     if facts is None or not facts.full_name or not facts.full_name_confident:
         unsure.append("name")
     if len(emails) != 1 or email_status not in (cv_upload.EMAIL_OK, cv_upload.EMAIL_UNKNOWN):
@@ -461,7 +475,7 @@ async def parse_cv(
         phone=phones[0] if phones else "",
         years_of_experience=facts.years_of_experience if facts else None,
         unsure_fields=unsure,
-        email_status=email_status,
+        email_status=cast(CVEmailStatus, email_status),
         email_options=emails[:5],
         phone_options=phones[:5],
         duplicates=[CVDuplicate(**vars(item)) for item in duplicates],
@@ -814,7 +828,9 @@ def get_auto_analyze_available(
         position=(position or "").strip() or None,
     )
     options = auto_analyze_service.get_filter_options(db, scope.owner_id)
-    return AutoAnalyzeAvailableResponse(count=count, options=options)
+    return AutoAnalyzeAvailableResponse(
+        count=count, options=[AutoAnalyzeFilterOption.model_validate(option) for option in options]
+    )
 
 
 @router.post(

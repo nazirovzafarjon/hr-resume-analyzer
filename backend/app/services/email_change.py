@@ -21,6 +21,7 @@ from __future__ import annotations
 import logging
 import math
 from datetime import datetime, timedelta, timezone
+from typing import TypeVar
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -73,6 +74,8 @@ _limiters = {
 }
 
 Account = User | CandidateAccount
+#: The same kind of account in and out (an HR user stays a ``User``).
+AccountT = TypeVar("AccountT", User, CandidateAccount)
 
 
 def _kind_of(account: Account) -> str:
@@ -94,6 +97,7 @@ def _aware(value: datetime) -> datetime:
 
 
 def _email_taken(db: Session, account: Account, email: str) -> bool:
+    other: Account | None
     if isinstance(account, User):
         other = user_crud.get_user_by_email(db, email)
     else:
@@ -163,7 +167,7 @@ def request_change(db: Session, account: Account, new_email: str) -> bool:
     return True
 
 
-def confirm_change(db: Session, account: Account, code: str) -> Account:
+def confirm_change(db: Session, account: AccountT, code: str) -> AccountT:
     """Switch the account to the pending address when ``code`` is right.
 
     Raises:

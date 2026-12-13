@@ -376,7 +376,7 @@ def analyze_batch_item_task(
             and application.analysis_status in ELIGIBLE_ANALYSIS_STATUSES
         )
 
-        if not is_eligible:
+        if application is None or not is_eligible:
             logger.info(
                 "Batch item no longer eligible: batch_id=%s app_id=%s",
                 batch_id,

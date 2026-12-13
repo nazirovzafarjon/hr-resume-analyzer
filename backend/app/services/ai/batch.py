@@ -319,6 +319,7 @@ async def run_batch_analysis(batch_id: int) -> None:
         batch_id: The ID of the batch to process.
     """
     db = SessionLocal()
+    batch: AnalysisBatch | None = None
     try:
         # Get the batch
         batch = batch_crud.get_batch_by_id(db, batch_id)
@@ -516,14 +517,15 @@ async def run_batch_analysis(batch_id: int) -> None:
             batch_id,
         )
         try:
-            batch_crud.update_batch(
-                db,
-                batch,
-                status=AnalysisBatchStatus.FAILED,
-                finished_at=True,
-            )
+            if batch is not None:
+                batch_crud.update_batch(
+                    db,
+                    batch,
+                    status=AnalysisBatchStatus.FAILED,
+                    finished_at=True,
+                )
         except Exception:
-            pass
+            logger.exception("Could not mark batch %s as failed", batch_id)
     finally:
         db.close()
 

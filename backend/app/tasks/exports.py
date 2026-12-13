@@ -8,14 +8,14 @@ from __future__ import annotations
 
 import logging
 from pathlib import PurePosixPath
-from typing import Any
+from typing import Any, cast, get_args
 
 from celery import Task
 
 from app.core.celery_app import celery_app
 from app.core.file_storage import get_file_storage, validate_key
 from app.core.database import SessionLocal
-from app.schemas.export import ExportFilters
+from app.schemas.export import ExportFilters, ExportResource
 from app.services.export_service import ExportService
 
 logger = logging.getLogger(__name__)
@@ -68,10 +68,12 @@ def generate_export_task(
             elif isinstance(filters, ExportFilters):
                 filters_obj = filters
 
+            if resource not in get_args(ExportResource):
+                raise ValueError(f"Unknown export resource: {resource}")
             file_stream, default_filename, record_count = service.export(
-                resource=resource,
-                filters=filters_obj,
-                columns=columns,
+                resource=cast(ExportResource, resource),
+                filters=filters_obj or ExportFilters(),
+                columns=columns or [],
                 format=format,
             )
 
