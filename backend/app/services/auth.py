@@ -772,19 +772,34 @@ def send_reset_email(db: Session, email: str) -> None:
     The function returns ``None`` regardless of whether the user exists, to avoid
     revealing which emails are registered.
     """
+    job = prepare_reset_email(db, email)
+    if job is not None:
+        deliver_reset_email(*job)
+
+
+def prepare_reset_email(db: Session, email: str) -> tuple[str, str] | None:
+    """``(address, reset token)`` to send, or ``None`` for an unknown email.
+
+    Only the database lookup and the token: the endpoint hands the slow
+    delivery to a background task, so its response time is the same for
+    registered and unknown addresses (no account enumeration by timing).
+    Google-only accounts are handled the same way: the reset page tells them
+    the change will *add* a local password next to Google sign-in, and the
+    "Skip" option just re-issues their session.
+    """
     user = get_user_by_email(db, email)
     if user is None:
-        return
-    token = create_password_reset_token(subject=user.id)
-    # Google-only accounts are handled the same way: the reset page tells them
-    # the change will *add* a local password next to Google sign-in, and the
-    # "Skip" option just re-issues their session.
-    if send_reset_password_email(user.email, token):
-        logger.info("Password reset email queued for %s (id=%s)", user.email, user.id)
+        return None
+    return user.email, create_password_reset_token(subject=user.id)
+
+
+def deliver_reset_email(email: str, token: str) -> None:
+    """Send the reset link (or, when delivery is unavailable, log that it was not)."""
+    if send_reset_password_email(email, token):
+        logger.info("Password reset email queued for %s", email)
         return
     log_development_link(
-        f"Password reset requested for {user.email} "
-        f"(google_only={user.hashed_password is None}) but email delivery is unavailable.",
+        f"Password reset requested for {email} but email delivery is unavailable.",
         build_reset_link(token),
     )
 

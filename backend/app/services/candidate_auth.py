@@ -345,15 +345,30 @@ def change_password(
 
 def send_reset_email(db: Session, email: str) -> None:
     """Email a reset link when the account exists; silent otherwise (no enumeration)."""
+    job = prepare_reset_email(db, email)
+    if job is not None:
+        deliver_reset_email(*job)
+
+
+def prepare_reset_email(db: Session, email: str) -> tuple[str, str] | None:
+    """``(address, reset token)`` for an active account, else ``None``.
+
+    The endpoint delivers it in a background task, so the response time does
+    not tell a registered address from an unknown one.
+    """
     candidate = candidate_crud.get_by_email(db, email)
     if candidate is None or not candidate.is_active:
-        return
-    token = create_candidate_token(candidate.id, TOKEN_PURPOSE_CANDIDATE_RESET)
-    if send_reset_password_email(candidate.email, token, RESET_PAGE_PATH):
-        logger.info("Candidate password reset email queued (id=%s)", candidate.id)
+        return None
+    return candidate.email, create_candidate_token(candidate.id, TOKEN_PURPOSE_CANDIDATE_RESET)
+
+
+def deliver_reset_email(email: str, token: str) -> None:
+    """Send the candidate reset link (or log that delivery is unavailable)."""
+    if send_reset_password_email(email, token, RESET_PAGE_PATH):
+        logger.info("Candidate password reset email queued")
         return
     log_development_link(
-        f"Candidate password reset requested (id={candidate.id}) but delivery is unavailable.",
+        "Candidate password reset requested but delivery is unavailable.",
         build_reset_link(token, RESET_PAGE_PATH),
     )
 
