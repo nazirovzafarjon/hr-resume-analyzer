@@ -132,5 +132,5 @@ async def event_stream(request: Request, channels: list[str]) -> AsyncIterator[s
         try:
             await pubsub.aclose()
             await client.aclose()
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception:  # noqa: BLE001 -- the stream is over either way
+            logger.debug("Closing the support stream failed", exc_info=True)

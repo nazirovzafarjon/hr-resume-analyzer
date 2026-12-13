@@ -68,10 +68,6 @@ def export_table(
         )
 
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception:
-        # Log the error in production
-        raise HTTPException(
-            status_code=500,
-            detail="An error occurred while generating the export. Please try again.",
-        )
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    # Anything else reaches the app-wide handler (generic 500 + request id,
+    # the real error logged and kept in the admin error log).

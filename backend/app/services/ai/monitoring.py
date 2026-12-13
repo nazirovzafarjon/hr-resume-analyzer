@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.database import rollback_quietly
 from app.core.metrics import record_ai_attempt
 from app.crud import ai_analysis_run as run_crud
 from app.models.ai_analysis_run import AIAnalysisRun
@@ -145,10 +146,7 @@ def record_run(
         )
     except Exception:  # noqa: BLE001 -- monitoring must never break analysis
         logger.exception("Could not record AI analysis run: kind=%s", kind)
-        try:
-            db.rollback()
-        except Exception:  # noqa: BLE001
-            pass
+        rollback_quietly(db)
 
 
 def finalize_run(
@@ -186,10 +184,7 @@ def finalize_run(
         db.commit()
     except Exception:  # noqa: BLE001 -- monitoring must never break analysis
         logger.exception("Could not finalize AI analysis run: id=%s", run.id)
-        try:
-            db.rollback()
-        except Exception:  # noqa: BLE001
-            pass
+        rollback_quietly(db)
 
 
 def discard_run(db: Session, run: AIAnalysisRun | None) -> None:
@@ -201,10 +196,7 @@ def discard_run(db: Session, run: AIAnalysisRun | None) -> None:
         db.commit()
     except Exception:  # noqa: BLE001
         logger.exception("Could not discard reserved AI analysis run: id=%s", run.id)
-        try:
-            db.rollback()
-        except Exception:  # noqa: BLE001
-            pass
+        rollback_quietly(db)
 
 
 def complete_run(
