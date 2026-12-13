@@ -31,6 +31,7 @@ const InterviewsPage = lazy(() => import("../pages/interviews/InterviewsPage"));
 const InterviewDetailsPage = lazy(() => import("../pages/interviews/InterviewDetailsPage"));
 const AnalyticsPage = lazy(() => import("../pages/analytics/AnalyticsPage"));
 const SettingsPage = lazy(() => import("../pages/settings/SettingsPage"));
+const TeamPage = lazy(() => import("../pages/team/TeamPage"));
 // Admin console (separate chunks: regular HR users never download them).
 const AdminDashboardPage = lazy(() => import("../pages/admin/AdminDashboardPage"));
 const AdminUsersPage = lazy(() => import("../pages/admin/AdminUsersPage"));
@@ -173,6 +174,7 @@ export const routes: RouteObject[] = [
   { path: "/interviews", element: protectedPage(<InterviewsPage />) },
   { path: "/interviews/:id", element: protectedPage(<InterviewDetailsPage />) },
   { path: "/analytics", element: protectedPage(<AnalyticsPage />) },
+  { path: "/team", element: protectedPage(<TeamPage />) },
   { path: "/settings", element: protectedPage(<SettingsPage />) },
   { path: "/candidate/login", element: publicPage(<CandidateLoginPage />) },
   { path: "/candidate/register", element: publicPage(<CandidateRegisterPage />) },

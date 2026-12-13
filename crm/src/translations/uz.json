@@ -10,6 +10,20 @@
     "candidates": "Nomzodlar",
     "interviews": "Suhbatlar",
     "analytics": "Tahlil",
-    "settings": "Sozlamalar"
+    "settings": "Sozlamalar",
+    "team": "Jamoa"
+  },
+  "team": {
+    "description": "Kompaniyangiz ish maydoni: hamkasblar, rollar va birgalikda ishga olish.",
+    "comingSoon": "Tez kunda",
+    "soonBadge": "Tez kunda",
+    "message": "Jamoa ish maydonini tayyorlayapmiz. Tez orada hamkasblaringizni taklif qilib, birgalikda ishga olishingiz mumkin bo'ladi.",
+    "backToDashboard": "Boshqaruv paneliga qaytish",
+    "plannedLabel": "Nimalar qo'shiladi",
+    "planned": {
+      "invite": "Hamkasblarni kompaniyangizga taklif qilish",
+      "roles": "Rollar: egasi, rekruter, suhbatdosh",
+      "shared": "Umumiy vakansiyalar, nomzodlar va suhbatlar"
+    }
   }
 }
