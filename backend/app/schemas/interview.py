@@ -1,14 +1,47 @@
 """Pydantic schemas for interviews.
 
-Interviews are plain HR-entered records: fields are validated for shape only,
-the ``meeting_link`` is a free-form string that HR pastes from Zoom/Google Meet.
+Interviews are plain HR-entered records: fields are validated for shape only.
+The ``meeting_link`` HR pastes from Zoom/Google Meet must be a plain
+``http(s)`` web address: the CRM, the candidate portal and the bot render it
+as a clickable link, so ``javascript:``/``data:`` values are refused on input.
 """
 
 from datetime import datetime
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.interview import InterviewStatus
+
+_LINK_FORBIDDEN_CHARS = frozenset(" \t\r\n\"'<>\\`")
+
+
+def clean_meeting_link(value: str | None) -> str | None:
+    """Blank -> ``None``; otherwise an ``http(s)`` URL with a host, else ``ValueError``."""
+    if value is None:
+        return None
+    link = value.strip()
+    if not link:
+        return None
+    parts = urlsplit(link)
+    if (
+        parts.scheme.lower() not in ("http", "https")
+        or not parts.hostname
+        or parts.username
+        or parts.password
+        or any(char in _LINK_FORBIDDEN_CHARS for char in link)
+    ):
+        raise ValueError("Meeting link must be a web address starting with https://")
+    return link
+
+
+class _MeetingLinkInput(BaseModel):
+    """Validates ``meeting_link`` on create/update (never on responses)."""
+
+    @field_validator("meeting_link", check_fields=False)
+    @classmethod
+    def _check_meeting_link(cls, value: str | None) -> str | None:
+        return clean_meeting_link(value)
 
 
 class InterviewBase(BaseModel):
@@ -22,13 +55,13 @@ class InterviewBase(BaseModel):
     notes: str | None = None
 
 
-class InterviewCreate(InterviewBase):
+class InterviewCreate(_MeetingLinkInput, InterviewBase):
     """Payload for scheduling a new interview for a candidate."""
 
     candidate_id: int
 
 
-class InterviewUpdate(BaseModel):
+class InterviewUpdate(_MeetingLinkInput):
     """Fields that can be updated on an interview (all optional).
 
     Mirrors ``InterviewBase``: interviewer must not be an empty string.

@@ -385,3 +385,36 @@ class TestInterviewCrud:
         interview = self._create_owned_interview(db_session, owner, {})
         interview_crud.delete_interview(db_session, interview)
         assert interview_crud.get_interview_by_id(db_session, interview.id, owner.id) is None
+
+
+class TestMeetingLinkValidation:
+    """Only plain http(s) meeting links are stored (they become clickable links)."""
+
+    def test_rejects_script_and_data_links(self, client, sample_application):
+        for bad in ("javascript:alert(1)", "data:text/html,<b>x</b>", "meet.example.com", "https://a b.com"):
+            response = _create_interview(
+                client, sample_application["headers"], sample_application["id"], meeting_link=bad
+            )
+            assert response.status_code == 422, bad
+
+    def test_blank_link_is_stored_as_none(self, client, sample_application):
+        response = _create_interview(
+            client, sample_application["headers"], sample_application["id"], meeting_link="   "
+        )
+        assert response.status_code == 201
+        assert response.json()["meeting_link"] is None
+
+    def test_update_rejects_script_link(self, client, sample_application):
+        created = _create_interview(client, sample_application["headers"], sample_application["id"]).json()
+        response = client.patch(
+            f"/api/interviews/{created['id']}",
+            json={"meeting_link": "JavaScript:fetch('//evil')"},
+            headers=sample_application["headers"],
+        )
+        assert response.status_code == 422
+        ok = client.patch(
+            f"/api/interviews/{created['id']}",
+            json={"meeting_link": "https://zoom.us/j/123"},
+            headers=sample_application["headers"],
+        )
+        assert ok.status_code == 200 and ok.json()["meeting_link"] == "https://zoom.us/j/123"
