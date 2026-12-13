@@ -565,3 +565,34 @@ class TestFormulaInjection:
         company, position = ws["A2"], ws["B2"]
         assert company.data_type == "s" and company.value == payload["company_name"]
         assert position.data_type == "s" and position.value == "=1+1"
+
+
+class TestInterviewExportFilters:
+    """Regression: a job or company filter joined Application/Job twice -> 500."""
+
+    @pytest.mark.parametrize("filters", ["job", "company", "both"])
+    def test_interview_export_by_job_or_company(self, client, sample_application, filters):
+        from tests.payloads import INTERVIEW_PAYLOAD, JOB_PAYLOAD
+
+        headers = sample_application["headers"]
+        created = client.post(
+            "/api/interviews",
+            json={**INTERVIEW_PAYLOAD, "candidate_id": sample_application["id"]},
+            headers=headers,
+        )
+        assert created.status_code == 201, created.text
+        chosen = {
+            "job": {"job_id": sample_application["job_id"]},
+            "company": {"company": JOB_PAYLOAD["company_name"]},
+            "both": {"job_id": sample_application["job_id"], "company": JOB_PAYLOAD["company_name"]},
+        }[filters]
+
+        response = client.post(
+            "/api/exports",
+            headers=headers,
+            json={"resource": "interviews", "filters": chosen, "columns": ["candidate_name", "interviewer"], "format": "xlsx"},
+        )
+
+        assert response.status_code == 200, response.text
+        ws = load_workbook(io.BytesIO(response.content)).active
+        assert ws.max_row == 2  # header + the one interview
