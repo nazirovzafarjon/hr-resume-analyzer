@@ -53,7 +53,7 @@ def check_redis_health() -> dict[str, Any]:
             "error": "Redis PING returned non-truthy response",
             "latency_ms": latency_ms,
         }
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- any failure means Redis is unhealthy
         latency_ms = round((time.perf_counter() - start) * 1000, 2)
         logger.warning("Redis health check failed: %s", exc)
         return {

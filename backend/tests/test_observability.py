@@ -243,3 +243,17 @@ def test_scrub_log_message_standalone():
     assert scrub_log_message('Bearer secret_jwt_token_here') == 'Bearer [REDACTED_TOKEN]'
     assert scrub_log_message('password="mysecret"') == 'password="[REDACTED]"'
     assert scrub_log_message('api_key="fake-key-value"') == 'api_key="[REDACTED]"'
+
+
+def test_rollback_quietly_never_replaces_the_handled_error(caplog):
+    """A failing rollback (connection gone) is logged, not raised."""
+    from unittest.mock import MagicMock
+
+    from app.core.database import rollback_quietly
+
+    db = MagicMock()
+    db.rollback.side_effect = RuntimeError("connection is closed")
+    with caplog.at_level("DEBUG", logger="app.core.database"):
+        rollback_quietly(db)
+    db.rollback.assert_called_once()
+    assert "Rollback after a handled failure failed" in caplog.text

@@ -215,8 +215,8 @@ def update_db_pool_metrics(engine) -> None:
             DB_POOL_CHECKED_IN.set(pool.checkedin())
             DB_POOL_CHECKED_OUT.set(pool.checkedout())
             DB_POOL_OVERFLOW.set(pool.overflow())
-    except Exception:
-        pass
+    except Exception:  # noqa: BLE001 -- metrics must never break /metrics
+        logger.debug("Could not read database pool metrics", exc_info=True)
 
 
 def record_ai_attempt(*, kind: str, provider: str | None, duration_ms: int | None, failed: bool) -> None:

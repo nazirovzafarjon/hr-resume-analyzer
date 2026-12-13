@@ -505,11 +505,7 @@ class ExportService:
             max_length = len(column_map[col])
 
             for cell in ws[column_letter]:
-                try:
-                    if len(str(cell.value)) > max_length:
-                        max_length = len(str(cell.value))
-                except Exception:
-                    pass
+                max_length = max(max_length, len(str(cell.value)))
 
             adjusted_width = min(max_length + 2, 50)
             ws.column_dimensions[column_letter].width = adjusted_width
