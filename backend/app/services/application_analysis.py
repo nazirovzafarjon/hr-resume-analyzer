@@ -23,6 +23,8 @@ from pydantic import ValidationError
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
+from app.crud.query_utils import affected_rows
+
 from app.core.database import SessionLocal
 from app.models.job import Job
 from app.models.application import AnalysisStatus, Application
@@ -477,7 +479,7 @@ def convert_to_candidate(db: Session, application: Application) -> Application:
     db.commit()
     db.refresh(application)
 
-    if result.rowcount:
+    if affected_rows(result):
         logger.info(
             "Application moved to the candidate pipeline: application_id=%s job_id=%s",
             application.id,

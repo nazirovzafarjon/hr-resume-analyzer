@@ -6,6 +6,8 @@
 -c requirements.txt
 
 ruff
+# Static type check (pyproject.toml [tool.mypy], CI step "Run mypy")
+mypy
 pytest
 pytest-timeout
 # Coverage measurement and the CI threshold (pyproject.toml [tool.coverage])

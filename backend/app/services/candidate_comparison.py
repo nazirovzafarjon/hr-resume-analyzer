@@ -87,7 +87,7 @@ def calculate_candidate_comparison(
     *,
     application_id: int,
     job_id: int,
-    hr_user_id: int,
+    hr_user_id: int | None,
 ) -> CandidateComparison | None:
     """Calculate relative competitiveness for one candidate within their job pool.
 
@@ -182,7 +182,7 @@ def calculate_job_comparisons(
     db: Session,
     *,
     job_id: int,
-    hr_user_id: int,
+    hr_user_id: int | None,
 ) -> list[CandidateComparison]:
     """Calculate relative metrics for ALL analyzed candidates in a job.
 

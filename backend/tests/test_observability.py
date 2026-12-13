@@ -184,6 +184,33 @@ def test_sentry_disabled_gracefully_when_dsn_empty():
         assert init_sentry() is False
 
 
+def test_sentry_init_passes_only_options_the_installed_sdk_accepts():
+    """With a DSN, init_sentry() starts Sentry with privacy options the SDK knows.
+
+    sentry-sdk 3 removed ``send_default_pii``; passing it made ``init`` raise,
+    which init_sentry() swallowed, so production silently ran without Sentry.
+    The real ``init`` is replaced (it would patch the app globally) and its
+    keyword arguments are bound to the SDK's own option signature instead.
+    """
+    import inspect
+
+    import sentry_sdk
+    from sentry_sdk.consts import ClientConstructor
+
+    captured: dict = {}
+    with (
+        patch.object(settings, "SENTRY_DSN", "https://public@o0.ingest.sentry.io/0"),
+        patch.object(sentry_sdk, "init", side_effect=lambda **kwargs: captured.update(kwargs)),
+    ):
+        assert init_sentry() is True
+
+    inspect.signature(ClientConstructor.__init__).bind(None, **captured)  # TypeError on an unknown option
+    assert captured["data_collection"]["user_info"] is False
+    assert captured["data_collection"]["http_bodies"] == []
+    assert captured["data_collection"]["stack_frame_variables"] is False
+    assert captured["before_send"] is _before_send
+
+
 def test_structured_json_logging_and_secret_masking():
     """Verify structured JSON formatter scrubs tokens and emits valid JSON."""
     formatter = JSONFormatter(service_name="test-api")

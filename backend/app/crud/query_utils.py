@@ -1,11 +1,23 @@
 """Small query helpers shared by the CRUD listings."""
 
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
-from sqlalchemy import ColumnElement, Select, func, select, true
+from sqlalchemy import ColumnElement, CursorResult, Result, Select, func, select, true
 from sqlalchemy.orm import Session
 
 T = TypeVar("T")
+
+#: A SELECT of any row shape (``Select`` is generic over the row's columns).
+AnySelect = Select[*tuple[Any, ...]]
+
+
+def affected_rows(result: Result[*tuple[Any, ...]]) -> int:
+    """Rows matched by an executed UPDATE/DELETE.
+
+    ``Session.execute`` is typed as returning ``Result``; for DML it is a
+    ``CursorResult``, which carries ``rowcount``.
+    """
+    return cast(CursorResult[*tuple[Any, ...]], result).rowcount or 0
 
 
 def owner_filter(column: Any, owner_id: int | None) -> ColumnElement[bool]:
@@ -32,7 +44,7 @@ def contains_pattern(value: str) -> str:
     return f"%{escape_like(value.strip())}%"
 
 
-def paginate(db: Session, stmt: Select[Any], page: int, limit: int) -> tuple[list[Any], int]:
+def paginate(db: Session, stmt: AnySelect, page: int, limit: int) -> tuple[list[Any], int]:
     """Run ``stmt`` for one page and return ``(rows, total)``.
 
     The total is counted over the same filtered statement (ordering removed)

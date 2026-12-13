@@ -17,7 +17,7 @@ stream with ``fetch``; tokens never travel in the URL.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Literal
+from typing import Literal, NoReturn
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
@@ -40,7 +40,7 @@ from app.services.audit import AuditContext
 _bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def _raise_http(exc: service.SupportError) -> None:
+def _raise_http(exc: service.SupportError) -> NoReturn:
     raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 

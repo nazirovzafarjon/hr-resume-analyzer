@@ -33,7 +33,7 @@ retry/backoff code work unchanged.
 """
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -304,7 +304,7 @@ def _effective_now_utc(db: Session, user_id: int) -> datetime:
 def _month_bounds_utc(db: Session, user_id: int) -> tuple[datetime, datetime]:
     """Start and end (exclusive, UTC) of the current calendar month in server TZ."""
     try:
-        tz = ZoneInfo(settings.PLATFORM_AI_LIMIT_TIMEZONE)
+        tz: tzinfo = ZoneInfo(settings.PLATFORM_AI_LIMIT_TIMEZONE)
     except (ZoneInfoNotFoundError, ValueError):
         tz = timezone.utc
     local_now = _effective_now_utc(db, user_id).astimezone(tz)

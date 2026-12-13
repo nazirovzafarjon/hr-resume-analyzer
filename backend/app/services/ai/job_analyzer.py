@@ -636,11 +636,11 @@ def _error_reason(response: httpx.Response, limit: int = 300) -> str:
         if isinstance(error, dict):
             # OpenAI-compatible shape, plus OpenRouter's metadata.raw which
             # carries the upstream provider's own message.
-            parts = [error.get("message")]
+            candidates = [error.get("message")]
             metadata = error.get("metadata")
             if isinstance(metadata, dict):
-                parts.append(metadata.get("raw"))
-            parts = [p for p in parts if isinstance(p, str) and p.strip()]
+                candidates.append(metadata.get("raw"))
+            parts = [p for p in candidates if isinstance(p, str) and p.strip()]
             if parts:
                 reason = " | ".join(parts)
         elif isinstance(error, str):

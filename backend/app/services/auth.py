@@ -14,6 +14,8 @@ from jwt import InvalidTokenError
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+
+from app.crud.query_utils import affected_rows
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
@@ -242,8 +244,9 @@ def register_user(
         context=context,
     )
     delivery = email_verification_service.issue_code(db, user)
-    user.verification_email_sent = delivery.success
-    user.email_delivery_error = delivery.error if not delivery.success else None
+    # Transient attributes, not columns: the register response reads them.
+    user.verification_email_sent = delivery.success  # type: ignore[attr-defined]
+    user.email_delivery_error = delivery.error if not delivery.success else None  # type: ignore[attr-defined]
     return user
 
 
@@ -264,7 +267,7 @@ def _claim_pending_registration(db: Session, pending_id: int, when: datetime) ->
         )
         .values(consumed_at=when)
     )
-    return result.rowcount == 1
+    return affected_rows(result) == 1
 
 
 def _create_verified_user(db: Session, pending: PendingRegistration) -> User:
@@ -389,19 +392,19 @@ def verify_email(
             return user
 
         # Fallback for pre-existing unverified users in users table
-        user = get_user_by_email(db, norm_email)
-        if user is None or not user.is_active:
+        existing_user = get_user_by_email(db, norm_email)
+        if existing_user is None or not existing_user.is_active:
             verify_password(code, None)
             raise InvalidVerificationCode()
-        if user.is_email_verified:
+        if existing_user.is_email_verified:
             raise EmailAlreadyVerified()
 
-        email_verification_service.verify_code(db, user, code)
-        user.is_email_verified = True
+        email_verification_service.verify_code(db, existing_user, code)
+        existing_user.is_email_verified = True
         db.commit()
-        db.refresh(user)
-        logger.info("Email verified for existing user %s (id=%s)", user.email, user.id)
-        return user
+        db.refresh(existing_user)
+        logger.info("Email verified for existing user %s (id=%s)", existing_user.email, existing_user.id)
+        return existing_user
 
     raise InvalidVerificationCode("Verification token or code required")
 

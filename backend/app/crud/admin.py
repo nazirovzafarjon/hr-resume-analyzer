@@ -17,7 +17,7 @@ from typing import Any
 from sqlalchemy import Select, and_, distinct, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.crud.query_utils import contains_pattern, paginate
+from app.crud.query_utils import AnySelect, contains_pattern, paginate
 from app.models.ai_analysis_run import AIAnalysisRun
 from app.models.interview import Interview, InterviewStatus as InterviewSessionStatus
 from app.models.job import Job
@@ -39,13 +39,13 @@ ANALYSIS_FILTERS: dict[str, tuple[AnalysisStatus, ...]] = {
 }
 
 
-def _ordered(stmt: Select[Any], column: Any, order: str, tiebreak: Any) -> Select[Any]:
+def _ordered(stmt: AnySelect, column: Any, order: str, tiebreak: Any) -> AnySelect:
     """Apply a validated sort column plus a stable id tiebreak."""
     primary = column.asc().nulls_last() if order == "asc" else column.desc().nulls_last()
     return stmt.order_by(primary, tiebreak.desc())
 
 
-def _date_range(stmt: Select[Any], column: Any, date_from: datetime | None, date_to: datetime | None):
+def _date_range(stmt: AnySelect, column: Any, date_from: datetime | None, date_to: datetime | None) -> AnySelect:
     if date_from is not None:
         stmt = stmt.where(column >= date_from)
     if date_to is not None:

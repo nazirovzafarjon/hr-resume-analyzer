@@ -23,6 +23,7 @@ from app.crud import application_form as application_form_crud
 from app.dependencies.audit import get_audit_context
 from app.dependencies.auth import AccessScope, get_access_scope
 from app.models.ai_analysis_run import AIAnalysisRun
+from app.models.application_form import ApplicationForm
 from app.models.job import Job
 from app.schemas.application_form import (
     ApplicationFormPublishRequest,
@@ -219,7 +220,7 @@ def get_application_form(
     job_id: int,
     db: Session = Depends(get_db),
     scope: AccessScope = Depends(get_access_scope),
-) -> ApplicationFormResponse:
+) -> ApplicationForm:
     """Return the job's application form configuration (owner or admin)."""
     _job, form = _get_owned_application_form(db, job_id, scope)
     return form
@@ -231,7 +232,7 @@ def save_application_form(
     payload: ApplicationFormPayload,
     db: Session = Depends(get_db),
     scope: AccessScope = Depends(get_access_scope),
-) -> ApplicationFormResponse:
+) -> ApplicationForm:
     """Create or update the job's application form configuration.
 
     Updating the fields never rotates the public token, so existing shared
@@ -258,7 +259,7 @@ def publish_application_form(
     payload: ApplicationFormPublishRequest | None = None,
     db: Session = Depends(get_db),
     scope: AccessScope = Depends(get_access_scope),
-) -> ApplicationFormResponse:
+) -> ApplicationForm:
     """(Re)generate the public token for the job's application form.
 
     With ``regenerate_token`` the old link stops working (used when a link

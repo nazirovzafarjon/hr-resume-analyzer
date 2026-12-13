@@ -103,10 +103,18 @@ def init_sentry() -> bool:
             environment=settings.SENTRY_ENVIRONMENT,
             release=settings.SENTRY_RELEASE or None,
             traces_sample_rate=settings.SENTRY_TRACES_SAMPLE_RATE,
-            send_default_pii=False,  # Enforce strict privacy
-            before_send=_before_send,
+            # sentry-sdk 3 replaced ``send_default_pii`` with ``data_collection``
+            # (the old keyword made init() raise, so Sentry stayed off). Strict
+            # privacy: no user identity, no request bodies, no frame locals
+            # (they can hold tokens, CV text or passwords).
+            data_collection={
+                "user_info": False,
+                "http_bodies": [],
+                "stack_frame_variables": False,
+            },
+            before_send=_before_send,  # type: ignore[arg-type]  # Event is a TypedDict over the same dict
             integrations=[
-                FastApiIntegration(transaction_style="endpoint"),
+                FastApiIntegration(),
                 CeleryIntegration(),
             ],
         )

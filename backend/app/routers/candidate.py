@@ -227,9 +227,11 @@ def logout(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
 ) -> None:
     """Revoke the current access token (and the refresh token: body or HttpOnly cookie)."""
+    if credentials is None:  # already validated by the dependency
+        return None
     try:
         access_payload = decode_token_for_purpose(credentials.credentials, TOKEN_PURPOSE_CANDIDATE_ACCESS)
-    except (InvalidTokenError, AttributeError):  # already validated by the dependency
+    except InvalidTokenError:  # already validated by the dependency
         return None
     refresh_token = refresh_cookie.presented_refresh_token(
         request, payload.refresh_token if payload else None, refresh_cookie.CANDIDATE

@@ -88,6 +88,14 @@ jobs:
           cd backend
           ruff check .
 
+      # Static types (backend/pyproject.toml [tool.mypy]): wrong Optional
+      # handling, unknown keyword arguments to libraries (the sentry-sdk 3
+      # upgrade silently disabled Sentry), mismatched return types.
+      - name: Run mypy (static type check)
+        run: |
+          cd backend
+          mypy
+
       - name: Run Backend Unit & API Tests
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/resume_analyzer_test

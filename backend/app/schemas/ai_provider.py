@@ -5,7 +5,7 @@ hint built from its last four characters.
 """
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, StringConstraints
 
@@ -15,7 +15,7 @@ from app.core.config import AI_PROVIDER_BASE_URLS
 AIProviderName = Literal[
     "openrouter", "groq", "gemini", "openai", "deepseek", "anthropic", "generic"
 ]
-assert set(AIProviderName.__args__) == set(AI_PROVIDER_BASE_URLS)  # keep in sync
+assert set(get_args(AIProviderName)) == set(AI_PROVIDER_BASE_URLS)  # keep in sync
 
 ApiKeyStr = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=8, max_length=500, pattern=r"^\S+$")

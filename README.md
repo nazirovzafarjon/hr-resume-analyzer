@@ -1506,7 +1506,7 @@ cp .env.example .env
 ```
 
 **Python dependencies.** `requirements.in` (runtime) and `requirements-dev.in`
-(tests and development tools: pytest, ruff, flower...) list the direct
+(tests and development tools: pytest, ruff, mypy, flower...) list the direct
 dependencies; `requirements.txt` and
 `requirements-dev.txt` are locks compiled from them with every package,
 transitive ones included, pinned with its sha256 hashes. The Dockerfile and CI
@@ -1664,6 +1664,18 @@ pytest tests/test_services.py
 pytest tests/test_auth.py
 pytest tests/test_candidate_portal.py
 pytest tests/test_ai_provider.py
+```
+
+### Static Type Check (mypy)
+CI runs `mypy` over `backend/app` (settings in `backend/pyproject.toml`
+`[tool.mypy]`): every function body is checked, stale `# type: ignore`
+comments fail the run, and libraries without type information are listed by
+name. The first run found sentry-sdk 3 rejecting an option, which had kept
+Sentry switched off. The Telegram bot (`app/bot`) is the one module set still
+excluded, until `bot/actions.py` is split and typed. In Docker:
+
+```bash
+docker run --rm -v "$PWD/backend:/app:ro" -w /app yollab-backend:dev python -m mypy --cache-dir=/tmp/mypy
 ```
 
 ### CRM Frontend Test Suite (Vitest)
