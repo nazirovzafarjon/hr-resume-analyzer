@@ -13,7 +13,6 @@ import logging
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
-from urllib.parse import urlparse
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import contains_eager
@@ -38,7 +37,7 @@ from app.models.interview import Interview, InterviewStatus
 from app.models.job import Job
 from app.models.telegram_link import TelegramAccountKind
 from app.schemas.application import ApplicationUpdate
-from app.schemas.interview import InterviewCreate, InterviewUpdate
+from app.schemas.interview import InterviewCreate, InterviewUpdate, clean_meeting_link
 from app.services import audit, candidate_portal
 from app.services.telegram import linking, notifier, webapp
 from app.services.telegram.linking import TelegramProfile
@@ -1488,13 +1487,14 @@ def hr_meeting_link_prompt(profile: TelegramProfile, interview_id: int, page: in
 
 
 def _clean_meeting_link(text: str) -> str | None:
+    """The same rule as the API (``schemas.interview.clean_meeting_link``)."""
     value = (text or "").strip()
-    if not value or len(value) > 1024 or any(ch.isspace() for ch in value):
+    if not value or len(value) > 1024:
         return None
-    parsed = urlparse(value)
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+    try:
+        return clean_meeting_link(value)
+    except ValueError:
         return None
-    return value
 
 
 def hr_set_meeting_link(profile: TelegramProfile, interview_id: int, text: str, page: int = 0) -> Reply:

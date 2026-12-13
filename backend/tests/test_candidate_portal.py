@@ -477,12 +477,25 @@ class TestCandidateIsolation:
         assert client.get(f"/api/candidate/interviews/{interview_id}", headers=world["b"]["headers"]).status_code == 404
         assert client.get(f"/api/candidate/interviews/{interview_id}", headers=world["a"]["headers"]).status_code == 200
 
-    def test_unsafe_meeting_links_are_not_exposed(self, client, world):
-        client.post(
+    def test_unsafe_meeting_links_are_not_exposed(self, client, world, db_session):
+        from app.models.interview import Interview
+
+        refused = client.post(
             "/api/interviews",
             json={**INTERVIEW_PAYLOAD, "meeting_link": "javascript:alert(1)", "candidate_id": world["a"]["application_id"]},
             headers=world["hr"]["headers"],
         )
+        assert refused.status_code == 422
+        created = client.post(
+            "/api/interviews",
+            json={**INTERVIEW_PAYLOAD, "candidate_id": world["a"]["application_id"]},
+            headers=world["hr"]["headers"],
+        ).json()
+        # A row stored before input validation existed is still filtered out.
+        db_session.query(Interview).filter(Interview.id == created["id"]).update(
+            {"meeting_link": "javascript:alert(1)"}
+        )
+        db_session.commit()
         (interview,) = client.get("/api/candidate/interviews", headers=world["a"]["headers"]).json()
         assert interview["meeting_link"] is None and interview["is_online"] is False
 
