@@ -148,3 +148,20 @@ describe("Sidebar notification badges", () => {
     expect(fetchNotificationSummary).not.toHaveBeenCalled();
   });
 });
+
+describe("Sidebar Team (coming soon)", () => {
+  beforeEach(() => {
+    invalidateCurrentUser();
+    vi.mocked(getCurrentUser).mockReset();
+    signedInAs("user", ["user"]);
+  });
+
+  it("lists Team with a Soon tag and opens /team", async () => {
+    renderSidebar();
+    const team = await screen.findByRole("link", { name: /^Team/ });
+    expect(team.getAttribute("href")).toBe("/team");
+    expect(team.querySelector(".sidebar-link-badge--soon")?.textContent).toBe("Soon");
+    fireEvent.click(team);
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/team"));
+  });
+});
