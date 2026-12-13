@@ -30,7 +30,7 @@ token, the application is linked to the account.
 
 import logging
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
@@ -68,6 +68,7 @@ from app.services import candidate_portal
 from app.services import login_throttle
 from app.services import email_change
 from app.services import profile as profile_service
+from app.services import reset_request_throttle
 from app.services import resume_file as resume_file_service
 from app.services.google_auth import GoogleAuthError
 
@@ -238,9 +239,32 @@ def logout(
 
 
 @router.post("/auth/forgot-password")
-def forgot_password(payload: CandidateForgotPasswordRequest, db: Session = Depends(get_db)) -> dict:
-    """Email a reset link. Same answer for every address (no account enumeration)."""
-    candidate_auth.send_reset_email(db, str(payload.email))
+def forgot_password(
+    payload: CandidateForgotPasswordRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> dict:
+    """Email a reset link. Same answer for every address (no account enumeration).
+
+    Paced per address and per client (429), and sent after the response, so
+    the timing does not reveal whether the account exists either.
+    """
+    try:
+        reset_request_throttle.check(
+            reset_request_throttle.CANDIDATE,
+            str(payload.email),
+            request.client.host if request.client else None,
+        )
+    except reset_request_throttle.ResetRequestThrottledError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.message,
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
+    job = candidate_auth.prepare_reset_email(db, str(payload.email))
+    if job is not None:
+        background_tasks.add_task(candidate_auth.deliver_reset_email, *job)
     return {"message": "If an account exists for this email, a reset link has been sent."}
 
 

@@ -56,6 +56,7 @@ from app.services import email_verification as email_verification_service
 from app.services import login_throttle
 from app.services import email_change
 from app.services import profile as profile_service
+from app.services import reset_request_throttle
 from app.services.audit import AuditAction, AuditContext, AuditResource
 from app.services.google_auth import GoogleAuthError
 
@@ -330,7 +331,10 @@ def resend_verification_code(
 
 @router.post("/forgot-password")
 def forgot_password(
-    payload: ForgotPasswordRequest, db: Session = Depends(get_db)
+    payload: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    audit_ctx: AuditContext = Depends(get_audit_context),
 ) -> dict[str, str]:
     """Request a password reset for an email address.
 
@@ -338,8 +342,22 @@ def forgot_password(
     development the link is written to the server log). Unknown addresses, and
     Google-only accounts, get exactly the same response, so the endpoint never
     confirms whether an email is registered.
+
+    Paced per address and per client (429 with ``Retry-After``, for unknown
+    addresses too), and the email goes out after the response, so neither
+    the answer nor its timing depends on whether the account exists.
     """
-    auth_service.send_reset_email(db, payload.email)
+    try:
+        reset_request_throttle.check(reset_request_throttle.HR, str(payload.email), audit_ctx.ip_address)
+    except reset_request_throttle.ResetRequestThrottledError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.message,
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
+    job = auth_service.prepare_reset_email(db, payload.email)
+    if job is not None:
+        background_tasks.add_task(auth_service.deliver_reset_email, *job)
     return {"message": "If that email exists, a reset link has been sent"}
 
 
