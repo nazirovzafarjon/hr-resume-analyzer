@@ -138,7 +138,9 @@ def main(engine: Engine | None = None) -> int:
     """
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     if engine is None:
-        from app.core.database import engine
+        from app.core.database import engine as default_engine
+
+        engine = default_engine
 
     try:
         prepare_schema(engine, auto_migrate=True)

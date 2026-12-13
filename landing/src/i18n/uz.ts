@@ -404,7 +404,7 @@ export const uz: Dictionary = {
         },
         {
           title: "Qancha vaqt saqlanadi",
-          text: "Ma'lumotlar demo ishlab turgan vaqtda saqlanadi. Ular istalgan vaqtda tozalanishi mumkin va demo tugagach o'chiriladi. Zaxira nusxalarda ular ustidan yozilgunicha 3 oygacha qolishi mumkin.",
+          text: "Ma'lumotlar demo ishlab turgan vaqtda saqlanadi. Nomzodning arizasi va CV fayli unda oxirgi harakat bo'lganidan 6 oy o'tgach avtomatik o'chiriladi (nomzod ishga olingan bo'lsa, bundan mustasno); saqlanayotgan CV'lar shifrlangan. Ular istalgan vaqtda tozalanishi mumkin va demo tugagach o'chiriladi. Zaxira nusxalarda ular ustidan yozilgunicha 3 oygacha qolishi mumkin.",
         },
         {
           title: "Sizning huquqlaringiz",

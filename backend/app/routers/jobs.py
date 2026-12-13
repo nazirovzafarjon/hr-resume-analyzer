@@ -15,13 +15,15 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.core.database import get_db
+from app.core.database import get_db, release_connection
 from app.core.rate_limit import SlidingWindowLimiter
 from app.crud import job as job_crud
 from app.crud import job_draft as job_draft_crud
 from app.crud import application_form as application_form_crud
 from app.dependencies.audit import get_audit_context
 from app.dependencies.auth import AccessScope, get_access_scope
+from app.models.ai_analysis_run import AIAnalysisRun
+from app.models.application_form import ApplicationForm
 from app.models.job import Job
 from app.schemas.application_form import (
     ApplicationFormPublishRequest,
@@ -38,17 +40,15 @@ from app.schemas.job import (
     RequirementFileText,
 )
 from app.services.ai import monitoring as ai_monitoring
+from app.services.ai.usage import AIUsage, measure_usage
 from app.services.ai import provider as ai_provider_service
 from app.services import application_form as application_form_service
 from app.services import audit
 from app.services import notifications
 from app.services import requirement_file
 from app.services.audit import AuditAction, AuditContext, AuditResource
-from app.services.ai.job_analyzer import (
-    AIServiceError,
-    AIRateLimitError,
-    analyze_vacancy,
-)
+from app.services.ai.errors import AIServiceError, AIRateLimitError
+from app.services.ai.job_analyzer import analyze_vacancy
 
 
 logger = logging.getLogger(__name__)
@@ -218,7 +218,7 @@ def get_application_form(
     job_id: int,
     db: Session = Depends(get_db),
     scope: AccessScope = Depends(get_access_scope),
-) -> ApplicationFormResponse:
+) -> ApplicationForm:
     """Return the job's application form configuration (owner or admin)."""
     _job, form = _get_owned_application_form(db, job_id, scope)
     return form
@@ -230,7 +230,7 @@ def save_application_form(
     payload: ApplicationFormPayload,
     db: Session = Depends(get_db),
     scope: AccessScope = Depends(get_access_scope),
-) -> ApplicationFormResponse:
+) -> ApplicationForm:
     """Create or update the job's application form configuration.
 
     Updating the fields never rotates the public token, so existing shared
@@ -257,7 +257,7 @@ def publish_application_form(
     payload: ApplicationFormPublishRequest | None = None,
     db: Session = Depends(get_db),
     scope: AccessScope = Depends(get_access_scope),
-) -> ApplicationFormResponse:
+) -> ApplicationForm:
     """(Re)generate the public token for the job's application form.
 
     With ``regenerate_token`` the old link stops working (used when a link
@@ -304,6 +304,7 @@ def _shown_file_name(filename: str | None) -> str:
 )
 async def read_requirement_file(
     file: UploadFile = File(..., description="PDF, DOCX, TXT, PNG, JPG or WEBP, max 10 MB"),
+    db: Session = Depends(get_db),
     scope: AccessScope = Depends(get_access_scope),
 ):
     """Return the text of a vacancy's requirement file. Stores nothing.
@@ -312,8 +313,13 @@ async def read_requirement_file(
     ``detail`` (``empty``, ``too_large``, ``legacy_doc``, ``unsupported``,
     ``mismatch``, ``image_too_large``, ``no_text``, ``unreadable``,
     ``encrypted``, ``timeout``, ``busy``, ``ocr_unavailable``).
+
+    The sign-in check left a pooled connection checked out; it is released
+    before the (up to many seconds of) reading and OCR.
     """
-    key = str(scope.user.id)
+    user_id = scope.user.id
+    await run_in_threadpool(release_connection, db)
+    key = str(user_id)
     if not _requirement_file_limiter.check(key):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -330,7 +336,7 @@ async def read_requirement_file(
         )
     except requirement_file.RequirementFileError as exc:
         logger.info(
-            "Requirement file refused: code=%s size=%s user_id=%s", exc.code, len(content), scope.user.id
+            "Requirement file refused: code=%s size=%s user_id=%s", exc.code, len(content), user_id
         )
         return JSONResponse(
             status_code=exc.status_code,
@@ -344,7 +350,7 @@ async def read_requirement_file(
         result.pages_read,
         len(result.text),
         round((time.monotonic() - started) * 1000),
-        scope.user.id,
+        user_id,
     )
     return RequirementFileText(
         text=result.text,
@@ -370,32 +376,36 @@ async def analyze_job(
 
     This endpoint does not create a job - it only returns the AI analysis
     for the user to review and optionally use when creating a job.
+
+    Database work runs in the thread pool and no pooled connection is held
+    while the provider answers (see ``release_connection``).
     """
+    user_id = scope.user.id  # loaded by the dependency; read before release
     cfg: dict = {}
     reserved_run = None
     started = time.monotonic()
+    usage = AIUsage()
 
-    def record(error: AIServiceError | None = None) -> None:
-        duration_ms = round((time.monotonic() - started) * 1000)
-        if reserved_run is not None:
-            ai_monitoring.finalize_run(db, reserved_run, cfg=cfg, duration_ms=duration_ms, error=error)
-        else:
-            ai_monitoring.record_run(
-                db,
-                kind=ai_monitoring.KIND_VACANCY,
-                cfg=cfg,
-                duration_ms=duration_ms,
-                owner_id=scope.user.id,
-                error=error,
-            )
+    async def record(error: BaseException | None = None) -> None:
+        await run_in_threadpool(
+            ai_monitoring.complete_run,
+            db,
+            reserved_run,
+            kind=ai_monitoring.KIND_VACANCY,
+            cfg=cfg,
+            duration_ms=round((time.monotonic() - started) * 1000),
+            owner_id=user_id,
+            error=error,
+            usage=usage,
+        )
 
     try:
         # The user's own provider when configured, else the platform's.
-        cfg = ai_provider_service.resolve_for_user(db, scope.user.id)
-        reserved_run = ai_provider_service.reserve_job_analysis(db, scope.user.id, cfg)
-        result = await analyze_vacancy(
-            payload.content, cfg=cfg, form_language=payload.form_language
-        )
+        cfg, reserved_run = await run_in_threadpool(_reserve_job_analysis, db, user_id)
+        with measure_usage() as usage:
+            result = await analyze_vacancy(
+                payload.content, cfg=cfg, form_language=payload.form_language
+            )
     except AIServiceError as exc:
         # Neither a rejected vacancy text (422), missing AI configuration, nor
         # hitting the monthly quota reached a provider, so release any slot and
@@ -407,9 +417,9 @@ async def analyze_job(
                 ai_provider_service.AIMonthlyLimitError,
             ),
         ):
-            ai_monitoring.discard_run(db, reserved_run)
+            await run_in_threadpool(ai_monitoring.discard_run, db, reserved_run)
         else:
-            record(exc)
+            await record(exc)
         exc = ai_provider_service.safe_error_for(cfg, exc)
         headers = None
         if isinstance(exc, AIRateLimitError) and exc.retry_after:
@@ -417,13 +427,23 @@ async def analyze_job(
         raise HTTPException(status_code=exc.status_code, detail=exc.message, headers=headers)
     except Exception as exc:
         if reserved_run is not None:
-            ai_monitoring.finalize_run(
-                db,
-                reserved_run,
-                cfg=cfg,
-                duration_ms=round((time.monotonic() - started) * 1000),
-                error=exc,
-            )
+            await record(exc)
         raise
-    record()
+    await record()
     return result
+
+
+def _reserve_job_analysis(db: Session, user_id: int) -> tuple[dict, AIAnalysisRun | None]:
+    """The user's AI setup and a reserved quota slot (thread pool).
+
+    ``reserve_job_analysis`` commits before the AI call; the connection is
+    released so the provider's answer is awaited without one.
+    """
+    try:
+        cfg = ai_provider_service.resolve_for_user(db, user_id)
+        reserved = ai_provider_service.reserve_job_analysis(db, user_id, cfg)
+    except BaseException:
+        db.rollback()
+        raise
+    release_connection(db)
+    return cfg, reserved

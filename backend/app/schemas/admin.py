@@ -367,6 +367,46 @@ class AIOverview(BaseModel):
     platform_provider: AIPlatformProvider
 
 
+class AIUsageRow(BaseModel):
+    #: Group key: kind (by_kind) / provider+model+source (by_model) / owner_email.
+    key: str | None = None
+    provider: str | None = None
+    model: str | None = None
+    source: str | None = None
+    owner_email: str | None = None
+    runs: int
+    #: Runs whose provider reported token usage.
+    metered_runs: int
+    input_tokens: int
+    output_tokens: int
+    #: USD over the priced runs; None when no run has a known cost.
+    cost_usd: float | None
+    avg_cost_usd: float | None
+    #: Billed runs with no known cost (model missing from AI_MODEL_PRICES).
+    unpriced_runs: int
+
+
+class AIPromptVersionRow(BaseModel):
+    prompt_version: str | None
+    runs: int
+    avg_score: float | None
+
+
+class AIUsageReport(BaseModel):
+    days: int
+    since: datetime
+    totals: AIUsageRow
+    by_kind: list[AIUsageRow]
+    by_model: list[AIUsageRow]
+    top_owners: list[AIUsageRow]
+    #: Average priced CV analysis x 1000; None until a CV run has a cost.
+    cost_per_1000_cv_usd: float | None
+    #: Application-analysis prompt versions and their average score.
+    prompt_versions: list[AIPromptVersionRow]
+    #: Model ids that have a price in AI_MODEL_PRICES.
+    priced_models: list[str]
+
+
 class AIRunRow(BaseModel):
     id: int
     created_at: datetime
@@ -385,6 +425,10 @@ class AIRunRow(BaseModel):
     error_category: str | None
     http_status: int | None
     error_message: str | None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cost_usd: float | None = None
+    prompt_version: str | None = None
 
 
 # ---------------------------------------------------------------------------

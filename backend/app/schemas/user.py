@@ -70,8 +70,17 @@ class UserProfileResponse(BaseModel):
     #: Workspaces this account may use, and the one this session is in.
     available_roles: list[str] = ["user"]
     active_role: str = "user"
+    #: A new email waiting for the code mailed to it (see
+    #: app.services.email_change); ``email`` changes only once it is confirmed.
+    pending_email: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class EmailChangeConfirm(BaseModel):
+    """The 6-digit code mailed to the new address (HR and Candidate Portal)."""
+
+    code: str = Field(pattern=r"^\s*\d{6}\s*$")
 
 
 class UserProfileUpdate(BaseModel):

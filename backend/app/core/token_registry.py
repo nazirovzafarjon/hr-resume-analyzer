@@ -97,12 +97,12 @@ def revoke_sessions_before(
     cutoff = (moment + timedelta(seconds=1)).replace(microsecond=0)
 
     def work(session: Session) -> datetime:
-        stmt = insert(SessionCutoff).values(user_id=user_id, cutoff=cutoff)
-        stmt = stmt.on_conflict_do_update(
+        insert_stmt = insert(SessionCutoff).values(user_id=user_id, cutoff=cutoff)
+        upsert = insert_stmt.on_conflict_do_update(
             index_elements=[SessionCutoff.user_id],
-            set_={"cutoff": func.greatest(SessionCutoff.cutoff, stmt.excluded.cutoff)},
+            set_={"cutoff": func.greatest(SessionCutoff.cutoff, insert_stmt.excluded.cutoff)},
         ).returning(SessionCutoff.cutoff)
-        stored = session.execute(stmt).scalar_one()
+        stored = session.execute(upsert).scalar_one()
         session.execute(delete(SessionCutoff).where(SessionCutoff.cutoff < _utcnow() - _RETENTION))
         return stored
 

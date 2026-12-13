@@ -60,7 +60,7 @@ class WebAppUser:
 class WebAppSession:
     kind: TelegramAccountKind
     access_token: str
-    refresh_token: str
+    refresh_token: str | None
 
 
 def _secret_key(bot_token: str) -> bytes:
@@ -154,6 +154,9 @@ def open_session(
         raise NotLinkedError()
     link = min(links, key=lambda item: item.kind != TelegramAccountKind.HR)
     owner = linking.owner_of(db, link)
+    if owner is None:
+        # The link outlived its account: treat it as not linked (was a 500).
+        raise NotLinkedError()
     if isinstance(owner, User):
         auth_service.record_sign_in(db, owner, "telegram", context)
         token = auth_service.issue_token(owner, SessionRole.USER)

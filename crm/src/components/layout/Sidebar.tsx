@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   UserCog,
   Users,
+  UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import Tooltip from "../ui/Tooltip";
@@ -49,6 +50,8 @@ export type NavItem = {
   icon: LucideIcon;
   end?: boolean;
   badge?: number | string | null;
+  /** Not built yet: shows a "Soon" tag; the page says it is coming. */
+  soon?: boolean;
 };
 
 export type NavGroup = {
@@ -82,7 +85,13 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   { labelKey: "shell.navGroup.insights", items: [{ to: "/analytics", labelKey: "nav.analytics", icon: BarChart3 }] },
-  { labelKey: "shell.navGroup.system", items: [{ to: "/settings", labelKey: "nav.settings", icon: SettingsIcon }] },
+  {
+    labelKey: "shell.navGroup.system",
+    items: [
+      { to: "/team", labelKey: "nav.team", icon: UsersRound, soon: true },
+      { to: "/settings", labelKey: "nav.settings", icon: SettingsIcon },
+    ],
+  },
 ];
 
 /**
@@ -246,6 +255,11 @@ export default function Sidebar({
                               <span className="sidebar-link-label">{label}</span>
                               {item.badge !== undefined && item.badge !== null && (
                                 <span className="sidebar-link-badge">{item.badge}</span>
+                              )}
+                              {item.soon && (
+                                <span className="sidebar-link-badge sidebar-link-badge--soon">
+                                  {t("team.soonBadge")}
+                                </span>
                               )}
                             </NavLink>
                           )}

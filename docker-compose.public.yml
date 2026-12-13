@@ -1,7 +1,7 @@
 # Public test access through ngrok, layered on top of docker-compose.yml.
 #
-# While this machine runs the stack, testers can open the CRM and use the
-# Telegram bot from anywhere at https://<NGROK_DOMAIN>. Start and stop it with
+# While this machine runs the stack, testers can open the landing site, the CRM
+# and the Telegram bot from anywhere at https://<NGROK_DOMAIN>. Start and stop it with
 # scripts/public.ps1, or by hand:
 #
 #   docker compose -f docker-compose.yml -f docker-compose.public.yml --profile telegram up -d --build
@@ -11,7 +11,8 @@
 # docs/operations/PUBLIC_TEST_ACCESS.md).
 #
 #   tester -> https://<NGROK_DOMAIN> -> ngrok -> edge (nginx) -> /api/ -> api
-#                                                            -> /     -> crm
+#                                                            -> /     -> landing
+#                                               (landing 404 ->)  -> crm
 
 x-public-url: &public-url
   FRONTEND_BASE_URL: https://${NGROK_DOMAIN:?set NGROK_DOMAIN in .env (your ngrok dev domain, without https://)}
@@ -67,6 +68,23 @@ services:
         VITE_GOOGLE_REDIRECT_URI: https://${NGROK_DOMAIN}/oauth/callback
         VITE_LANDING_URL: https://${NGROK_DOMAIN}
     container_name: resume-analyzer-crm
+    # Without a restart policy the CRM stayed down after a Docker Desktop
+    # restart, and the edge then restart-looped on "host not found: crm".
+    restart: unless-stopped
+
+  # Marketing site, built for the same public origin. The edge serves it at
+  # / and falls back to the CRM for every path the landing does not have.
+  landing:
+    build:
+      context: ./landing
+      dockerfile: Dockerfile
+      args:
+        VITE_SITE_URL: https://${NGROK_DOMAIN}
+        VITE_APP_URL: https://${NGROK_DOMAIN}
+        VITE_API_BASE_URL: https://${NGROK_DOMAIN}/api
+        VITE_CONTACT_EMAIL: ${VITE_CONTACT_EMAIL:-}
+    container_name: resume-analyzer-landing
+    restart: unless-stopped
 
   # One origin for everything (the free ngrok plan has a single domain).
   # Also reachable locally at http://localhost:8090 to check the routing.
@@ -81,6 +99,9 @@ services:
         condition: service_healthy
         restart: true
       crm:
+        condition: service_healthy
+        restart: true
+      landing:
         condition: service_healthy
         restart: true
     ports:

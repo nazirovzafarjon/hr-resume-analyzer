@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Video } from "lucide-react";
 import { formatDateTime } from "../../utils/date";
+import { safeWebLink } from "../../utils/profileLinks";
 import { getErrorMessage } from "../../utils/apiError";
 import PageHeader from "../../components/ui/PageHeader";
 import PageMeta from "../../components/seo/PageMeta";
@@ -326,12 +327,12 @@ export default function InterviewsPage() {
               {
                 header: t("interviews.meeting"),
                 render: (interview) =>
-                  interview.meeting_link ? (
+                  interview.meeting_link && safeWebLink(interview.meeting_link) ? (
                     <a
                       className="link"
-                      href={interview.meeting_link}
+                      href={safeWebLink(interview.meeting_link) ?? undefined}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
                     >
                       <Video size={14} /> {t("interviews.join")}

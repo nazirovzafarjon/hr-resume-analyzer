@@ -16,7 +16,7 @@ safeguards and write audit rows; they are not duplicated here.
 """
 
 from datetime import date, datetime, time, timezone
-from typing import Literal
+from typing import Literal, TypedDict
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
@@ -30,6 +30,7 @@ from app.crud.admin import ApplicationFilters
 from app.dependencies.audit import get_audit_context
 from app.dependencies.auth import get_current_superuser
 from app.models.interview import InterviewStatus as InterviewSessionStatus
+from app.models.contact_message import ContactMessage
 from app.models.user import User
 from app.models.application import ApplicationStatus, HiringStatus, InterviewStatus
 from app.schemas import admin as schemas
@@ -59,7 +60,12 @@ SearchParam = Query(None, max_length=100, description="Case-insensitive search")
 OrderParam = Query("desc", description="Sort direction")
 
 
-def _date_bounds(date_from: date | None, date_to: date | None) -> dict[str, datetime | None]:
+class _DateBounds(TypedDict):
+    date_from: datetime | None
+    date_to: datetime | None
+
+
+def _date_bounds(date_from: date | None, date_to: date | None) -> _DateBounds:
     """Turn inclusive calendar dates into UTC datetime bounds."""
     if date_from and date_to and date_from > date_to:
         raise HTTPException(
@@ -379,6 +385,22 @@ def get_ai_overview(db: Session = Depends(get_db)) -> dict:
 
 
 @router.get(
+    "/ai-analysis/usage",
+    response_model=schemas.AIUsageReport,
+    summary="AI tokens and cost by feature, model and HR user",
+    description=(
+        f"{ADMIN_ONLY} Cost is the provider's own figure (OpenRouter) or tokens x "
+        "AI_MODEL_PRICES; runs without either are counted in unpriced_runs, never estimated."
+    ),
+)
+def get_ai_usage(
+    days: int = Query(30, ge=1, le=365),
+    db: Session = Depends(get_db),
+) -> dict:
+    return ai_monitoring.usage_report(db, days=days)
+
+
+@router.get(
     "/ai-analysis/runs",
     response_model=schemas.Page[schemas.AIRunRow],
     summary="Recorded AI provider attempts",
@@ -589,7 +611,7 @@ def mark_notification_read(
     id: int,
     payload: ContactMessageUpdateRead | None = None,
     db: Session = Depends(get_db),
-) -> ContactMessageAdminRow:
+) -> ContactMessage:
     is_read = payload.is_read if payload is not None else True
     message = contact_crud.mark_contact_message_read(db, id, is_read=is_read)
     if not message:

@@ -17,6 +17,7 @@ the status logic here; interview confirmation / rescheduling can extend
 """
 
 from datetime import datetime, timezone
+from typing import overload
 
 from sqlalchemy.orm import Session
 
@@ -64,6 +65,10 @@ def candidate_may_download_resume(application: Application) -> bool:
     return bool(application.resume_path) and application.source != SOURCE_HR_UPLOAD
 
 
+@overload
+def _aware(value: datetime) -> datetime: ...
+@overload
+def _aware(value: datetime | None) -> datetime | None: ...
 def _aware(value: datetime | None) -> datetime | None:
     if value is not None and value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)

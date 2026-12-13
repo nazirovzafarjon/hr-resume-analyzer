@@ -4,15 +4,14 @@ Creates the application and wires the routers.
 """
 import logging
 import re
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from pathlib import Path
+from collections.abc import AsyncIterator, Iterator, MutableMapping
+from typing import Any
+from contextlib import asynccontextmanager, contextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
@@ -22,15 +21,16 @@ from app.core.celery_app import check_celery_broker_health
 from app.core.config import settings
 from app.core.database import SessionLocal, engine
 from app.core.errors import EMAIL_VERIFICATION_REQUIRED, EmailVerificationRequiredError
+from app.core.file_storage import Keyring, StorageConfigurationError, get_file_storage
 from app.core.refresh_cookie import RefreshCookieMiddleware
 from app.core.logging_config import configure_logging
-from app.core.metrics import PrometheusMiddleware, metrics_endpoint_response
+from app.core.metrics import PrometheusMiddleware, mark_metrics_process_dead, metrics_endpoint_response
 from app.core.migrations import prepare_schema
 from app.core.request_context import REQUEST_ID_HEADER, RequestContextMiddleware, request_id_from_scope
 from app.core.sentry import init_sentry
-from app.routers import admin, applications, auth, candidate, candidate_email, dashboard, exports, interviews, job_drafts, jobs, notifications, public, support, telegram, translations, users
+from app.routers import admin, application_batches, application_comparisons, application_cv, applications, auth, candidate, candidate_email, dashboard, exports, interviews, job_drafts, jobs, notifications, public, support, telegram, translations, users
 from app.services.admin import errors as error_monitor
-from app.services.ai.job_analyzer import close_ai_client
+from app.services.ai.transport import close_ai_client
 
 # Initialize structured logging
 configure_logging()
@@ -85,7 +85,7 @@ def _handle_db_error(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
-async def _handle_http_exception(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+async def _handle_http_exception(request: Request, exc: StarletteHTTPException) -> Response:
     """Record deliberate 5xx responses (e.g. AI provider outages), then answer as usual."""
     if exc.status_code >= 500:
         # Sync DB write: keep it off the event loop.
@@ -107,7 +107,7 @@ async def _handle_email_verification_required(
     )
 
 
-def _report_unhandled_error(scope: dict, exc: Exception) -> None:
+def _report_unhandled_error(scope: MutableMapping[str, Any], exc: Exception) -> None:
     """Store an unhandled exception (called by RequestContextMiddleware)."""
     _record_error(Request(scope), 500, exc, str(exc))
 
@@ -161,12 +161,18 @@ def _ensure_database() -> None:
         from sqlalchemy import create_engine
 
         admin_engine = create_engine(admin_url, pool_pre_ping=True)
-        with admin_engine.connect() as conn:
-            conn.execution_options(isolation_level="AUTOCOMMIT")
-            conn.execute(text(f'CREATE DATABASE "{database_name}"'))
-        admin_engine.dispose()
+        try:
+            with admin_engine.connect() as conn:
+                conn.execution_options(isolation_level="AUTOCOMMIT")
+                conn.execute(text(f'CREATE DATABASE "{database_name}"'))
+        finally:
+            admin_engine.dispose()
         logger.info("Created database %r", database_name)
     except SQLAlchemyError as exc:
+        if _is_duplicate_database(exc):
+            # Another API worker process (WEB_CONCURRENCY) created it first.
+            logger.info("Database %r was created by another process", database_name)
+            return
         logger.exception("Could not create database %r", database_name)
         raise RuntimeError(
             f"Database {database_name!r} is unreachable and could not be created. "
@@ -176,6 +182,38 @@ def _ensure_database() -> None:
             "COLLATION VERSION;` and `ALTER DATABASE template1 REFRESH COLLATION "
             "VERSION;` as a database superuser."
         ) from exc
+
+
+def _is_duplicate_database(exc: SQLAlchemyError) -> bool:
+    """True for PostgreSQL's "database already exists" (SQLSTATE 42P04)."""
+    orig = getattr(exc, "orig", None)
+    # psycopg 3 calls it ``sqlstate``, psycopg2 ``pgcode``.
+    return "42P04" in (getattr(orig, "sqlstate", None), getattr(orig, "pgcode", None))
+
+
+#: Serializes the startup steps that write (schema, configured superuser,
+#: cleanup) when several API worker processes (``WEB_CONCURRENCY``) start at
+#: once. Without it two workers could both create the superuser and one would
+#: die on the unique email.
+STARTUP_LOCK_KEY = 0x52_41_53_54  # "RAST": Resume Analyzer STartup
+
+
+@contextmanager
+def startup_lock() -> Iterator[None]:
+    """Hold a PostgreSQL advisory lock shared by every API process."""
+    with engine.connect() as conn:
+        conn.execute(text("SELECT pg_advisory_lock(:key)"), {"key": STARTUP_LOCK_KEY})
+        conn.commit()
+        try:
+            yield
+        finally:
+            try:
+                conn.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": STARTUP_LOCK_KEY})
+                conn.commit()
+            except SQLAlchemyError:
+                # The lock ends with the session: never return it to the pool.
+                logger.warning("Could not release the startup lock; dropping the connection", exc_info=True)
+                conn.invalidate()
 
 
 class InsecureConfigurationError(RuntimeError):
@@ -206,6 +244,20 @@ def _check_insecure_configuration() -> None:
                 "SECRET_KEY is missing, a known default, or shorter than 32 characters "
                 "while DEBUG is off. Set a strong random SECRET_KEY, for example "
                 "`python -c \"import secrets; print(secrets.token_urlsafe(48))\"`."
+            )
+    # Stored CVs are personal data: in production they are always encrypted.
+    try:
+        keyring = Keyring.from_settings()
+    except StorageConfigurationError as exc:
+        raise InsecureConfigurationError(str(exc)) from None
+    if keyring.current is None:
+        if settings.DEBUG:
+            logger.info("FILE_ENCRYPTION_KEY is not set; uploaded files are stored unencrypted.")
+        else:
+            raise InsecureConfigurationError(
+                "FILE_ENCRYPTION_KEY is missing while DEBUG is off: uploaded CVs would be "
+                "stored unencrypted. Set a 32-byte url-safe base64 key, for example "
+                "`python -c \"import base64,secrets;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())\"`."
             )
     if settings.DEBUG:
         logger.info("DEBUG is enabled; disable it in production.")
@@ -281,10 +333,12 @@ def create_app() -> FastAPI:
         _check_insecure_configuration()
         _warn_if_sandbox_sender()
         _ensure_database()
-        _prepare_schema_and_seed_superuser()
-        _cleanup_expired_pending()
+        with startup_lock():
+            _prepare_schema_and_seed_superuser()
+            _cleanup_expired_pending()
         yield
         await close_ai_client()
+        mark_metrics_process_dead()
 
     app = FastAPI(
         title=settings.APP_NAME,
@@ -321,10 +375,12 @@ def create_app() -> FastAPI:
     # (with the exception still logged server-side) instead of a 500 that
     # leaks a stack trace / connection internals.
     app.add_exception_handler(SQLAlchemyError, _handle_db_error)
+    # Starlette types handlers as taking any Exception; each one here is
+    # registered for (and only called with) its own exception class.
     app.add_exception_handler(
-        EmailVerificationRequiredError, _handle_email_verification_required
+        EmailVerificationRequiredError, _handle_email_verification_required  # type: ignore[arg-type]
     )
-    app.add_exception_handler(StarletteHTTPException, _handle_http_exception)
+    app.add_exception_handler(StarletteHTTPException, _handle_http_exception)  # type: ignore[arg-type]
     app.add_exception_handler(Exception, _handle_unexpected_error)
 
     # Added last so it wraps everything above: every response (including
@@ -341,9 +397,17 @@ def create_app() -> FastAPI:
     app.include_router(
         job_drafts.router, prefix=f"{settings.API_PREFIX}/job-drafts", tags=["jobs"]
     )
-    app.include_router(
-        applications.router, prefix=f"{settings.API_PREFIX}/applications", tags=["applications"]
-    )
+    # /api/applications is served by four routers, in the order the routes
+    # were declared before the split (see app.routers.applications).
+    for applications_router in (
+        applications.router,
+        application_cv.router,
+        application_batches.router,
+        application_comparisons.router,
+    ):
+        app.include_router(
+            applications_router, prefix=f"{settings.API_PREFIX}/applications", tags=["applications"]
+        )
     app.include_router(
         public.router, prefix=f"{settings.API_PREFIX}", tags=["public"]
     )
@@ -420,14 +484,27 @@ def create_app() -> FastAPI:
         tags=["support", "admin (superuser only)"],
     )
 
-    # Serve stored profile images (UPLOAD_DIR/profile, written by the settings
-    # service) as plain static files. Only that sub-directory is public:
-    # candidates' CVs (UPLOAD_DIR/resumes) are served exclusively through the
-    # authenticated GET /api/applications/{id}/resume. The directory is created on
-    # startup so the mount always has a valid target.
-    profile_dir = Path(settings.UPLOAD_DIR) / "profile"
-    profile_dir.mkdir(parents=True, exist_ok=True)
-    app.mount("/uploads/profile", StaticFiles(directory=profile_dir), name="uploads")
+    # Profile images (storage folder "profile") are public under their
+    # unguessable server-generated names. Only that folder is: candidates' CVs
+    # are served exclusively through the authenticated
+    # GET /api/applications/{id}/resume.
+    @app.get("/uploads/profile/{name}", include_in_schema=False)
+    def profile_image(name: str) -> Response:
+        from app.services.profile import load_profile_image
+
+        image = load_profile_image(name)
+        if image is None:
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        content, media_type = image
+        return Response(
+            content=content,
+            media_type=media_type,
+            headers={
+                # The name never changes for other content.
+                "Cache-Control": "public, max-age=86400, immutable",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     @app.get("/health/liveness", tags=["health"])
     @app.get("/health", tags=["health"])
@@ -464,13 +541,9 @@ def create_app() -> FastAPI:
             checks["broker"] = "unhealthy"
             all_ready = False
 
-        # 3. Persistent upload storage writeability
+        # 3. File storage (upload directory writable / bucket reachable)
         try:
-            upload_path = Path(settings.UPLOAD_DIR)
-            upload_path.mkdir(parents=True, exist_ok=True)
-            probe_file = upload_path / ".health_probe_tmp"
-            probe_file.write_text("ok")
-            probe_file.unlink(missing_ok=True)
+            get_file_storage().probe()
             checks["storage"] = "ok"
         except Exception as exc:
             logger.warning("Readiness probe storage check failed: %s", exc)

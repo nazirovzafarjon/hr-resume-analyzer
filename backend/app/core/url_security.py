@@ -55,7 +55,7 @@ class UnsafeURLError(ValueError):
 def _ip_is_blocked(addr: str) -> bool:
     """True for loopback, private, link-local, multicast, reserved, unspecified."""
 
-    def _check(ip: ipaddress._BaseAddress) -> bool:
+    def _check(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
         if ip in _BLOCKED_METADATA_IPS:
             return True
         mapped = getattr(ip, "ipv4_mapped", None)
@@ -91,7 +91,7 @@ def _resolve_host(hostname: str) -> list[str]:
         ) from exc
     ips: list[str] = []
     for family, _stype, _proto, _canon, sockaddr in infos:
-        ip = sockaddr[0]
+        ip = str(sockaddr[0])
         if family == socket.AF_INET6 and ip not in ips:
             ips.append(ip)
         elif family == socket.AF_INET and ip not in ips:

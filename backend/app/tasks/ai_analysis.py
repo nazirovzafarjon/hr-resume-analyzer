@@ -47,7 +47,7 @@ from app.models.application import AnalysisStatus, Application
 from app.services import application_analysis as single_analysis
 from app.services.ai import provider as ai_provider_service
 from app.services.ai.batch import ELIGIBLE_ANALYSIS_STATUSES
-from app.services.ai.job_analyzer import AIServiceError
+from app.services.ai.errors import AIServiceError
 
 logger = logging.getLogger(__name__)
 
@@ -376,7 +376,7 @@ def analyze_batch_item_task(
             and application.analysis_status in ELIGIBLE_ANALYSIS_STATUSES
         )
 
-        if not is_eligible:
+        if application is None or not is_eligible:
             logger.info(
                 "Batch item no longer eligible: batch_id=%s app_id=%s",
                 batch_id,

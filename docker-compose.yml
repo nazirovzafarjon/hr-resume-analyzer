@@ -311,6 +311,10 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      # flower is a development tool (requirements-dev.txt): the production
+      # image does not ship it.
+      args:
+        PYTHON_DEPS: dev-deps
     container_name: resume-analyzer-flower
     restart: unless-stopped
     depends_on:

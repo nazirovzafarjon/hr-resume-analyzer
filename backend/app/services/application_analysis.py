@@ -23,6 +23,8 @@ from pydantic import ValidationError
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
+from app.crud.query_utils import affected_rows
+
 from app.core.database import SessionLocal
 from app.models.job import Job
 from app.models.application import AnalysisStatus, Application
@@ -31,7 +33,8 @@ from app.services.ai.application_analyzer import analyze_application
 from app.services.ai import monitoring as ai_monitoring
 from app.services.ai import provider as ai_provider_service
 from app.services import audit
-from app.services.ai.job_analyzer import AIServiceError
+from app.services.ai.errors import AIServiceError
+from app.services.ai.usage import AIUsage, measure_usage
 from app.services.profile_links import PROFILE_LINK_KEYS
 from app.services.resume_text import extract_resume_text
 
@@ -221,6 +224,7 @@ def _record_outcome(
     *,
     score: float | None = None,
     error: BaseException | None = None,
+    usage: AIUsage | None = None,
 ) -> None:
     """Record the attempt for AI monitoring and the audit trail (best effort).
 
@@ -238,6 +242,7 @@ def _record_outcome(
         application_id=application.id,
         score=score,
         error=error,
+        usage=usage,
     )
     audit.record(
         db,
@@ -332,16 +337,17 @@ async def run_analysis(
 
     started = time.monotonic()
     try:
-        analysis = await analyze_application(
-            job_requirements=job_requirements,
-            form_answers=form_answers,
-            resume_text=resume_text,
-            cfg=cfg,
-        )
+        with measure_usage() as usage:
+            analysis = await analyze_application(
+                job_requirements=job_requirements,
+                form_answers=form_answers,
+                resume_text=resume_text,
+                cfg=cfg,
+            )
     except AIServiceError as exc:
         safe = ai_provider_service.safe_error_for(cfg, exc)
         _mark_failed(db, application, safe.message)
-        _record_outcome(db, application, owner_id, cfg, started, error=exc)
+        _record_outcome(db, application, owner_id, cfg, started, error=exc, usage=usage)
         if safe is exc:
             raise
         raise safe from None
@@ -350,7 +356,7 @@ async def run_analysis(
             "Unexpected error while analysing application: application_id=%s", application.id
         )
         _mark_failed(db, application, UNEXPECTED_FAILURE_MESSAGE)
-        _record_outcome(db, application, owner_id, cfg, started, error=exc)
+        _record_outcome(db, application, owner_id, cfg, started, error=exc, usage=usage)
         raise
 
     if resume_reason:
@@ -366,7 +372,7 @@ async def run_analysis(
     # interview_status: the AI assists HR, it never decides for them.
     db.commit()
     db.refresh(application)
-    _record_outcome(db, application, owner_id, cfg, started, score=application.ai_score)
+    _record_outcome(db, application, owner_id, cfg, started, score=application.ai_score, usage=usage)
 
     logger.info(
         "Application analysis completed: application_id=%s match=%s model=%s",
@@ -477,7 +483,7 @@ def convert_to_candidate(db: Session, application: Application) -> Application:
     db.commit()
     db.refresh(application)
 
-    if result.rowcount:
+    if affected_rows(result):
         logger.info(
             "Application moved to the candidate pipeline: application_id=%s job_id=%s",
             application.id,

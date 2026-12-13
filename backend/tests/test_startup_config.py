@@ -27,10 +27,34 @@ def test_weak_key_stops_production_startup(monkeypatch, key):
         assert key not in str(error.value)
 
 
+FILE_KEY = "q" * 43  # 32 bytes, url-safe base64
+
+
 def test_strong_key_starts(monkeypatch):
     monkeypatch.setattr(settings, "DEBUG", False)
     monkeypatch.setattr(settings, "SECRET_KEY", STRONG)
+    monkeypatch.setattr(settings, "FILE_ENCRYPTION_KEY", FILE_KEY)
     main._check_insecure_configuration()
+
+
+def test_unencrypted_file_storage_stops_production_startup(monkeypatch):
+    monkeypatch.setattr(settings, "DEBUG", False)
+    monkeypatch.setattr(settings, "SECRET_KEY", STRONG)
+    monkeypatch.setattr(settings, "FILE_ENCRYPTION_KEY", "")
+    with pytest.raises(main.InsecureConfigurationError) as error:
+        main._check_insecure_configuration()
+    assert "FILE_ENCRYPTION_KEY" in str(error.value)
+
+
+@pytest.mark.parametrize("key", ["not-base64!!", "c2hvcnQ="])
+def test_a_malformed_file_key_stops_startup(monkeypatch, key):
+    monkeypatch.setattr(settings, "DEBUG", True)
+    monkeypatch.setattr(settings, "SECRET_KEY", STRONG)
+    monkeypatch.setattr(settings, "FILE_ENCRYPTION_KEY", key)
+    with pytest.raises(main.InsecureConfigurationError) as error:
+        main._check_insecure_configuration()
+    assert "FILE_ENCRYPTION_KEY" in str(error.value)
+    assert key not in str(error.value)
 
 
 def test_development_only_logs(monkeypatch, caplog):

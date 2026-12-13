@@ -18,13 +18,13 @@ import re
 from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core.file_storage import get_file_storage
 from app.crud import application_form as application_form_crud
 from app.crud import application_response as application_response_crud
 from app.crud import application as application_crud
@@ -32,6 +32,8 @@ from app.models.application_form import ApplicationForm
 from app.models.job import Job
 from app.schemas.application_form import (
     MAX_TEXT_VALUE_LENGTH,
+    ApplicationFieldDefinition,
+    FormLanguage,
     PublicApplicationResponse,
     PublicApplicationJobInfo,
     generate_public_token,
@@ -97,16 +99,12 @@ _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _URL_RE = re.compile(r"^https?://\S+$", re.IGNORECASE)
 
 
-def _resume_upload_dir() -> Path:
-    return Path(settings.UPLOAD_DIR) / _RESUMES_DIR
-
-
 def save_resume_file(filename: str, content_type: str, content: bytes) -> str:
-    """Persist an uploaded resume under ``UPLOAD_DIR/resumes``.
+    """Persist an uploaded resume in file storage under ``resumes/``.
 
     The stored name is always server-generated (``<uuid4 hex>.<safe ext>``);
-    the candidate-provided filename is never used as-is. Returns the path
-    relative to ``UPLOAD_DIR`` (e.g. ``resumes/<hex>.pdf``).
+    the candidate-provided filename is never used as-is. Returns the storage
+    key (e.g. ``resumes/<hex>.pdf``), what ``applications.resume_path`` holds.
     """
     suffix = None
     original = Path(filename or "").suffix.lower()
@@ -119,20 +117,15 @@ def save_resume_file(filename: str, content_type: str, content: bytes) -> str:
             "Unsupported file type. Allowed: PDF, DOC, DOCX, TXT."
         )
 
-    directory = _resume_upload_dir()
-    directory.mkdir(parents=True, exist_ok=True)
-    stored_name = f"{uuid4().hex}{suffix}"
-    (directory / stored_name).write_bytes(content)
-    return f"{_RESUMES_DIR}/{stored_name}"
+    key = f"{_RESUMES_DIR}/{uuid4().hex}{suffix}"
+    get_file_storage().save(key, content)
+    return key
 
 
 def _delete_stored_files(paths: Iterable[str]) -> None:
     """Best-effort removal of resumes saved by a submission that then failed."""
-    for relative in paths:
-        try:
-            (Path(settings.UPLOAD_DIR) / relative).unlink(missing_ok=True)
-        except OSError:
-            logger.warning("Could not remove orphaned resume file %s", relative)
+    for key in paths:
+        get_file_storage().discard(key)
 
 
 # ---------------------------------------------------------------------------
@@ -154,10 +147,11 @@ def build_public_payload(job: Job, form: ApplicationForm) -> PublicApplicationRe
             required_skills=job.required_skills or "",
             required_experience=job.required_experience or "",
         ),
-        fields=sorted(
-            form.fields, key=lambda field: field.get("order", 0)
-        ),
-        language=form.language,
+        fields=[
+            ApplicationFieldDefinition.model_validate(field)
+            for field in sorted(form.fields, key=lambda field: field.get("order", 0))
+        ],
+        language=cast(FormLanguage | None, form.language),
     )
 
 

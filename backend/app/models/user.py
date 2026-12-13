@@ -9,7 +9,14 @@ from datetime import datetime
 from sqlalchemy import Boolean, DateTime, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from typing import TYPE_CHECKING
+
 from app.core.database import Base
+
+if TYPE_CHECKING:
+    from app.models.analysis_batch import AnalysisBatch
+    from app.models.interview import Interview
+    from app.models.job import Job
 
 
 class User(Base):

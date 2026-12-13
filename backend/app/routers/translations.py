@@ -4,6 +4,8 @@ Endpoints here translate presentation data without modifying database records.
 """
 
 import logging
+import math
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -14,7 +16,7 @@ from app.schemas.translation import (
     TranslateAnalysisRequest,
     TranslateAnalysisResponse,
 )
-from app.services.ai.job_analyzer import AIServiceError
+from app.services.ai.errors import AIServiceError
 from app.services.ai.translation_service import translate_analysis_payload
 
 logger = logging.getLogger(__name__)
@@ -52,9 +54,11 @@ async def translate_analysis(
             req.target_language,
             exc.message,
         )
+        retry_after = getattr(exc, "retry_after", None)
         raise HTTPException(
             status_code=exc.status_code,
             detail=exc.message,
+            headers={"Retry-After": str(max(1, math.ceil(retry_after)))} if retry_after else None,
         ) from exc
     except Exception as exc:
         logger.exception("Unexpected error during analysis translation: %s", exc)

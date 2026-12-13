@@ -37,7 +37,8 @@ from jwt import InvalidTokenError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core.file_storage import StorageError, StoredFileNotFoundError, get_file_storage
+from app.core.redis import get_redis_client
 from app.core.security import create_cv_draft_token, decode_cv_draft_token
 from app.crud import application as application_crud
 from app.crud import application_response as application_response_crud
@@ -102,14 +103,6 @@ DRAFT_GONE = "This CV upload has expired or was already saved. Please upload the
 # ---------------------------------------------------------------------------
 
 
-def _upload_root() -> Path:
-    return Path(settings.UPLOAD_DIR)
-
-
-def _drafts_dir() -> Path:
-    return _upload_root() / DRAFTS_DIR
-
-
 def check_cv_file(filename: str, content_type: str, content: bytes) -> str:
     """Return the safe suffix for an uploaded CV, or raise :class:`CVUploadError`.
 
@@ -135,16 +128,14 @@ def check_cv_file(filename: str, content_type: str, content: bytes) -> str:
 
 
 def store_draft_file(content: bytes, suffix: str) -> str:
-    """Write the upload under ``cv-drafts`` with a random name; return that name."""
-    directory = _drafts_dir()
-    directory.mkdir(parents=True, exist_ok=True)
+    """Store the upload under ``cv-drafts`` with a random name; return that name."""
     name = f"{uuid4().hex}{suffix}"
-    (directory / name).write_bytes(content)
+    get_file_storage().save(draft_relative_path(name), content)
     return name
 
 
 def draft_relative_path(name: str) -> str:
-    """The draft's path relative to ``UPLOAD_DIR`` (what the text reader takes)."""
+    """The draft's storage key (what the text reader takes)."""
     return f"{DRAFTS_DIR}/{name}"
 
 
@@ -152,27 +143,45 @@ def discard_draft_file(name: str) -> None:
     """Delete a draft file (best effort)."""
     if not _STORED_NAME_RE.match(name or ""):
         return
-    try:
-        (_drafts_dir() / name).unlink(missing_ok=True)
-    except OSError:
-        logger.warning("Could not remove CV draft %s", name)
+    get_file_storage().discard(draft_relative_path(name))
 
 
 def sweep_expired_drafts(now: float | None = None) -> int:
     """Delete drafts older than their token can be; return how many went."""
-    directory = _drafts_dir()
-    if not directory.is_dir():
-        return 0
     cutoff = (now if now is not None else time.time()) - (DRAFT_TTL + _SWEEP_GRACE).total_seconds()
+    storage = get_file_storage()
     removed = 0
-    for path in directory.iterdir():
+    try:
+        expired = [key for key, modified in storage.keys(DRAFTS_DIR) if modified < cutoff]
+    except StorageError:
+        logger.warning("Could not list CV drafts for the sweep")
+        return 0
+    for key in expired:
         try:
-            if path.is_file() and path.stat().st_mtime < cutoff:
-                path.unlink()
-                removed += 1
-        except OSError:
-            logger.warning("Could not remove expired CV draft %s", path.name)
+            storage.delete(key)
+            removed += 1
+        except (StorageError, ValueError):
+            logger.warning("Could not remove expired CV draft %s", key)
     return removed
+
+
+def _claim_draft(name: str) -> None:
+    """Let only one confirm use a draft, whatever the storage backend.
+
+    On local storage the move itself is atomic; an object store copies then
+    deletes, so two confirms racing on one draft could both succeed. Redis
+    (``SET NX``) decides the winner there; when Redis is down an S3-backed
+    confirm is refused rather than risk a duplicate application.
+    """
+    try:
+        won = get_redis_client().set(f"cv-draft-claim:{name}", "1", nx=True, ex=int(DRAFT_TTL.total_seconds()) + 600)
+    except Exception:  # noqa: BLE001 -- any Redis failure
+        if get_file_storage().backend.name == "local":
+            return
+        logger.warning("Redis unavailable: refusing to confirm CV draft on object storage")
+        raise CVUploadError("Saving is unavailable right now. Please try again.", status_code=503) from None
+    if not won:
+        raise CVUploadError(DRAFT_GONE, status_code=410)
 
 
 # ---------------------------------------------------------------------------
@@ -371,15 +380,14 @@ def confirm_draft(
             or the draft was already used (410).
     """
     name = _draft_name_from_token(token, user_id=user_id, job_id=job.id)
-    resumes = _upload_root() / _RESUMES_DIR
-    resumes.mkdir(parents=True, exist_ok=True)
-    target = resumes / name
-    try:
-        # Atomic: of two confirms of the same draft only one finds the file.
-        (_drafts_dir() / name).rename(target)
-    except FileNotFoundError:
-        raise CVUploadError(DRAFT_GONE, status_code=410) from None
+    _claim_draft(name)
+    storage = get_file_storage()
     resume_path = f"{_RESUMES_DIR}/{name}"
+    try:
+        # Of two confirms of the same draft only one finds the file.
+        storage.move(draft_relative_path(name), resume_path)
+    except StoredFileNotFoundError:
+        raise CVUploadError(DRAFT_GONE, status_code=410) from None
     try:
         application = application_crud.create_application(
             db,
@@ -389,7 +397,7 @@ def confirm_draft(
             ),
         )
     except Exception:
-        target.unlink(missing_ok=True)
+        storage.discard(resume_path)
         raise
     application_response_crud.create_response(db, application.id, _answers(fields, resume_path))
     job_service.increment_leads_count(db, job.id)

@@ -7,15 +7,18 @@ without high-cardinality labels or personal identifiable information (PII).
 from __future__ import annotations
 
 import logging
+import os
 import time
 from typing import Callable
 from fastapi import Request, Response
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
+    CollectorRegistry,
     Counter,
     Gauge,
     Histogram,
     generate_latest,
+    multiprocess,
 )
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -42,9 +45,9 @@ HTTP_REQUEST_DURATION_SECONDS = Histogram(
 )
 
 # 2. Database Connection Pool Metrics
-# "livesum": in the workers' multiprocess mode (celery_metrics) one series,
-# summed over the live processes, instead of one per process id. The API is
-# a single process and ignores it.
+# "livesum": in multiprocess mode (Celery workers, and the API with several
+# uvicorn workers) one series, summed over the live processes, instead of one
+# per process id. A single process ignores it.
 DB_POOL_SIZE = Gauge(
     "db_pool_size", "Current configured database connection pool size", multiprocess_mode="livesum"
 )
@@ -103,19 +106,72 @@ AI_PROVIDER_LATENCY_SECONDS = Histogram(
 # Helpers & Middleware
 # ------------------------------------------------------------------------------
 
-def _normalize_path(path: str) -> str:
-    """Group variable path parameters into generic route templates to avoid metric cardinality explosion."""
-    parts = path.strip("/").split("/")
-    normalized = []
-    for part in parts:
-        # Check if part is numeric ID or UUID hex
-        if part.isdigit():
-            normalized.append("{id}")
-        elif len(part) in (32, 36) and all(c in "0123456789abcdef-ABCDEF" for c in part):
-            normalized.append("{uuid}")
-        else:
-            normalized.append(part)
-    return "/" + "/".join(normalized) if normalized else "/"
+#: The ``endpoint`` label of a request that matched no route.
+UNMATCHED_ENDPOINT = "unmatched"
+
+#: How often one process refreshes its pool gauges outside a scrape.
+_POOL_GAUGE_INTERVAL_SECONDS = 1.0
+_pool_gauges_updated_at = 0.0
+
+
+def _route_template(request: Request) -> str:
+    """The matched route as a template (``/api/jobs/{job_id}``), never the raw path.
+
+    The raw path would put tokens from public links into the metrics and let
+    anyone create a new series per request (``/x1``, ``/x2``...) until the
+    process runs out of memory. Unmatched paths share one label.
+
+    Built from the path and the matched ``path_params`` (public ASGI scope
+    keys): each parameter's value is put back as ``{name}``. Routing sets
+    ``endpoint`` only when a route or mount matched.
+    """
+    scope = request.scope
+    if scope.get("endpoint") is None:
+        return UNMATCHED_ENDPOINT
+    path = scope.get("path") or "/"
+    params = scope.get("path_params") or {}
+    simple = {str(value): name for name, value in params.items() if "/" not in str(value)}
+    segments = [
+        "{" + simple[segment] + "}" if segment in simple else segment for segment in path.split("/")
+    ]
+    template = "/".join(segments)
+    # A ``{name:path}`` value spans segments (mounts such as /uploads).
+    for name, value in params.items():
+        text = str(value)
+        if "/" in text and template.endswith("/" + text):
+            template = template[: -len(text)] + "{" + name + "}"
+    return template
+
+
+def multiprocess_dir() -> str | None:
+    """prometheus_client's multiprocess directory, when this process uses one."""
+    return os.environ.get("PROMETHEUS_MULTIPROC_DIR", "").strip() or None
+
+
+def _refresh_pool_gauges() -> None:
+    """Keep this process's pool gauges current (at most once a second).
+
+    With several API processes a scrape is served by one of them; the others'
+    gauges would otherwise hold whatever they had at their own last scrape.
+    """
+    global _pool_gauges_updated_at
+    now = time.monotonic()
+    if now - _pool_gauges_updated_at < _POOL_GAUGE_INTERVAL_SECONDS:
+        return
+    _pool_gauges_updated_at = now
+    from app.core.database import engine
+
+    update_db_pool_metrics(engine)
+
+
+def mark_metrics_process_dead() -> None:
+    """Drop this process's live gauges from the shared directory (shutdown)."""
+    if multiprocess_dir() is None:
+        return
+    try:
+        multiprocess.mark_process_dead(os.getpid())
+    except Exception:  # noqa: BLE001 -- metrics must never break shutdown
+        logger.debug("Could not mark the metrics process dead", exc_info=True)
 
 
 class PrometheusMiddleware(BaseHTTPMiddleware):
@@ -127,8 +183,7 @@ class PrometheusMiddleware(BaseHTTPMiddleware):
 
         start_time = time.perf_counter()
         method = request.method
-        route = request.scope.get("root_path", "") + request.url.path
-        endpoint = _normalize_path(route)
+        endpoint = UNMATCHED_ENDPOINT
 
         try:
             response = await call_next(request)
@@ -138,12 +193,15 @@ class PrometheusMiddleware(BaseHTTPMiddleware):
             raise
         finally:
             duration = time.perf_counter() - start_time
+            # Routing has run by now and left the matched route in the scope.
+            endpoint = _route_template(request)
             HTTP_REQUESTS_TOTAL.labels(
                 method=method, endpoint=endpoint, status_code=status_code
             ).inc()
             HTTP_REQUEST_DURATION_SECONDS.labels(
                 method=method, endpoint=endpoint
             ).observe(duration)
+            _refresh_pool_gauges()
 
         return response
 
@@ -188,8 +246,18 @@ def record_batch_finished(status: object) -> None:
 
 
 def metrics_endpoint_response() -> Response:
-    """Generate Prometheus exposition text response."""
+    """Generate Prometheus exposition text response.
+
+    With ``PROMETHEUS_MULTIPROC_DIR`` set (several uvicorn workers, see
+    ``WEB_CONCURRENCY``) the answer sums every API process, whichever one
+    serves the scrape; otherwise it is this process's own registry.
+    """
     from app.core.database import engine
     update_db_pool_metrics(engine)
-    data = generate_latest()
+    if multiprocess_dir() is not None:
+        registry = CollectorRegistry()
+        multiprocess.MultiProcessCollector(registry)
+        data = generate_latest(registry)
+    else:
+        data = generate_latest()
     return Response(content=data, media_type=CONTENT_TYPE_LATEST)

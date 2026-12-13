@@ -15,6 +15,9 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.crud.query_utils import affected_rows
+from starlette.concurrency import run_in_threadpool
+
 from app.core.config import settings
 from app.core.rate_limit import SlidingWindowLimiter
 from app.core.roles import SessionRole, available_roles, token_role
@@ -58,6 +61,7 @@ from app.schemas.auth import (
     Token,
 )
 from app.schemas.user import UserCreate
+from app.services import account_reclaim
 from app.services import audit
 from app.services import email_verification as email_verification_service
 from app.services import platform_settings as platform_settings_service
@@ -74,7 +78,7 @@ from app.services.email_verification import (
     InvalidVerificationCode,
     ResendThrottledError,
 )
-from app.services.google_auth import GoogleAuthError, authenticate_with_google
+from app.services.google_auth import GoogleAuthError, GoogleUserProfile, authenticate_with_google
 
 logger = logging.getLogger(__name__)
 
@@ -240,8 +244,9 @@ def register_user(
         context=context,
     )
     delivery = email_verification_service.issue_code(db, user)
-    user.verification_email_sent = delivery.success
-    user.email_delivery_error = delivery.error if not delivery.success else None
+    # Transient attributes, not columns: the register response reads them.
+    user.verification_email_sent = delivery.success  # type: ignore[attr-defined]
+    user.email_delivery_error = delivery.error if not delivery.success else None  # type: ignore[attr-defined]
     return user
 
 
@@ -262,7 +267,7 @@ def _claim_pending_registration(db: Session, pending_id: int, when: datetime) ->
         )
         .values(consumed_at=when)
     )
-    return result.rowcount == 1
+    return affected_rows(result) == 1
 
 
 def _create_verified_user(db: Session, pending: PendingRegistration) -> User:
@@ -387,19 +392,19 @@ def verify_email(
             return user
 
         # Fallback for pre-existing unverified users in users table
-        user = get_user_by_email(db, norm_email)
-        if user is None or not user.is_active:
+        existing_user = get_user_by_email(db, norm_email)
+        if existing_user is None or not existing_user.is_active:
             verify_password(code, None)
             raise InvalidVerificationCode()
-        if user.is_email_verified:
+        if existing_user.is_email_verified:
             raise EmailAlreadyVerified()
 
-        email_verification_service.verify_code(db, user, code)
-        user.is_email_verified = True
+        email_verification_service.verify_code(db, existing_user, code)
+        existing_user.is_email_verified = True
         db.commit()
-        db.refresh(user)
-        logger.info("Email verified for existing user %s (id=%s)", user.email, user.id)
-        return user
+        db.refresh(existing_user)
+        logger.info("Email verified for existing user %s (id=%s)", existing_user.email, existing_user.id)
+        return existing_user
 
     raise InvalidVerificationCode("Verification token or code required")
 
@@ -549,15 +554,26 @@ async def login_with_google(
         profile.email,
         profile.google_id[-6:],
     )
+    # This coroutine runs on the event loop: the database part goes to the
+    # thread pool, so a busy pool can never stall every other request.
+    return await run_in_threadpool(_complete_google_login, db, profile, context)
+
+
+def _complete_google_login(
+    db: Session, profile: GoogleUserProfile, context: AuditContext | None
+) -> SignInResult:
+    """Find, link or create the local user for a verified Google profile."""
     # A first-time Google sign-in *creates* an account, so it obeys the same
     # registration switch as the sign-up form. Existing accounts (matched by
     # Google id or email, exactly like get_or_create_google_user) always pass.
-    is_new = (
-        get_user_by_google_id(db, profile.google_id) is None
-        and get_user_by_email(db, profile.email) is None
-    )
+    by_google = get_user_by_google_id(db, profile.google_id)
+    by_email = None if by_google is not None else get_user_by_email(db, profile.email)
+    is_new = by_google is None and by_email is None
     if is_new and not platform_settings_service.registration_enabled(db):
         raise RegistrationDisabledError()
+    # An existing account whose email was never confirmed is cleared of
+    # everything its unproven creator could still use before Google links it.
+    cutoff = account_reclaim.reclaim_for_google(db, by_email, profile.google_id)
     user = get_or_create_google_user(
         db,
         google_id=profile.google_id,
@@ -584,7 +600,7 @@ async def login_with_google(
             context=context,
         )
     record_sign_in(db, user, "google", context)
-    return begin_session(user)
+    return begin_session(user, issued_at=cutoff)
 
 
 def issue_token(
@@ -762,19 +778,34 @@ def send_reset_email(db: Session, email: str) -> None:
     The function returns ``None`` regardless of whether the user exists, to avoid
     revealing which emails are registered.
     """
+    job = prepare_reset_email(db, email)
+    if job is not None:
+        deliver_reset_email(*job)
+
+
+def prepare_reset_email(db: Session, email: str) -> tuple[str, str] | None:
+    """``(address, reset token)`` to send, or ``None`` for an unknown email.
+
+    Only the database lookup and the token: the endpoint hands the slow
+    delivery to a background task, so its response time is the same for
+    registered and unknown addresses (no account enumeration by timing).
+    Google-only accounts are handled the same way: the reset page tells them
+    the change will *add* a local password next to Google sign-in, and the
+    "Skip" option just re-issues their session.
+    """
     user = get_user_by_email(db, email)
     if user is None:
-        return
-    token = create_password_reset_token(subject=user.id)
-    # Google-only accounts are handled the same way: the reset page tells them
-    # the change will *add* a local password next to Google sign-in, and the
-    # "Skip" option just re-issues their session.
-    if send_reset_password_email(user.email, token):
-        logger.info("Password reset email queued for %s (id=%s)", user.email, user.id)
+        return None
+    return user.email, create_password_reset_token(subject=user.id)
+
+
+def deliver_reset_email(email: str, token: str) -> None:
+    """Send the reset link (or, when delivery is unavailable, log that it was not)."""
+    if send_reset_password_email(email, token):
+        logger.info("Password reset email queued for %s", email)
         return
     log_development_link(
-        f"Password reset requested for {user.email} "
-        f"(google_only={user.hashed_password is None}) but email delivery is unavailable.",
+        f"Password reset requested for {email} but email delivery is unavailable.",
         build_reset_link(token),
     )
 
