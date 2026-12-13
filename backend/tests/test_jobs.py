@@ -289,7 +289,7 @@ class TestAnalyzeJob:
 
     def test_analyze_job_provider_unavailable(self, client, user):
         """Test handling of AI provider unavailable (503)."""
-        from app.services.ai.job_analyzer import AIProviderUnavailableError
+        from app.services.ai.errors import AIProviderUnavailableError
 
         with patch("app.routers.jobs.analyze_vacancy", new_callable=AsyncMock) as mock_analyze:
             mock_analyze.side_effect = AIProviderUnavailableError()
@@ -303,7 +303,7 @@ class TestAnalyzeJob:
 
     def test_analyze_job_provider_auth_failure(self, client, user):
         """Test handling of AI provider authentication failure (502)."""
-        from app.services.ai.job_analyzer import AIProviderAuthError
+        from app.services.ai.errors import AIProviderAuthError
 
         with patch("app.routers.jobs.analyze_vacancy", new_callable=AsyncMock) as mock_analyze:
             mock_analyze.side_effect = AIProviderAuthError()
@@ -317,7 +317,7 @@ class TestAnalyzeJob:
 
     def test_analyze_job_invalid_response(self, client, user):
         """Test handling of invalid AI response (502)."""
-        from app.services.ai.job_analyzer import AIInvalidResponseError
+        from app.services.ai.errors import AIInvalidResponseError
 
         with patch("app.routers.jobs.analyze_vacancy", new_callable=AsyncMock) as mock_analyze:
             mock_analyze.side_effect = AIInvalidResponseError()
@@ -331,7 +331,7 @@ class TestAnalyzeJob:
 
     def test_analyze_job_rate_limit(self, client, user):
         """Test handling of AI provider rate limit (503)."""
-        from app.services.ai.job_analyzer import AIProviderUnavailableError
+        from app.services.ai.errors import AIProviderUnavailableError
 
         with patch("app.routers.jobs.analyze_vacancy", new_callable=AsyncMock) as mock_analyze:
             mock_analyze.side_effect = AIProviderUnavailableError("AI service rate limit exceeded. Please try again later.")
@@ -345,7 +345,7 @@ class TestAnalyzeJob:
 
     def test_analyze_job_free_model_rate_limit_explains_and_sets_retry_after(self, client, user):
         """A 429 names the busy free model and passes the provider's wait on."""
-        from app.services.ai.job_analyzer import AIRateLimitError
+        from app.services.ai.errors import AIRateLimitError
 
         with patch("app.routers.jobs.analyze_vacancy", new_callable=AsyncMock) as mock_analyze:
             mock_analyze.side_effect = AIRateLimitError(retry_after=37.2, model="qwen/qwen3.8-27b:free")

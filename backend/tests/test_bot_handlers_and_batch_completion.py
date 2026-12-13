@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from aiogram.exceptions import TelegramBadRequest
+from aiogram.types import InaccessibleMessage
 
 from app.bot import actions, handlers
 from app.core.config import settings
@@ -85,6 +86,28 @@ def test_show_sends_anew_when_the_message_cannot_be_edited():
     asyncio.run(handlers._show(query, actions.Reply("fresh")))
     query.message.answer.assert_awaited_once()
     assert query.message.answer.await_args.args[0] == "fresh"
+    query.answer.assert_awaited_once()
+
+
+def test_show_sends_anew_for_a_message_too_old_to_read():
+    """A button under a message Telegram no longer lets bots read (InaccessibleMessage).
+
+    It has no ``edit_text``: the reply comes as a new message instead of an
+    AttributeError that left the button spinning.
+    """
+    query = _query()
+    query.message = MagicMock(spec=InaccessibleMessage)
+    query.message.answer = AsyncMock()
+    asyncio.run(handlers._show(query, actions.Reply("fresh")))
+    query.message.answer.assert_awaited_once()
+    assert query.message.answer.await_args.args[0] == "fresh"
+    query.answer.assert_awaited_once()
+
+
+def test_show_without_a_message_only_stops_the_spinner():
+    query = _query()
+    query.message = None
+    asyncio.run(handlers._show(query, actions.Reply("x")))
     query.answer.assert_awaited_once()
 
 

@@ -47,7 +47,7 @@ from app.models.application import AnalysisStatus, Application
 from app.services import application_analysis as single_analysis
 from app.services.ai import provider as ai_provider_service
 from app.services.ai.batch import ELIGIBLE_ANALYSIS_STATUSES
-from app.services.ai.job_analyzer import AIServiceError
+from app.services.ai.errors import AIServiceError
 
 logger = logging.getLogger(__name__)
 

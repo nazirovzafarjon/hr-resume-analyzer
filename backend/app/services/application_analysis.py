@@ -33,7 +33,7 @@ from app.services.ai.application_analyzer import analyze_application
 from app.services.ai import monitoring as ai_monitoring
 from app.services.ai import provider as ai_provider_service
 from app.services import audit
-from app.services.ai.job_analyzer import AIServiceError
+from app.services.ai.errors import AIServiceError
 from app.services.profile_links import PROFILE_LINK_KEYS
 from app.services.resume_text import extract_resume_text
 

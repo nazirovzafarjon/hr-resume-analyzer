@@ -36,7 +36,7 @@ def telegram_on(monkeypatch):
 
 @pytest.fixture
 def clock(monkeypatch):
-    monkeypatch.setattr(actions, "_now", lambda: NOW)
+    monkeypatch.setattr(actions.clock, "now", lambda: NOW)
     return NOW
 
 
@@ -111,7 +111,7 @@ def test_day_picker_offers_seven_days_from_today(hr, job):
 
 def test_day_without_free_slots_is_skipped(hr, job, monkeypatch):
     # 18:30 Tashkent: today's last slot is too close, so the list starts tomorrow.
-    monkeypatch.setattr(actions, "_now", lambda: datetime(2026, 12, 1, 13, 30, tzinfo=timezone.utc))
+    monkeypatch.setattr(actions.clock, "now", lambda: datetime(2026, 12, 1, 13, 30, tzinfo=timezone.utc))
     application_id = _add_application(job["id"])
     days = [c for c in _callbacks(actions.hr_schedule_days(_profile(), application_id)) if c.startswith("hr:ivd:")]
     assert days[0].endswith(":20261202:0") and len(days) == 7

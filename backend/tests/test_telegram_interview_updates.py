@@ -36,7 +36,7 @@ def telegram_on(monkeypatch):
 
 @pytest.fixture
 def clock(monkeypatch):
-    monkeypatch.setattr(actions, "_now", lambda: NOW)
+    monkeypatch.setattr(actions.clock, "now", lambda: NOW)
     monkeypatch.setattr(notifier, "_utcnow", lambda: NOW)
     return NOW
 

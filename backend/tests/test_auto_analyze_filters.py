@@ -15,7 +15,7 @@ from app.models.analysis_batch import AnalysisBatch
 from app.models.application import AnalysisStatus, Application, ApplicationStatus
 from app.schemas.application_analysis import ApplicationAnalysis
 from app.services.ai import batch as service
-from app.services.ai.job_analyzer import AIProviderUnavailableError
+from app.services.ai.errors import AIProviderUnavailableError
 from tests.payloads import JOB_PAYLOAD, APPLICATION_PAYLOAD
 
 ANALYSIS = {

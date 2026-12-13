@@ -23,12 +23,12 @@ from app.core.file_storage import get_file_storage
 from app.core.rate_limit import SlidingWindowLimiter
 from app.core.security import create_access_token, create_cv_draft_token
 from app.models.ai_analysis_run import AIAnalysisRun
-from app.routers import applications as applications_router
+from app.routers import application_cv as applications_router
 from app.services import cv_upload, resume_text
 from app.services.ai import cv_parser
 from app.services.ai import provider as quota
 from app.services.ai.cv_parser import CVFacts
-from app.services.ai.job_analyzer import AIProviderUnavailableError
+from app.services.ai.errors import AIProviderUnavailableError
 from tests.payloads import JOB_PAYLOAD
 from tests.test_ai_provider import _save
 

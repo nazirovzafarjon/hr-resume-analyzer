@@ -26,7 +26,7 @@ from app.core.security import (
 from app.models.application import Application
 from app.models.application_form import ApplicationForm
 from app.models.candidate_notification import CandidateEmailOptOut, CandidateNotification
-from app.routers import applications as applications_router
+from app.routers import application_cv as applications_router
 from app.routers import candidate_email as candidate_email_router
 from app.services import candidate_emails, candidate_notifications, cv_upload, resend_webhook
 from app.services import email as email_service

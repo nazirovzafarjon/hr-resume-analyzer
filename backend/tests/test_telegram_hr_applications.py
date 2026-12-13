@@ -362,7 +362,7 @@ def test_running_analysis_is_not_started_twice(hr, job):
 
 
 def test_failed_analysis_tells_hr(hr, job, sent):
-    from app.services.ai.job_analyzer import AIServiceError
+    from app.services.ai.errors import AIServiceError
 
     application_id = _add_application(job["id"])
     with _analyse(side_effect=AIServiceError("Provider is down", status_code=503)):
