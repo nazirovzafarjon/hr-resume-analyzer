@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 #: Bump when the system prompt or the prompt builder changes, so scores of
 #: different prompts are never compared as equals. ``tests/test_ai_cost_tracking.py``
 #: pins the prompt text to this version and fails until it is bumped.
-PROMPT_VERSION = prompt_version("vacancy", "v1")
+PROMPT_VERSION = prompt_version("vacancy", "v2")  # v2: temperature 0
 
 _SYSTEM_PROMPT = (
     "You are a job vacancy extraction assistant.\n\n"

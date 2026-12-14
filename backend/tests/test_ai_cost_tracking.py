@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.core.config import Settings, settings
-from app.services.ai import application_analyzer, cv_parser, job_analyzer
+from app.services.ai import application_analyzer, cv_parser, job_analyzer, transport
 from app.services.ai import usage as ai_usage
 from app.services.ai.application_analyzer import analyze_application
 from app.services.ai.usage import extract_tokens, fingerprint, measure_usage, price_cost, record_reply
@@ -143,14 +143,14 @@ _BUMP = "Prompt changed: bump PROMPT_VERSION in {module} and update the fingerpr
         (
             application_analyzer,
             lambda: (application_analyzer._SYSTEM_PROMPT, application_analyzer.build_prompt("JOB", "FORM", "CV")),
-            "application@v1",
-            "c6045dd2adb1",
+            "application@v2",
+            "9a112d91e306",
         ),
         (
             cv_parser,
             lambda: (cv_parser._SYSTEM_PROMPT, cv_parser.build_prompt("CV", date(2026, 1, 1))),
-            "cv_parse@v1",
-            "3fa1fe0b2f94",
+            "cv_parse@v2",
+            "b836551b0967",
         ),
         (
             job_analyzer,
@@ -160,14 +160,15 @@ _BUMP = "Prompt changed: bump PROMPT_VERSION in {module} and update the fingerpr
                 job_analyzer._TRANSLATION_SYSTEM_PROMPT,
                 job_analyzer._TRANSLATION_PROMPT_TEMPLATE,
             ),
-            "vacancy@v1",
-            "54e174065cf0",
+            "vacancy@v2",
+            "f143190ce5c4",
         ),
     ],
 )
 def test_prompt_version_is_bumped_with_the_prompt(module, texts, expected_version, expected_fingerprint):
     assert module.PROMPT_VERSION == expected_version, _BUMP.format(module=module.__name__)
-    assert fingerprint(*texts()) == expected_fingerprint, _BUMP.format(module=module.__name__)
+    # Generation settings change scores as much as the wording does.
+    assert fingerprint(*texts(), f"temperature={transport.TEMPERATURE}") == expected_fingerprint, _BUMP.format(module=module.__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -200,7 +201,7 @@ class TestAdminUsageReport:
         assert run["status"] == "completed"
         assert (run["input_tokens"], run["output_tokens"]) == (1000, 250)
         assert run["cost_usd"] == pytest.approx(0.0021)
-        assert run["prompt_version"] == "application@v1"
+        assert run["prompt_version"] == "application@v2"
 
         report = client.get("/api/admin/ai-analysis/usage?days=7", headers=admin["headers"])
         assert report.status_code == 200
@@ -212,7 +213,7 @@ class TestAdminUsageReport:
         assert body["by_kind"][0]["key"] == "application"
         assert body["by_model"][0]["model"] == "test/model"
         assert body["top_owners"][0]["owner_email"] is not None
-        assert body["prompt_versions"] == [{"prompt_version": "application@v1", "runs": 1, "avg_score": ANALYSIS["match_percentage"]}]
+        assert body["prompt_versions"] == [{"prompt_version": "application@v2", "runs": 1, "avg_score": ANALYSIS["match_percentage"]}]
         assert "SuperSecretKey" not in report.text
 
     def test_unpriced_runs_are_counted_not_guessed(self, client, admin, sample_application):

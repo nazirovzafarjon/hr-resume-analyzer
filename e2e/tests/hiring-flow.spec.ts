@@ -95,7 +95,9 @@ test.describe("hiring flow", () => {
     // Queued to the Celery worker; the page shows the stored result when done.
     await expect(page.getByText("AI recommendation: Hire")).toBeVisible({ timeout: 45_000 });
     await expect(page.getByText("87%").first()).toBeVisible();
-    await expect(page.getByText("Model: e2e-model")).toBeVisible();
+    // Model and prompt version that produced the score, and what the score is not.
+    await expect(page.getByText("e2e-model · application@v2")).toBeVisible();
+    await expect(page.getByText(/not the chance that the candidate will succeed/)).toBeVisible();
 
     // The CV's text (read from the uploaded PDF) reached the model.
     const analysis = (await aiRequests(request)).filter((r) => r.kind === "application_analysis");

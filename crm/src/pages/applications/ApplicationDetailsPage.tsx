@@ -36,7 +36,8 @@ import { useLanguage } from "../../contexts/LanguageContext";
 import { useNotify } from "../../contexts/ToastContext";
 import { refreshAIUsage } from "../../hooks/useAIUsage";
 import { useAIActionCost } from "../../hooks/useAIActionCost";
-import AICostHint from "../../components/ai/AICostHint";
+import AICostHint from "../../components/ai/AICostHint";
+import AIScoreNote from "../../components/candidate/AIScoreNote";
 import type {
   AIRecommendationType,
   CandidateDetail,
@@ -554,12 +555,8 @@ export default function ApplicationDetailsPage() {
               </div>
               <div>
                 <h3>{t("candidates.matchScore") || "Match Score"}</h3>
-                <p>{t("candidates.matchSubtitle") || "Objective requirement alignment"}</p>
-                {analysis.model && (
-                  <span className="badge badge--neutral" style={{ marginTop: "0.25rem" }}>
-                    Model: {analysis.model}
-                  </span>
-                )}
+                <p>{t("candidates.matchSubtitle")}</p>
+                <AIScoreNote model={analysis.model} promptVersion={analysis.prompt_version} />
               </div>
             </div>
 

@@ -25,7 +25,8 @@ import ResumeActions from "../../components/applications/ResumeActions";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import { Skeleton, SkeletonText } from "../../components/ui/Skeleton";
 import { useLanguage } from "../../contexts/LanguageContext";
-import { useNotify } from "../../contexts/ToastContext";
+import { useNotify } from "../../contexts/ToastContext";
+import AIScoreNote from "../../components/candidate/AIScoreNote";
 import type {
   CandidateDetail,
   HiringStatus,
@@ -347,12 +348,8 @@ export default function CandidateDetailsPage() {
               </div>
               <div>
                 <h3>{t("candidates.matchScore") || "Match Score"}</h3>
-                <p>{t("candidates.matchSubtitle") || "Calculated against job requirements"}</p>
-                {analysis.model && (
-                  <span className="badge badge--neutral" style={{ marginTop: "0.25rem" }}>
-                    Model: {analysis.model}
-                  </span>
-                )}
+                <p>{t("candidates.matchSubtitle")}</p>
+                <AIScoreNote model={analysis.model} promptVersion={analysis.prompt_version} />
               </div>
             </div>
 

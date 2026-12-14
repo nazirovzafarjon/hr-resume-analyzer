@@ -29,6 +29,7 @@ from app.core.database import SessionLocal
 from app.models.job import Job
 from app.models.application import AnalysisStatus, Application
 from app.schemas.application_analysis import ApplicationAnalysis
+from app.services.ai.application_analyzer import PROMPT_VERSION as ANALYSIS_PROMPT_VERSION
 from app.services.ai.application_analyzer import analyze_application
 from app.services.ai import monitoring as ai_monitoring
 from app.services.ai import provider as ai_provider_service
@@ -362,7 +363,9 @@ async def run_analysis(
     if resume_reason:
         analysis = analysis.model_copy(update={"resume_text_available": False})
 
-    analysis = analysis.model_copy(update={"analyzed_at": _utcnow()})
+    analysis = analysis.model_copy(
+        update={"analyzed_at": _utcnow(), "prompt_version": ANALYSIS_PROMPT_VERSION}
+    )
     application.ai_score = analysis.match_percentage
     application.ai_analysis_details = analysis.model_dump(mode="json")
     application.analysis_status = AnalysisStatus.COMPLETED

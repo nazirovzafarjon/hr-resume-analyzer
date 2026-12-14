@@ -152,6 +152,9 @@ class ApplicationAnalysis(BaseModel):
     resume_text_available: bool = False
     analyzed_at: datetime | None = None
     model: str = ""
+    #: ``application@vN``: scores are only comparable within one version.
+    #: Always overwritten by the service, so the model cannot set it.
+    prompt_version: str = ""
 
     model_config = ConfigDict(extra="ignore")
 
