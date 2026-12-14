@@ -46,7 +46,9 @@
     "deleteMessage": "{name} va uning ariza ma'lumotlari butunlay o'chiriladi. Bu amalni bekor qilib bo'lmaydi.",
     "goToApplications": "Arizalarni ko'rish",
     "noAnalysisMessage": "AI tahlilini ishga tushirish yoki ko'rish uchun arizani oching.",
-    "searchPlaceholder": "Ism, email yoki ish bo'yicha qidirish…"
+    "searchPlaceholder": "Ism, email yoki ish bo'yicha qidirish…",
+    "scoreDisclaimer": "Ball bu rezyumeni shu lavozim talablari bilan solishtiradi. U nomzodning muvaffaqiyat ehtimoli emas, faqat bitta lavozim va bitta prompt versiyasi ichida solishtiriladi, qarorni esa doim HR qabul qiladi.",
+    "scoreVersionHint": "Bu ballni bergan model va prompt versiyasi"
   },
   "candStats": {
     "total": "Nomzodlar",

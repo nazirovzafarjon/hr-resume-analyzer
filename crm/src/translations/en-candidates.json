@@ -46,7 +46,9 @@
     "deleteMessage": "{name} and their application data will be permanently deleted. This can't be undone.",
     "goToApplications": "Review applications",
     "noAnalysisMessage": "Open the application to run or review the AI analysis.",
-    "searchPlaceholder": "Search by name, email or job…"
+    "searchPlaceholder": "Search by name, email or job…",
+    "scoreDisclaimer": "The score compares this resume with this job's requirements. It is not the chance that the candidate will succeed, it is only comparable within the same job and prompt version, and the decision is always HR's.",
+    "scoreVersionHint": "Model and prompt version that produced this score"
   },
   "candStats": {
     "total": "Candidates",

@@ -52,7 +52,7 @@
     "analyze": "Analyze",
     "analyzing": "Analyzing...",
     "aiAnalysisTitle": "AI Screening & Match Analysis",
-    "aiAnalysisSubtitle": "Objective comparison of applicant resume and submitted answers against job requirements.",
+    "aiAnalysisSubtitle": "AI comparison of the applicant's resume and answers with the job requirements, to support (not replace) HR review.",
     "analysisComplete": "Analysis complete",
     "analysisError": "Analysis failed for some applications",
     "translatedBadge": "Translated",

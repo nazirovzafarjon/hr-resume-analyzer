@@ -71,6 +71,12 @@ _GEMINI_THINKING_HEADROOM = 8192
 # on the headroom above.
 _GEMINI_LOW_THINKING_MODEL_RE = re.compile(r"^(?:models/)?gemini-3(?:\.\d+)?-")
 
+# Sampling temperature for every AI feature. 0 (greedy) so the same resume
+# and job give the same score as far as the provider allows: a screening
+# score that moves between two identical runs is not fair to candidates.
+# Part of each feature's PROMPT_VERSION fingerprint (tests/test_ai_cost_tracking.py).
+TEMPERATURE = 0.0
+
 # A single shared AsyncClient keeps connections alive across calls.
 _client: httpx.AsyncClient | None = None
 
@@ -289,7 +295,7 @@ def _build_payload(
 
     if provider == "gemini":
         generation_config: dict[str, Any] = {
-            "temperature": 0.1,
+            "temperature": TEMPERATURE,
             # Thinking tokens count against this cap (see the headroom note).
             "maxOutputTokens": max_tokens + _GEMINI_THINKING_HEADROOM,
             # JSON mode, like ``response_format`` for OpenAI-compatible APIs.
@@ -315,7 +321,7 @@ def _build_payload(
             "max_tokens": max_tokens,
             "system": system_prompt,
             "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.1,
+            "temperature": TEMPERATURE,
         }
 
     # OpenAI-compatible providers (OpenRouter, Groq, OpenAI, DeepSeek, Generic)
@@ -325,7 +331,7 @@ def _build_payload(
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": prompt},
         ],
-        "temperature": 0.1,
+        "temperature": TEMPERATURE,
         "max_tokens": max_tokens,
         "response_format": {"type": "json_object"},
     }

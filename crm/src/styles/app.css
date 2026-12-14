@@ -4433,3 +4433,18 @@
   .ai-usage-pill-part + .ai-usage-pill-part { display: none; }
   .job-form-ai-cost { text-align: left; }
 }
+
+/* What an AI match score is not (components/candidate/AIScoreNote). */
+.analysis-score-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs, 0.25rem);
+  margin-top: 0.25rem;
+  max-width: 52ch;
+}
+
+.analysis-score-note .muted-note {
+  margin: 0;
+  font-size: 0.8125rem;
+}

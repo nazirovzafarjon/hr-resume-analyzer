@@ -86,7 +86,7 @@ class TestGeminiPayload:
 
         assert config["maxOutputTokens"] == 1000 + _GEMINI_THINKING_HEADROOM
         assert config["responseMimeType"] == "application/json"
-        assert config["temperature"] == 0.1
+        assert config["temperature"] == 0
 
     @pytest.mark.parametrize(
         "model",

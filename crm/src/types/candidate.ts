@@ -48,6 +48,8 @@ export type ApplicationAnalysis = {
   resume_text_available?: boolean;
   analyzed_at?: string | null;
   model?: string;
+  /** "application@vN"; scores are comparable only within one version. */
+  prompt_version?: string;
 };
 
 export type ApplicantAnswer = {
