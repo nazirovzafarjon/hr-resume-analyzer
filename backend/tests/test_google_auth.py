@@ -12,9 +12,14 @@ import httpx
 import pytest
 from urllib.parse import parse_qs
 
+from fastapi.testclient import TestClient
+
 from app.core.config import settings
+from app.core.database import SessionLocal
 from app.core.security import decode_access_token
 from app.crud.user import get_or_create_google_user, get_user_by_email
+from app.main import create_app
+from app.models.system_error import SystemErrorLog
 from app.models.user import User
 from app.schemas.auth import Token
 from app.services import auth as auth_service
@@ -497,14 +502,27 @@ class TestGoogleLoginEndpoint:
         response = client.post("/api/auth/google", json={"code": "auth-code-123"})
         assert response.status_code == 400
 
-    def test_unexpected_failure_returns_500(self, client, monkeypatch):
+    def test_unexpected_failure_returns_the_generic_500(self, client, monkeypatch):
+        """An unexpected error reaches the app-wide handler: a generic 500 with
+        the request id (nothing internal), and the error in the admin log."""
         async def explode(db, code, redirect_uri=None, context=None):  # noqa: ARG001
-            raise RuntimeError("boom")
+            raise RuntimeError("boom secret-detail")
 
         monkeypatch.setattr(auth_service, "login_with_google", explode)
-        response = client.post("/api/auth/google", json={"code": "auth-code-123"})
+        monkeypatch.setattr(settings, "DEBUG", False)
+        with TestClient(create_app(), raise_server_exceptions=False) as prod_client:
+            response = prod_client.post(
+                "/api/auth/google", json={"code": "auth-code-123"}, headers={"X-Request-ID": "req-google-1"}
+            )
         assert response.status_code == 500
-        assert "unexpectedly" in response.json()["detail"]
+        assert response.json() == {"detail": "Internal server error", "request_id": "req-google-1"}
+        assert "secret-detail" not in response.text
+        db = SessionLocal()
+        try:
+            row = db.query(SystemErrorLog).filter_by(request_id="req-google-1").one()
+            assert row.error_type == "RuntimeError" and row.path == "/api/auth/google"
+        finally:
+            db.close()
 
     def test_missing_code_returns_422(self, client):
         assert client.post("/api/auth/google", json={}).status_code == 422

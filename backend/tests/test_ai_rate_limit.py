@@ -459,6 +459,19 @@ class TestAnalyzeVacancyNetworkFailure:
             with patch("asyncio.sleep"), pytest.raises(AIProviderUnavailableError):
                 _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
 
+    def test_a_non_network_error_is_not_retried(self):
+        """A bug in building the request is not a flaky provider: fail at once."""
+        mock_client = MagicMock()
+        mock_client.post = AsyncMock(side_effect=TypeError("payload is not JSON serializable"))
+        cfg = _make_cfg()
+        with patch("app.services.ai.job_analyzer._get_client", return_value=mock_client), \
+             patch("app.services.ai.transport.settings") as mock_settings:
+            mock_settings.ai_provider_config.return_value = cfg
+            with patch("asyncio.sleep") as sleep, pytest.raises(AIProviderUnavailableError):
+                _run(analyze_vacancy(VACANCY_CONTENT, cfg=cfg))
+            assert mock_client.post.call_count == 1
+            sleep.assert_not_called()
+
 
 # ---------------------------------------------------------------------------
 # Provider selection

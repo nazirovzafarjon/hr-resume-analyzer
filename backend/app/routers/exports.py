@@ -3,8 +3,6 @@
 Allows authenticated HR users to export filtered data in PDF, XLSX, or DOCX formats.
 """
 
-import logging
-
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
@@ -13,8 +11,6 @@ from app.core.database import get_db
 from app.dependencies.auth import AccessScope, get_access_scope
 from app.schemas.export import ExportRequest
 from app.services.export_service import ExportService
-
-logger = logging.getLogger(__name__)
 
 
 router = APIRouter(prefix="/exports", tags=["exports"])
@@ -72,10 +68,6 @@ def export_table(
         )
 
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception:
-        logger.exception("Export failed: resource=%s format=%s", request.resource, request.format)
-        raise HTTPException(
-            status_code=500,
-            detail="An error occurred while generating the export. Please try again.",
-        )
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    # Anything else reaches the app-wide handler (generic 500 + request id,
+    # the real error logged and kept in the admin error log).

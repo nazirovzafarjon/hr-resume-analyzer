@@ -3,10 +3,14 @@
 No models or business logic live here, only database connectivity.
 """
 
+import logging
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 class Base(DeclarativeBase):
@@ -23,6 +27,19 @@ engine = create_engine(
 )
 
 SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
+
+
+def rollback_quietly(db: Session) -> None:
+    """Roll back after a failure that is already being handled.
+
+    For best-effort writes (audit, notifications, monitoring) that must never
+    break the caller: if the rollback fails too (the connection is gone), that
+    is logged at debug level instead of replacing the error being handled.
+    """
+    try:
+        db.rollback()
+    except Exception:  # noqa: BLE001 -- the original failure is already logged
+        logger.debug("Rollback after a handled failure failed", exc_info=True)
 
 
 def release_connection(db: Session) -> None:

@@ -10,6 +10,7 @@ Verifies:
 
 from unittest.mock import AsyncMock, patch
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from app.models.application import Application
 from app.services.ai.translation_service import clear_translation_cache
@@ -162,10 +163,9 @@ async def test_translate_never_modifies_database(client, user, db_session):
     db_session.add(app)
     try:
         db_session.commit()
-    except Exception:
+    except IntegrityError:
+        # No job 1 in this database: the check below still holds.
         db_session.rollback()
-        # Even if creating a standalone row fails due to FK, let's verify general table count
-        pass
 
     with patch(
         "app.services.ai.translation_service._request_and_parse",

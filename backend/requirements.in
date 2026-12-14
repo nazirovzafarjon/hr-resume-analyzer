@@ -55,10 +55,11 @@ redis
 openpyxl
 reportlab
 python-docx
-# python-docx's XML parser. 6.2.1 (2026-11-29) shipped without Python 3.15
-# Linux wheels, so pip fell back to building it from source and failed (no
-# libxml2/libxslt headers in the image). Later releases are allowed again.
-lxml>=6.2.0,!=6.2.1
+# python-docx's XML parser. 6.2.1 first shipped without Python 3.15 Linux
+# wheels (2026-11-29) and was excluded; the wheels have been published since,
+# and the image installs --only-binary=:all:, so a release without one fails
+# the build by name instead of compiling from source.
+lxml>=6.2.1
 
 # Observability & Monitoring (Phase 1 Production Foundation)
 prometheus-client

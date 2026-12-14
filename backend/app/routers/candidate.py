@@ -170,12 +170,8 @@ async def google_login(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
-    except Exception as exc:
-        logger.exception("Unexpected failure in POST /candidate/auth/google")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Google sign-in failed unexpectedly. Please try again.",
-        ) from exc
+    # Anything else reaches the app-wide handler (generic 500 + request id,
+    # the real error in the admin error log).
 
 
 @router.post("/auth/verify-email", response_model=CandidateAuthResult)
