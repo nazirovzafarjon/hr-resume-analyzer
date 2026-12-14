@@ -154,17 +154,22 @@ class ExportService:
         return result
 
     def _apply_job_filter(self, stmt: Any, filters: ExportFilters, model: Any) -> Any:
-        """Apply job-based filters to a query.
-        
+        """Apply the job and company filters to an application or interview query.
+
+        Both callers already join ``Application`` and ``Job`` (the owner
+        filter needs ``Job.owner_id``), so this only adds conditions. Joining
+        them again made PostgreSQL reject every interview export filtered by
+        job or company ("table specified more than once", a 500).
+
         Args:
-            stmt: SQLAlchemy select statement
+            stmt: SQLAlchemy select over ``Application`` or ``Interview`` that
+                already joins ``Application`` and ``Job``
             filters: Export filters
-            model: Model class (Application or Interview)
-            
+            model: Model class (Application or Interview); kept for callers
+
         Returns:
             Modified statement
         """
-        # Determine job_id to filter by
         job_id = None
         if filters.use_latest_job:
             job_id = self._get_latest_job_id()
@@ -174,24 +179,10 @@ class ExportService:
         elif filters.job_id:
             job_id = filters.job_id
 
-        # Apply job filter if specified
         if job_id:
-            if model == Application:
-                stmt = stmt.where(Application.job_id == job_id)
-            elif model == Interview:
-                stmt = stmt.join(Application, Interview.candidate_id == Application.id)
-                stmt = stmt.where(Application.job_id == job_id)
-
-        # Apply company filter (via job)
+            stmt = stmt.where(Application.job_id == job_id)
         if filters.company:
-            if model == Application:
-                stmt = stmt.where(Job.company_name == filters.company)
-            elif model == Interview:
-                if job_id is None:  # Only join if not already joined
-                    stmt = stmt.join(Application, Interview.candidate_id == Application.id)
-                stmt = stmt.join(Job, Application.job_id == Job.id)
-                stmt = stmt.where(Job.company_name == filters.company)
-
+            stmt = stmt.where(Job.company_name == filters.company)
         return stmt
 
     def _apply_date_filter(self, stmt: Any, filters: ExportFilters, date_column: Any) -> Any:
