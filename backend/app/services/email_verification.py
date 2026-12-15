@@ -29,6 +29,8 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.security import hash_password, verify_password
 from app.crud import email_verification as verification_crud
+from app.crud.query_utils import take_attempt
+from app.models.email_verification import EmailVerification
 from app.models.user import User
 from app.services.email import EmailDeliveryResult, send_verification_code_email
 
@@ -132,17 +134,16 @@ def verify_code(db: Session, user: User, code: str) -> None:
         verification_crud.save(db, record, {"used_at": now})
         raise InvalidVerificationCode()
 
-    if record.attempts >= settings.EMAIL_VERIFICATION_MAX_ATTEMPTS:
+    # Counted before the code is checked, so parallel guesses cannot share one attempt.
+    if not take_attempt(db, EmailVerification, record.id, settings.EMAIL_VERIFICATION_MAX_ATTEMPTS):
         verification_crud.save(db, record, {"used_at": now})
         raise InvalidVerificationCode()
+    db.refresh(record)
 
     if not verify_password(code, record.code_hash):
-        attempts = record.attempts + 1
-        changes: dict = {"attempts": attempts}
-        if attempts >= settings.EMAIL_VERIFICATION_MAX_ATTEMPTS:
+        if record.attempts >= settings.EMAIL_VERIFICATION_MAX_ATTEMPTS:
             # Exhausted: burn the code so guessing must start over.
-            changes["used_at"] = now
-        verification_crud.save(db, record, changes)
+            verification_crud.save(db, record, {"used_at": now})
         raise InvalidVerificationCode()
 
     # Correct code: single use.

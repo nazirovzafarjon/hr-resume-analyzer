@@ -36,7 +36,8 @@ def _candidate(client, email="jane@example.com"):
     assert response.status_code == 201, response.text
     body = response.json()
     token = create_candidate_email_verification_token(body["candidate"]["id"])
-    client.post("/api/candidate/auth/verify-email", json={"token": token})
+    key = body["registration_key"]
+    client.post("/api/candidate/auth/verify-email", json={"token": token, "registration_key": key})
     return {
         "id": body["candidate"]["id"],
         "headers": {"Authorization": f"Bearer {body['access_token']}"},

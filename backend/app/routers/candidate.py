@@ -68,8 +68,10 @@ from app.services import candidate_portal
 from app.services import login_throttle
 from app.services import email_change
 from app.services import profile as profile_service
+from app.services import registration_proof
 from app.services import reset_request_throttle
 from app.services import resume_file as resume_file_service
+from app.services import signup_throttle
 from app.services.google_auth import GoogleAuthError
 
 logger = logging.getLogger(__name__)
@@ -94,7 +96,14 @@ def _profile(candidate: CandidateAccount, db: Session | None = None) -> Candidat
 
 
 def _auth_result(candidate: CandidateAccount, tokens: CandidateTokens) -> CandidateAuthResult:
-    return CandidateAuthResult(**tokens.model_dump(), candidate=_profile(candidate))
+    key = None
+    if not candidate.is_email_verified:
+        key = registration_proof.registration_key(
+            registration_proof.CANDIDATE, candidate.id, candidate.hashed_password
+        )
+    return CandidateAuthResult(
+        **tokens.model_dump(), candidate=_profile(candidate), registration_key=key
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -103,8 +112,22 @@ def _auth_result(candidate: CandidateAccount, tokens: CandidateTokens) -> Candid
 
 
 @router.post("/auth/register", response_model=CandidateAuthResult, status_code=status.HTTP_201_CREATED)
-def register(payload: CandidateRegisterRequest, db: Session = Depends(get_db)) -> CandidateAuthResult:
-    """Create a candidate account and sign it in."""
+def register(
+    payload: CandidateRegisterRequest, request: Request, db: Session = Depends(get_db)
+) -> CandidateAuthResult:
+    """Create a candidate account and sign it in (429 for too many sign-ups)."""
+    try:
+        signup_throttle.check_signup(
+            signup_throttle.CANDIDATE,
+            str(payload.email),
+            request.client.host if request.client else None,
+        )
+    except signup_throttle.SignupThrottledError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.message,
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
     try:
         candidate = candidate_auth.register(
             db,
@@ -176,9 +199,18 @@ async def google_login(
 
 @router.post("/auth/verify-email", response_model=CandidateAuthResult)
 def verify_email(payload: VerifyEmailTokenRequest, db: Session = Depends(get_db)) -> CandidateAuthResult:
-    """Confirm a candidate email from the verification link and sign them in."""
+    """Confirm a candidate email from the verification link and sign them in.
+
+    409 ``PASSWORD_REQUIRED`` outside the browser that registered: repeat with
+    a ``password``, which becomes the account's password.
+    """
     try:
-        candidate = candidate_auth.verify_email(db, payload.token)
+        candidate = candidate_auth.verify_email(
+            db,
+            payload.token,
+            registration_key=payload.registration_key,
+            password=payload.password,
+        )
     except candidate_auth.CandidateAuthError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return _auth_result(candidate, candidate_auth.issue_tokens(candidate))

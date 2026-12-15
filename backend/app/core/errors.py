@@ -1,6 +1,6 @@
 """Application-wide, machine-readable error signals.
 
-Currently a single case: an authenticated account whose email is not verified
+First case: an authenticated account whose email is not verified
 trying to use its HR or Candidate panel. The guards raise
 :class:`EmailVerificationRequiredError` and ``app.main`` renders it as::
 
@@ -10,6 +10,15 @@ trying to use its HR or Candidate panel. The guards raise
 
 The ``code`` lets the frontend show the "verify your email" UI instead of a
 generic "Forbidden" message.
+
+Second case: an email confirmed outside the browser that registered, without a
+password (see ``app.services.registration_proof``)::
+
+    HTTP 409
+    {"detail": "...", "code": "PASSWORD_REQUIRED"}
+
+The link or code stays valid; the frontend asks for a password and repeats the
+request with it.
 """
 
 from __future__ import annotations
@@ -27,3 +36,18 @@ class EmailVerificationRequiredError(Exception):
 
     def __init__(self, message: str | None = None) -> None:
         super().__init__(message or EMAIL_VERIFICATION_REQUIRED_MESSAGE)
+
+
+#: Machine-readable code returned with the 409 (see module docstring).
+PASSWORD_REQUIRED = "PASSWORD_REQUIRED"
+
+PASSWORD_REQUIRED_MESSAGE = "Enter a password for your account to finish confirming your email."
+
+
+class PasswordRequiredError(Exception):
+    """The address is proven, but not who chose the account's password (-> 409)."""
+
+    code = PASSWORD_REQUIRED
+
+    def __init__(self) -> None:
+        super().__init__(PASSWORD_REQUIRED_MESSAGE)

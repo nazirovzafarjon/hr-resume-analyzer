@@ -65,7 +65,10 @@ def candidate(client):
     candidate_id = response.json()["candidate"]["id"]
     client.post(
         "/api/candidate/auth/verify-email",
-        json={"token": create_candidate_email_verification_token(candidate_id)},
+        json={
+            "token": create_candidate_email_verification_token(candidate_id),
+            "registration_key": response.json()["registration_key"],
+        },
     )
     return {"id": candidate_id}
 

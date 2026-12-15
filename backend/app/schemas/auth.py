@@ -92,6 +92,9 @@ class RegisterResponse(BaseModel):
     requires_verification: Literal[True] = True
     verification_email_sent: bool = True
     email_delivery_error: str | None = None
+    #: Sent back by this browser when the email is confirmed, so it need not ask
+    #: for the password again (app.services.registration_proof).
+    registration_key: str | None = None
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -151,6 +154,10 @@ class EmailVerificationRequest(BaseModel):
     token: str | None = Field(default=None, min_length=1)
     email: EmailStr | None = None
     code: str | None = Field(default=None, min_length=6, max_length=6, pattern=r"^\d{6}$")
+    #: From the sign-up response; without it ``password`` is needed (409 PASSWORD_REQUIRED).
+    registration_key: str | None = Field(default=None, max_length=128)
+    #: Becomes the account's password.
+    password: str | None = Field(default=None, min_length=8, max_length=72)
 
 
 class ResendVerificationRequest(BaseModel):
@@ -163,6 +170,10 @@ class VerifyEmailTokenRequest(BaseModel):
     """Candidate Portal verification link credential (``?token=...``)."""
 
     token: str = Field(min_length=1)
+    #: From the sign-up/sign-in response; without it ``password`` is needed (409 PASSWORD_REQUIRED).
+    registration_key: str | None = Field(default=None, max_length=128)
+    #: Becomes the account's password.
+    password: str | None = Field(default=None, min_length=8, max_length=72)
 
 
 class GoogleAuthRequest(BaseModel):

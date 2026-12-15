@@ -40,6 +40,7 @@ from app.core.token_registry import is_token_revoked, revoke_token
 from app.crud import candidate_account as candidate_crud
 from app.models.candidate_account import CandidateAccount
 from app.schemas.candidate import CandidateTokens
+from app.services import registration_proof
 from app.services.email import (
     build_reset_link,
     build_verify_email_link,
@@ -63,11 +64,17 @@ _resend_limiter = SlidingWindowLimiter(
     window_seconds=settings.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS,
     name="candidate-verify-resend",
 )
+_resend_hourly = SlidingWindowLimiter(
+    max_events=settings.EMAIL_VERIFICATION_MAX_PER_HOUR,
+    window_seconds=60 * 60,
+    name="candidate-verify-resend-hourly",
+)
 
 
 def reset_verification_throttle() -> None:
-    """Clear the resend cooldown (used by the test suite for isolation)."""
+    """Clear the resend limiters (used by the test suite for isolation)."""
     _resend_limiter.reset()
+    _resend_hourly.reset()
 
 
 class CandidateAuthError(ValueError):
@@ -167,10 +174,21 @@ def send_email_verification(db: Session, candidate: CandidateAccount) -> None:
     )
 
 
-def verify_email(db: Session, token: str) -> CandidateAccount:
+def verify_email(
+    db: Session,
+    token: str,
+    *,
+    registration_key: str | None = None,
+    password: str | None = None,
+) -> CandidateAccount:
     """Confirm a candidate account from the emailed verification token.
 
+    ``registration_key`` or ``password`` shows who chose the account's password
+    (see ``app.services.registration_proof``). A password other than the
+    registered one replaces it and ends every session of whoever registered.
+
     Raises:
+        PasswordRequiredError: neither came with the link; the link stays valid.
         CandidateAuthError: invalid/expired/superseded/used token, or gone /
             deactivated account.
     """
@@ -200,6 +218,25 @@ def verify_email(db: Session, token: str) -> CandidateAccount:
                 "This verification link has been replaced by a newer one."
             )
 
+    if not candidate.is_email_verified:
+        hashed = registration_proof.confirmed_password_hash(
+            registration_proof.CANDIDATE,
+            candidate.id,
+            candidate.hashed_password,
+            key=registration_key,
+            password=password,
+        )
+        if hashed != candidate.hashed_password:
+            candidate_crud.update(
+                db,
+                candidate,
+                {"hashed_password": hashed, "password_changed_at": _revocation_cutoff()},
+            )
+            logger.warning(
+                "Candidate email confirmed with another password: id=%s, old sessions ended",
+                candidate.id,
+            )
+
     candidate_crud.update(
         db, candidate, {"is_email_verified": True, "email_verification_issued_at": None}
     )
@@ -214,7 +251,7 @@ def resend_verification_email(db: Session, email: str) -> None:
     Silent about account existence/verification state; throttled per address.
     """
     key = email.strip().lower()
-    if not _resend_limiter.check(key):
+    if not _resend_limiter.check(key) or not _resend_hourly.check(key):
         raise ResendThrottledError()
 
     candidate = candidate_crud.get_by_email(db, email)

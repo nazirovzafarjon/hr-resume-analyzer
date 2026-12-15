@@ -76,7 +76,10 @@ def test_verified_candidate_keeps_password_when_linking_google(client, monkeypat
     ).json()
     client.post(
         "/api/candidate/auth/verify-email",
-        json={"token": create_candidate_email_verification_token(created["candidate"]["id"])},
+        json={
+            "token": create_candidate_email_verification_token(created["candidate"]["id"]),
+            "registration_key": created["registration_key"],
+        },
     )
     _google(monkeypatch, candidate_auth, "owner@example.com")
     assert client.post("/api/candidate/auth/google", json={"code": "c"}).status_code == 200
@@ -95,7 +98,10 @@ def test_candidate_email_change_needs_the_code(client):
     ).json()
     client.post(
         "/api/candidate/auth/verify-email",
-        json={"token": create_candidate_email_verification_token(created["candidate"]["id"])},
+        json={
+            "token": create_candidate_email_verification_token(created["candidate"]["id"]),
+            "registration_key": created["registration_key"],
+        },
     )
     headers = _bearer(
         client.post("/api/candidate/auth/login", json={"email": "me@example.com", "password": CANDIDATE_PASSWORD}).json()[

@@ -32,6 +32,8 @@ New HR and candidate registrations undergo two-phase verification:
 2. A 6-digit OTP code and a secure verification link are dispatched via Resend.
 3. Verification (`POST /api/auth/verify-email`) verifies the hash, moves the user into `users`, marks `is_email_verified = True`, and issues session tokens.
 4. Resend requests enforce cooldowns (`EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS = 60s`) and hourly limits (`EMAIL_VERIFICATION_MAX_PER_HOUR = 5`).
+5. **Whose password it is** (`app/services/registration_proof.py`): the link or code proves the address, not who started the sign-up. Confirming also needs the `registration_key` the sign-up returned (kept by that browser) or a `password`, which becomes the account's password. Without either the API answers **409 `PASSWORD_REQUIRED`** and consumes nothing. So a stranger who signs up with someone's address never ends up knowing the password of the confirmed account; for candidates their sessions end too.
+6. **Pace** (`app/services/signup_throttle.py`, per hour): 5 sign-ups per address, 20 per client; 10 wrong codes per address, 30 per client, counted across new codes. A code's 5 attempts are counted in one atomic UPDATE, so parallel guesses cannot exceed them. Wrong codes never block the emailed link.
 
 ### Sign-in Brute-Force Protection & Rate Limits
 - **Account lockout**: `LOGIN_MAX_FAILURES_PER_ACCOUNT` (5) wrong passwords for one email within `LOGIN_FAILURE_WINDOW_SECONDS` (15 min) lock that email on `POST /api/auth/login` and `POST /api/candidate/auth/login` (HR and candidate accounts are counted separately). Unknown emails are locked exactly like real ones, so the answer never reveals whether an account exists; the email is kept only as a SHA-256 hash.

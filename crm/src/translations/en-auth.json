@@ -108,6 +108,7 @@
     "confirmItsMeButton": "It's me — Complete Registration",
     "verificationLinkSent": "We've sent a verification link to {email}. Please check your inbox and click the verification link to confirm that it's you and activate your account.",
     "verificationLinkNotSent": "We couldn't send a verification link to {email} yet. Use Resend Code below to request it again.",
+    "confirmPasswordNeeded": "We don't recognize this browser from the sign-up. Choose a password for your account: it replaces the one entered at sign-up.",
     "confirmLinkScannerNotice": "To protect your security against automated link scanners, click the confirmation button below to complete creating your account.",
     "footerNote": "All rights reserved.",
     "passwordMinLength": "Password must be at least {min} characters.",

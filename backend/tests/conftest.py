@@ -306,7 +306,11 @@ def verify_registered_user(client, response, email):
         db.close()
     verify_res = client.post(
         "/api/auth/verify-email",
-        json={"email": email, "code": TEST_VERIFICATION_CODE},
+        json={
+            "email": email,
+            "code": TEST_VERIFICATION_CODE,
+            "registration_key": response.json().get("registration_key"),
+        },
     )
     if verify_res.status_code == 200:
         verify_res.status_code = 201

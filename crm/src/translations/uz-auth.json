@@ -108,6 +108,7 @@
     "confirmItsMeButton": "Bu menman — ro'yxatdan o'tishni yakunlash",
     "verificationLinkSent": "Tasdiqlash havolasini {email} manziliga yubordik. Pochta qutingizni tekshiring va bu siz ekanligingizni tasdiqlab, hisobingizni faollashtirish uchun havolani bosing.",
     "verificationLinkNotSent": "Tasdiqlash havolasini {email} manziliga hali yubora olmadik. Uni qayta so'rash uchun quyidagi «Kodni qayta yuborish» tugmasini bosing.",
+    "confirmPasswordNeeded": "Ro'yxatdan o'tish boshqa brauzerda boshlangan. Akkauntingiz uchun parol kiriting: u ro'yxatdan o'tishda yozilgan parol o'rnini bosadi.",
     "confirmLinkScannerNotice": "Hisobingizni yaratishni yakunlash uchun quyidagi tasdiqlash tugmasini bosing. Bu qadam sizni havolalarni avtomatik ochadigan skanerlardan himoya qiladi.",
     "footerNote": "Barcha huquqlar himoyalangan.",
     "passwordMinLength": "Parol kamida {min} ta belgidan iborat bo'lishi kerak.",

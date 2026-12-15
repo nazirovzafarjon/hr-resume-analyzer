@@ -5,6 +5,11 @@
  * (`session: "candidate"`): separate tokens, refresh endpoint and sign-out
  * event from the HR workspace.
  */
+import {
+  forgetRegistrationKey,
+  getRegistrationKey,
+  rememberRegistrationKey,
+} from "../auth/registrationKey";
 import { apiRequest } from "./apiClient";
 import type {
   CandidateApplicationDetail,
@@ -18,17 +23,30 @@ import type {
 
 const candidate = { auth: true, session: "candidate" } as const;
 
-export function registerCandidate(payload: {
+export async function registerCandidate(payload: {
   email: string;
   full_name: string;
   password: string;
   phone?: string | null;
 }): Promise<CandidateAuthResult> {
-  return apiRequest("/candidate/auth/register", { method: "POST", body: payload });
+  const result = await apiRequest<CandidateAuthResult>("/candidate/auth/register", {
+    method: "POST",
+    body: payload,
+  });
+  rememberRegistrationKey("candidate", result.registration_key);
+  return result;
 }
 
-export function loginCandidate(payload: { email: string; password: string }): Promise<CandidateAuthResult> {
-  return apiRequest("/candidate/auth/login", { method: "POST", body: payload });
+export async function loginCandidate(payload: {
+  email: string;
+  password: string;
+}): Promise<CandidateAuthResult> {
+  const result = await apiRequest<CandidateAuthResult>("/candidate/auth/login", {
+    method: "POST",
+    body: payload,
+  });
+  rememberRegistrationKey("candidate", result.registration_key);
+  return result;
 }
 
 export function loginCandidateWithGoogle(code: string, redirectUri?: string): Promise<CandidateAuthResult> {
@@ -47,9 +65,22 @@ export function refreshCandidateTokens(refreshToken?: string | null): Promise<Ca
   });
 }
 
-/** POST /api/candidate/auth/verify-email — confirm the candidate email. */
-export function verifyCandidateEmail(token: string): Promise<CandidateAuthResult> {
-  return apiRequest("/candidate/auth/verify-email", { method: "POST", body: { token } });
+/**
+ * POST /api/candidate/auth/verify-email — confirm the candidate email.
+ *
+ * ApiError(409, code PASSWORD_REQUIRED) means this browser did not start the
+ * sign-up: ask for a password and call again with it.
+ */
+export async function verifyCandidateEmail(
+  token: string,
+  password?: string,
+): Promise<CandidateAuthResult> {
+  const result = await apiRequest<CandidateAuthResult>("/candidate/auth/verify-email", {
+    method: "POST",
+    body: { token, password, registration_key: getRegistrationKey("candidate") },
+  });
+  forgetRegistrationKey("candidate");
+  return result;
 }
 
 /** POST /api/candidate/auth/resend-verification — email a fresh link (throttled). */

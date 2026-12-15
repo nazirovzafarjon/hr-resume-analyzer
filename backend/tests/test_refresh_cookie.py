@@ -128,7 +128,9 @@ class TestCandidateCookie:
         # The portal (logout included) needs a confirmed email.
         candidate_id = registered.json()["candidate"]["id"]
         token = create_candidate_email_verification_token(candidate_id)
-        assert client.post("/api/candidate/auth/verify-email", json={"token": token}).status_code == 200
+        key = registered.json()["registration_key"]
+        verified = client.post("/api/candidate/auth/verify-email", json={"token": token, "registration_key": key})
+        assert verified.status_code == 200
         login = client.post(
             "/api/candidate/auth/login",
             json={"email": self.EMAIL, "password": self.PASSWORD},

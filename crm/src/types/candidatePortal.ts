@@ -27,7 +27,11 @@ export type CandidateTokens = {
   token_type: string;
 };
 
-export type CandidateAuthResult = CandidateTokens & { candidate: CandidateProfile };
+export type CandidateAuthResult = CandidateTokens & {
+  candidate: CandidateProfile;
+  /** Only while the email is unconfirmed; see auth/registrationKey.ts. */
+  registration_key?: string | null;
+};
 
 export type CandidateStatus =
   | "submitted"

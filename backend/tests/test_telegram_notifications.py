@@ -50,7 +50,10 @@ def _register_candidate(client, email):
     body = response.json()
     client.post(
         "/api/candidate/auth/verify-email",
-        json={"token": create_candidate_email_verification_token(body["candidate"]["id"])},
+        json={
+            "token": create_candidate_email_verification_token(body["candidate"]["id"]),
+            "registration_key": body["registration_key"],
+        },
     )
     return body["candidate"]["id"]
 

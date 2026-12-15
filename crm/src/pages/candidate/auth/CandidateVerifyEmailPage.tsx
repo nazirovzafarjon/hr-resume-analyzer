@@ -23,8 +23,8 @@ export default function CandidateVerifyEmailPage() {
   const defaultEmail =
     (location.state as { email?: string } | null)?.email ?? "";
 
-  async function handleVerify(linkToken: string): Promise<string> {
-    const result = await verifyCandidateEmail(linkToken);
+  async function handleVerify(linkToken: string, password?: string): Promise<string> {
+    const result = await verifyCandidateEmail(linkToken, password);
     signIn(result, result.candidate);
     return CANDIDATE_HOME;
   }

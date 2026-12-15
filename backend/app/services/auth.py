@@ -15,11 +15,12 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.crud.query_utils import affected_rows
+from app.crud.query_utils import affected_rows, return_attempt, take_attempt
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.core.rate_limit import SlidingWindowLimiter
+from app.core.errors import PasswordRequiredError
 from app.core.roles import SessionRole, available_roles, token_role
 from app.crud import pending_registration as pending_crud
 from app.models.pending_registration import PendingRegistration
@@ -65,6 +66,7 @@ from app.services import account_reclaim
 from app.services import audit
 from app.services import email_verification as email_verification_service
 from app.services import platform_settings as platform_settings_service
+from app.services import registration_proof
 from app.services.audit import AuditAction, AuditContext, AuditResource
 from app.services.email import (
     EmailDeliveryResult,
@@ -270,7 +272,7 @@ def _claim_pending_registration(db: Session, pending_id: int, when: datetime) ->
     return affected_rows(result) == 1
 
 
-def _create_verified_user(db: Session, pending: PendingRegistration) -> User:
+def _create_verified_user(db: Session, pending: PendingRegistration, hashed_password: str) -> User:
     """Insert the permanent, verified user and commit the claimed pending row.
 
     The unique-email constraint is the last line of defence: if another path
@@ -280,7 +282,7 @@ def _create_verified_user(db: Session, pending: PendingRegistration) -> User:
     user = User(
         email=pending.email,
         full_name=pending.full_name,
-        hashed_password=pending.hashed_password,
+        hashed_password=hashed_password,
         is_email_verified=True,
         is_active=True,
     )
@@ -294,23 +296,59 @@ def _create_verified_user(db: Session, pending: PendingRegistration) -> User:
     return user
 
 
+def _complete_registration(
+    db: Session,
+    pending: PendingRegistration,
+    hashed_password: str,
+    method: str,
+    used_message: str,
+    context: AuditContext | None,
+) -> User:
+    """Turn a proven pending registration into a permanent user (once)."""
+    if get_user_by_email(db, pending.email) is not None:
+        pending_crud.mark_consumed(db, pending)
+        raise EmailAlreadyVerified()
+    if not _claim_pending_registration(db, pending.id, datetime.now(timezone.utc)):
+        db.rollback()
+        raise InvalidVerificationCode(used_message)
+    user = _create_verified_user(db, pending, hashed_password)
+    _mark_signed_in(db, user)
+    audit.record(
+        db,
+        AuditAction.REGISTER,
+        resource_type=AuditResource.USER,
+        resource_id=user.id,
+        actor=user,
+        details={"method": method},
+        context=context,
+    )
+    logger.info("User created and verified: %s (id=%s, method=%s)", user.email, user.id, method)
+    return user
+
+
 def verify_email(
     db: Session,
     token: str | None = None,
     email: str | None = None,
     code: str | None = None,
     audit_ctx: AuditContext | None = None,
+    *,
+    registration_key: str | None = None,
+    password: str | None = None,
 ) -> User:
     """Confirm an HR registration with either a verification link token or email+code.
 
     Atomically claims the pending registration, creates the permanent user in
     ``users`` with ``is_email_verified = True``, and returns the created user.
+    ``registration_key`` or ``password`` decides the account's password (see
+    ``app.services.registration_proof``).
 
     Raises:
+        PasswordRequiredError: Right credential, but neither the key of this
+            registration nor a password came with it. Nothing is consumed.
         InvalidVerificationCode: Bad, expired, already-used token/code or too many attempts.
         EmailAlreadyVerified: The email address is already verified in users.
     """
-    now = datetime.now(timezone.utc)
     # -------------------------------------------------------------------------
     # Case 1: Verification token from emailed link
     # -------------------------------------------------------------------------
@@ -323,31 +361,23 @@ def verify_email(
             raise InvalidVerificationCode("This verification link has already been used")
         if pending.is_expired:
             raise InvalidVerificationCode("This verification link has expired")
-        if pending.attempts >= settings.EMAIL_VERIFICATION_MAX_ATTEMPTS:
-            raise InvalidVerificationCode("Too many failed attempts. This link is no longer valid.")
-
-        existing = get_user_by_email(db, pending.email)
-        if existing is not None:
-            pending_crud.mark_consumed(db, pending)
-            raise EmailAlreadyVerified()
-
-        if not _claim_pending_registration(db, pending.id, now):
-            db.rollback()
-            raise InvalidVerificationCode("This verification link has already been used")
-
-        user = _create_verified_user(db, pending)
-        _mark_signed_in(db, user)
-        audit.record(
-            db,
-            AuditAction.REGISTER,
-            resource_type=AuditResource.USER,
-            resource_id=user.id,
-            actor=user,
-            details={"method": "verification_link"},
-            context=audit_ctx,
+        # Wrong *codes* do not block the link: its token cannot be guessed, and
+        # otherwise anyone could kill a stranger's link with five bad codes.
+        hashed = registration_proof.confirmed_password_hash(
+            registration_proof.HR,
+            pending.id,
+            pending.hashed_password,
+            key=registration_key,
+            password=password,
         )
-        logger.info("User created and verified via link token: %s (id=%s)", user.email, user.id)
-        return user
+        return _complete_registration(
+            db,
+            pending,
+            hashed,
+            "verification_link",
+            "This verification link has already been used",
+            audit_ctx,
+        )
 
     # -------------------------------------------------------------------------
     # Case 2: Verification code (+ email)
@@ -360,36 +390,36 @@ def verify_email(
                 raise InvalidVerificationCode("Verification code has already been used")
             if pending.is_expired:
                 raise InvalidVerificationCode("Verification code has expired")
-            if pending.attempts >= settings.EMAIL_VERIFICATION_MAX_ATTEMPTS:
+            # Counted before the code is checked, so parallel guesses cannot share one attempt.
+            if not take_attempt(
+                db, PendingRegistration, pending.id, settings.EMAIL_VERIFICATION_MAX_ATTEMPTS
+            ):
                 raise InvalidVerificationCode("Too many failed attempts. Please request a new code.")
+            db.refresh(pending)
 
             if not pending.code_hash or not verify_password(code, pending.code_hash):
-                pending.attempts += 1
-                db.commit()
                 raise InvalidVerificationCode()
 
-            existing = get_user_by_email(db, pending.email)
-            if existing is not None:
-                pending_crud.mark_consumed(db, pending)
-                raise EmailAlreadyVerified()
-
-            if not _claim_pending_registration(db, pending.id, now):
-                db.rollback()
-                raise InvalidVerificationCode("Verification code has already been used")
-
-            user = _create_verified_user(db, pending)
-            _mark_signed_in(db, user)
-            audit.record(
+            try:
+                hashed = registration_proof.confirmed_password_hash(
+                    registration_proof.HR,
+                    pending.id,
+                    pending.hashed_password,
+                    key=registration_key,
+                    password=password,
+                )
+            except PasswordRequiredError:
+                # The code was right: typing it again with a password must work.
+                return_attempt(db, PendingRegistration, pending.id)
+                raise
+            return _complete_registration(
                 db,
-                AuditAction.REGISTER,
-                resource_type=AuditResource.USER,
-                resource_id=user.id,
-                actor=user,
-                details={"method": "verification_code"},
-                context=audit_ctx,
+                pending,
+                hashed,
+                "verification_code",
+                "Verification code has already been used",
+                audit_ctx,
             )
-            logger.info("User created and verified via code: %s (id=%s)", user.email, user.id)
-            return user
 
         # Fallback for pre-existing unverified users in users table
         existing_user = get_user_by_email(db, norm_email)

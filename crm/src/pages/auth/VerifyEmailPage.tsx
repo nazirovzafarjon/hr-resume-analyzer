@@ -5,13 +5,14 @@ import AuthCard from "../../components/auth/AuthCard";
 import AuthInput from "../../components/auth/AuthInput";
 import AuthButton from "../../components/auth/AuthButton";
 import AuthMessage from "../../components/auth/AuthMessage";
+import ConfirmPasswordFields from "../../components/auth/ConfirmPasswordFields";
 import OtpInput from "../../components/auth/OtpInput";
 import PageMeta from "../../components/seo/PageMeta";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { resendVerification, verifyEmail } from "../../services/authService";
-import { ApiError, getErrorMessage } from "../../utils/apiError";
-import { isValidEmail } from "../../utils/validate";
+import { ApiError, getErrorMessage, isPasswordRequired } from "../../utils/apiError";
+import { PASSWORD_MIN_LENGTH, isValidEmail } from "../../utils/validate";
 
 /** Seconds the resend button stays disabled after a successful send. */
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -55,6 +56,10 @@ export default function VerifyEmailPage() {
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  // Set once the backend asks for it: this browser did not start the sign-up.
+  const [needsPassword, setNeedsPassword] = useState(false);
+  const [password, setPassword] = useState("");
+  const passwordMissing = needsPassword && password.length < PASSWORD_MIN_LENGTH;
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -65,13 +70,17 @@ export default function VerifyEmailPage() {
   }, [cooldown]);
 
   async function handleConfirmLink() {
-    if (!token) return;
+    if (!token || passwordMissing) return;
     setError(null);
     setVerifying(true);
     try {
-      const result = await verifyEmail({ token });
+      const result = await verifyEmail(needsPassword ? { token, password } : { token });
       navigate(completeSignIn(result), { replace: true });
     } catch (err) {
+      if (isPasswordRequired(err)) {
+        setNeedsPassword(true);
+        return;
+      }
       setError(
         err instanceof ApiError && err.status === 400
           ? err.message || t("auth.verificationLinkInvalid")
@@ -94,11 +103,18 @@ export default function VerifyEmailPage() {
       setError(t("auth.invalidCode"));
       return;
     }
+    if (passwordMissing) return;
     setVerifying(true);
     try {
-      const result = await verifyEmail(email.trim(), code);
+      const result = needsPassword
+        ? await verifyEmail({ email: email.trim(), code, password })
+        : await verifyEmail(email.trim(), code);
       navigate(completeSignIn(result), { replace: true });
     } catch (err) {
+      if (isPasswordRequired(err)) {
+        setNeedsPassword(true);
+        return;
+      }
       setError(
         err instanceof ApiError && err.status === 400
           ? err.message || t("auth.invalidCode")
@@ -143,16 +159,23 @@ export default function VerifyEmailPage() {
         >
           {errorText && <AuthMessage type="error">{errorText}</AuthMessage>}
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-md)", marginTop: "var(--space-md)" }}>
-            <p style={{ color: "var(--color-text-secondary)", lineHeight: 1.6, margin: 0 }}>
-              {t("auth.confirmLinkScannerNotice")}
-            </p>
+          <form
+            style={{ display: "flex", flexDirection: "column", gap: "var(--space-md)", marginTop: "var(--space-md)" }}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleConfirmLink();
+            }}
+            noValidate
+          >
+            {needsPassword ? (
+              <ConfirmPasswordFields value={password} onChange={setPassword} disabled={verifying} />
+            ) : (
+              <p style={{ color: "var(--color-text-secondary)", lineHeight: 1.6, margin: 0 }}>
+                {t("auth.confirmLinkScannerNotice")}
+              </p>
+            )}
 
-            <AuthButton
-              loading={verifying}
-              fullWidth
-              onClick={handleConfirmLink}
-            >
+            <AuthButton loading={verifying} fullWidth disabled={passwordMissing}>
               {verifying
                 ? t("common.loading")
                 : t("auth.confirmItsMeButton")}
@@ -163,7 +186,7 @@ export default function VerifyEmailPage() {
                 {t("auth.backToSignIn")}
               </Link>
             </p>
-          </div>
+          </form>
         </AuthCard>
       </AuthLayout>
     );
@@ -195,8 +218,11 @@ export default function VerifyEmailPage() {
             autoFocus
             label={t("auth.otpTitle")}
           />
+          {needsPassword && (
+            <ConfirmPasswordFields value={password} onChange={setPassword} disabled={verifying} />
+          )}
           <div style={{ marginTop: "var(--space-xs)" }}>
-            <AuthButton loading={verifying} fullWidth disabled={code.length !== CODE_LENGTH}>
+            <AuthButton loading={verifying} fullWidth disabled={code.length !== CODE_LENGTH || passwordMissing}>
               {t("auth.verifyEmailButton")}
             </AuthButton>
           </div>

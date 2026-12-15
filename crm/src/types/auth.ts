@@ -51,6 +51,8 @@ export type RegisterResponse = {
   message: string;
   email: string;
   requires_verification: true;
+  /** See auth/registrationKey.ts. */
+  registration_key?: string | null;
   verification_email_sent?: boolean;
   email_delivery_error?: string | null;
 };
