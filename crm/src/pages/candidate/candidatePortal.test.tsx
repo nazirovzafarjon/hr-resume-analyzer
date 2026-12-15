@@ -357,20 +357,37 @@ describe("Candidate profile", () => {
   it("asks for the code mailed to a new email before it is used", async () => {
     signedInCandidate();
     mocked.updateCandidateProfile.mockResolvedValue({ ...PROFILE, pending_email: "new@example.com" });
-    mocked.confirmCandidateEmailChange.mockResolvedValue({ ...PROFILE, email: "new@example.com", pending_email: null });
+    mocked.confirmCandidateEmailChange.mockResolvedValue({
+      ...PROFILE,
+      email: "new@example.com",
+      pending_email: null,
+      access_token: "fresh-access",
+      refresh_token: null,
+      token_type: "bearer",
+    });
     render(<CandidateProfilePage />, "/candidate/profile");
     const email = (await screen.findByDisplayValue("jane@example.com")) as HTMLInputElement;
     fireEvent.change(email, { target: { value: "new@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Password is required.")).toBeTruthy();
+    expect(mocked.updateCandidateProfile).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/Current password \(needed/), {
+      target: { value: "CandidatePass1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() =>
       expect(mocked.updateCandidateProfile).toHaveBeenCalledWith(
-        expect.objectContaining({ email: "new@example.com" }),
+        expect.objectContaining({ email: "new@example.com", current_password: "CandidatePass1" }),
       ),
     );
     const code = await screen.findByLabelText("Code from the email");
     fireEvent.change(code, { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm email" }));
     await waitFor(() => expect(mocked.confirmCandidateEmailChange).toHaveBeenCalledWith("123456"));
+    // Older sessions ended on the server: this device keeps the new pair.
+    await waitFor(() =>
+      expect(localStorage.getItem("resumeAnalyzer.candidate.accessToken")).toBe("fresh-access"),
+    );
   });
 
   it("hides the change-password form for a Google-only account", async () => {

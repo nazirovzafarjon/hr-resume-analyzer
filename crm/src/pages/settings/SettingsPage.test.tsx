@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import SettingsPage from "./SettingsPage";
-import { renderWithProviders } from "../../test/utils";
+import { fakeJwt, renderWithProviders } from "../../test/utils";
+import { getToken } from "../../auth/tokenStorage";
 import type { UserProfile } from "../../types/user";
 
 vi.mock("../../services/settingsService", () => ({
@@ -10,6 +11,8 @@ vi.mock("../../services/settingsService", () => ({
   uploadProfileImage: vi.fn(),
   removeProfileImage: vi.fn(),
   changePassword: vi.fn(),
+  confirmEmailChange: vi.fn(),
+  cancelEmailChange: vi.fn(),
   profileImageUrl: (path: string | null) => path,
   getAIUsage: vi.fn(() => Promise.reject(new Error("offline"))),
 }));
@@ -77,5 +80,71 @@ describe("SettingsPage: profile card feedback", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(cardBanners(container)).toEqual(["Profile picture removed"]));
+  });
+});
+
+describe("SettingsPage: changing the email", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(settingsService.getCurrentUser).mockResolvedValue(profile);
+  });
+
+  it("asks for the current password and sends it with the new email", async () => {
+    vi.mocked(settingsService.updateProfile).mockResolvedValue({
+      ...profile,
+      pending_email: "new@example.com",
+    });
+    renderWithProviders(<SettingsPage />, { path: "/settings" });
+    const email = await screen.findByLabelText(/^Email/);
+    expect(screen.queryByLabelText(/Current password \(needed/)).toBeNull();
+
+    fireEvent.change(email, { target: { value: "new@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save changes/i }));
+    expect(await screen.findByText("Password is required.")).toBeTruthy();
+    expect(settingsService.updateProfile).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/Current password \(needed/), {
+      target: { value: "StrongPass123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save changes/i }));
+    await waitFor(() =>
+      expect(settingsService.updateProfile).toHaveBeenCalledWith({
+        full_name: "Green",
+        email: "new@example.com",
+        current_password: "StrongPass123",
+      }),
+    );
+  });
+
+  it("keeps this device signed in with the pair the confirmation returns", async () => {
+    const access = fakeJwt({ role: "user", email_verified: true });
+    vi.mocked(settingsService.getCurrentUser).mockResolvedValue({
+      ...profile,
+      pending_email: "new@example.com",
+    });
+    vi.mocked(settingsService.confirmEmailChange).mockResolvedValue({
+      ...profile,
+      email: "new@example.com",
+      pending_email: null,
+      access_token: access,
+      refresh_token: null,
+      token_type: "bearer",
+      active_role: "user",
+    });
+    renderWithProviders(<SettingsPage />, { path: "/settings" });
+    fireEvent.change(await screen.findByLabelText("Code from the email"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm email" }));
+    await waitFor(() => expect(getToken()).toBe(access));
+  });
+
+  it("tells a Google-only account to add a password first", async () => {
+    vi.mocked(settingsService.getCurrentUser).mockResolvedValue({ ...profile, has_password: false });
+    renderWithProviders(<SettingsPage />, { path: "/settings" });
+    fireEvent.change(await screen.findByLabelText(/^Email/), {
+      target: { value: "new@example.com" },
+    });
+    expect(screen.getByText(/has no password yet/)).toBeTruthy();
   });
 });

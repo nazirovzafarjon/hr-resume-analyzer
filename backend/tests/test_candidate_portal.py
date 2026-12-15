@@ -351,7 +351,11 @@ class TestCandidateAccounts:
             headers=candidate["headers"],
         )
         assert updated.status_code == 200 and updated.json()["phone"] == "+998 90 000 00 00"
-        clash = client.patch("/api/candidate/profile", json={"email": "taken@example.com"}, headers=candidate["headers"])
+        clash = client.patch(
+            "/api/candidate/profile",
+            json={"email": "taken@example.com", "current_password": "CandidatePass1"},
+            headers=candidate["headers"],
+        )
         assert clash.status_code == 409
 
         wrong = client.patch(

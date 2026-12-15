@@ -9,8 +9,9 @@ Defense in depth:
 3. **Syntax** — rejects embedded credentials (``user:pass@host``), fragments,
    malformed hosts / empty hosts, and any query string.
 4. **DNS** — resolves *every* returned address (IPv4 and IPv6) and rejects the
-   URL if **any** of them is loopback / private / link-local / multicast /
-   reserved / unspecified / cloud-metadata.
+   URL if **any** of them is not a public address: loopback / private /
+   shared (CGNAT ``100.64.0.0/10``) / link-local / multicast / reserved /
+   unspecified / cloud-metadata.
 5. **Redirects** — callers must disable ``follow_redirects`` so a provider
    cannot bounce the key-bearing request to an internal address at connection
    time.
@@ -53,7 +54,13 @@ class UnsafeURLError(ValueError):
 
 
 def _ip_is_blocked(addr: str) -> bool:
-    """True for loopback, private, link-local, multicast, reserved, unspecified."""
+    """True for every address that is not plainly public.
+
+    ``is_private`` alone misses the shared range 100.64.0.0/10 (carrier NAT,
+    VPNs such as Tailscale, and Alibaba Cloud's metadata at 100.100.100.200);
+    ``is_global`` is false for it. The other checks stay because a few ranges
+    (multicast, NAT64) count as global.
+    """
 
     def _check(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
         if ip in _BLOCKED_METADATA_IPS:
@@ -62,7 +69,8 @@ def _ip_is_blocked(addr: str) -> bool:
         if mapped and _check(mapped):
             return True
         return (
-            ip.is_loopback
+            not ip.is_global
+            or ip.is_loopback
             or ip.is_private
             or ip.is_link_local
             or ip.is_multicast
@@ -85,7 +93,7 @@ def _resolve_host(hostname: str) -> list[str]:
         infos = socket.getaddrinfo(
             hostname, None, proto=socket.IPPROTO_TCP
         )
-    except socket.gaierror as exc:
+    except (socket.gaierror, UnicodeError) as exc:  # UnicodeError: an over-long label
         raise UnsafeURLError(
             "Could not resolve the provider base URL host."
         ) from exc
@@ -120,10 +128,14 @@ def validate_base_url(raw_url: str, *, for_save: bool = False) -> str:
     if not url:
         raise UnsafeURLError("A base URL is required for the Generic provider.")
 
-    parts = urlsplit(url)
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+        port = parts.port
+    except ValueError as exc:
+        # An unclosed IPv6 bracket, a port outside 0-65535, ...
+        raise UnsafeURLError("Base URL is not a valid URL.") from exc
     scheme = (parts.scheme or "").lower()
-    host = parts.hostname
-    port = parts.port
 
     if scheme not in ("http", "https"):
         raise UnsafeURLError("Base URL must use http or https.")

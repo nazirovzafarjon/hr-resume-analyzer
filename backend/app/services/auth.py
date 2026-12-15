@@ -64,6 +64,7 @@ from app.schemas.auth import (
 from app.schemas.user import UserCreate
 from app.services import account_reclaim
 from app.services import audit
+from app.services import current_password as current_password_service
 from app.services import email_verification as email_verification_service
 from app.services import platform_settings as platform_settings_service
 from app.services import registration_proof
@@ -843,15 +844,22 @@ def deliver_reset_email(email: str, token: str) -> None:
 def resolve_reset_token(db: Session, token: str) -> User:
     """Return the active user a reset/skip-reset token belongs to.
 
+    A link works once, and never after the account's sessions were ended (a
+    later password or email change).
+
     Raises:
-        ValueError: If the token is invalid/expired, the account was deleted,
-            or the account is deactivated.
+        ValueError: If the token is invalid/expired/used, the account was
+            deleted, or the account is deactivated.
     """
     try:
         payload = decode_reset_token(token)
         user_id = int(payload["sub"])
     except (InvalidTokenError, KeyError, TypeError, ValueError) as exc:
         raise ValueError("Invalid or expired reset token") from exc
+    if is_token_revoked(token_id(payload), db=db) or is_session_revoked(
+        user_id, token_issued_at(payload), db=db
+    ):
+        raise ValueError("Invalid or expired reset token")
 
     user = get_user_by_id(db, user_id)
     if user is None:
@@ -859,6 +867,12 @@ def resolve_reset_token(db: Session, token: str) -> User:
     if not user.is_active:
         raise ValueError("This account has been deactivated.")
     return user
+
+
+def _consume_reset_token(db: Session, token: str) -> None:
+    """Make an accepted reset link single-use."""
+    payload = decode_reset_token(token)
+    revoke_token(token_id(payload), expires_at=token_expires_at(payload), db=db)
 
 
 def change_password(
@@ -881,11 +895,11 @@ def change_password(
     Raises:
         ValueError: If the account has no local password (Google-only), or the
             current password is incorrect.
+        CurrentPasswordError: Wrong password, or too many wrong ones (429).
     """
     if user.hashed_password is None:
         raise ValueError("This account does not have a password to change.")
-    if not verify_password(current_password, user.hashed_password):
-        raise ValueError("Current password is incorrect")
+    current_password_service.require(user, current_password)
 
     user.hashed_password = hash_password(new_password)
     db.commit()
@@ -919,6 +933,7 @@ def reset_password(
         ValueError: If the token is invalid/expired or the user no longer exists.
     """
     user = resolve_reset_token(db, token)
+    _consume_reset_token(db, token)
 
     user.hashed_password = hash_password(new_password)
     db.commit()
@@ -951,6 +966,7 @@ def skip_reset(db: Session, token: str, context: AuditContext | None = None) -> 
         ValueError: If the token is invalid/expired or the user no longer exists.
     """
     user = resolve_reset_token(db, token)
+    _consume_reset_token(db, token)
     logger.info("Password reset skipped for %s (id=%s)", user.email, user.id)
     record_sign_in(db, user, "reset_link", context)
     return begin_session(user)

@@ -41,9 +41,14 @@ export function updateProfile(input: ProfileUpdateInput): Promise<UserProfile> {
   });
 }
 
-/** POST /api/auth/me/email/confirm — switch to the pending email with its code. */
-export function confirmEmailChange(code: string): Promise<UserProfile> {
-  return apiRequest<UserProfile>("/auth/me/email/confirm", { method: "POST", body: { code }, auth: true });
+/**
+ * POST /api/auth/me/email/confirm — switch to the pending email with its code.
+ *
+ * Every older session ends; the answer also carries a fresh pair the caller
+ * must store (see `AuthContext.signIn`) to stay signed in.
+ */
+export function confirmEmailChange(code: string): Promise<UserProfile & AuthResponse> {
+  return apiRequest<UserProfile & AuthResponse>("/auth/me/email/confirm", { method: "POST", body: { code }, auth: true });
 }
 
 /** DELETE /api/auth/me/email/pending — forget a pending email change. */

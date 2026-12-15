@@ -40,6 +40,7 @@ from app.core.token_registry import is_token_revoked, revoke_token
 from app.crud import candidate_account as candidate_crud
 from app.models.candidate_account import CandidateAccount
 from app.schemas.candidate import CandidateTokens
+from app.services import current_password as current_password_service
 from app.services import registration_proof
 from app.services.email import (
     build_reset_link,
@@ -390,8 +391,7 @@ def change_password(
         # Google-only account: it has no password to re-authenticate against.
         # Guard here so bcrypt is never called with a NULL hash (-> 500).
         raise CandidateAuthError("This account does not have a password to change.")
-    if not verify_password(current_password, candidate.hashed_password):
-        raise CandidateAuthError("Current password is incorrect")
+    current_password_service.require(candidate, current_password)
     cutoff = _set_password(db, candidate, new_password)
     logger.info("Candidate password changed (id=%s)", candidate.id)
     return issue_tokens(candidate, issued_at=cutoff)

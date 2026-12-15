@@ -49,6 +49,7 @@ from app.schemas.candidate import (
     CandidateApplicationSummary,
     CandidateAuthResult,
     CandidateDashboard,
+    CandidateEmailChanged,
     CandidateForgotPasswordRequest,
     CandidateInterview,
     CandidateLoginRequest,
@@ -66,6 +67,8 @@ from app.services import candidate_auth
 from app.services import candidate_notifications
 from app.services import candidate_portal
 from app.services import login_throttle
+from app.services import current_password
+from app.services import email as email_service
 from app.services import email_change
 from app.services import profile as profile_service
 from app.services import registration_proof
@@ -335,18 +338,20 @@ def update_profile(
 
     A new email is not applied here: a 6-digit code goes to it and the
     response shows it as ``pending_email`` until
-    ``POST /profile/email/confirm`` (409 when the email belongs to another
+    ``POST /profile/email/confirm``. It needs ``current_password`` (400 when
+    missing or wrong; 409 when the email belongs to another
     candidate, 429 when asked too often, 503 when the code cannot be sent).
     """
     changes = payload.model_dump(exclude_unset=True)
     if changes.get("full_name") is None:
         changes.pop("full_name", None)
     new_email = changes.pop("email", None)
+    password = changes.pop("current_password", None)
     if changes:
         candidate = candidate_crud.update(db, candidate, changes)
     if new_email is not None:
         try:
-            email_change.request_change(db, candidate, str(new_email))
+            email_change.request_change(db, candidate, str(new_email), password)
         except email_change.EmailChangeError as exc:
             if exc.message == email_change.EMAIL_TAKEN_MESSAGE:
                 raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=exc.message) from exc
@@ -354,18 +359,26 @@ def update_profile(
     return _profile(candidate, db)
 
 
-@router.post("/profile/email/confirm", response_model=CandidateProfile)
+@router.post("/profile/email/confirm", response_model=CandidateEmailChanged)
 def confirm_email_change(
     payload: EmailChangeConfirm,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     candidate: CandidateAccount = Depends(get_current_candidate),
-) -> CandidateProfile:
-    """Switch to the pending email with the code mailed to it (400 when wrong or expired)."""
+) -> CandidateEmailChanged:
+    """Switch to the pending email with the code mailed to it (400 when wrong or expired).
+
+    Every older session ends; the response carries a fresh one for this
+    device. The previous address is told about the change.
+    """
+    old_email = candidate.email
     try:
-        candidate = email_change.confirm_change(db, candidate, payload.code)
+        candidate, cutoff = email_change.confirm_change(db, candidate, payload.code)
     except email_change.EmailChangeError as exc:
         raise _email_change_http_error(exc) from exc
-    return _profile(candidate, db)
+    background_tasks.add_task(email_service.send_email_changed_notice, old_email, candidate.email)
+    tokens = candidate_auth.issue_tokens(candidate, issued_at=cutoff)
+    return CandidateEmailChanged(**_profile(candidate, db).model_dump(), **tokens.model_dump())
 
 
 @router.delete("/profile/email/pending", response_model=CandidateProfile)
@@ -386,6 +399,9 @@ def change_password(
     """Change the password; other sessions are signed out, this one gets a fresh pair."""
     try:
         return candidate_auth.change_password(db, candidate, payload.current_password, payload.new_password)
+    except current_password.CurrentPasswordError as exc:
+        headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+        raise HTTPException(status_code=exc.status_code, detail=exc.message, headers=headers) from exc
     except candidate_auth.CandidateAuthError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 

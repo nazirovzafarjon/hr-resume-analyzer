@@ -119,6 +119,15 @@ class TestResetIssuesASession:
         )
         assert client.get("/api/jobs", headers=user["headers"]).status_code == 401
 
+    def test_reset_link_works_once(self, client, user):
+        for url in ("/api/auth/reset-password", "/api/auth/skip-reset"):
+            token = create_password_reset_token(user["id"])
+            body = {"token": token, "new_password": "BrandNewPassword123"}
+            assert client.post(url, json=body).status_code in (200, 400)
+            replay = client.post("/api/auth/reset-password", json={**body, "new_password": "ThiefPassword123"})
+            assert replay.status_code == 400
+            assert client.post("/api/auth/verify-reset-token", json={"token": token}).status_code == 400
+
     def test_reset_rejects_deactivated_account(self, client, db_session):
         _register(client)
         account = get_user_by_email(db_session, EMAIL)

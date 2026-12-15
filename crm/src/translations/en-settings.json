@@ -82,6 +82,8 @@
     "emailChange": {
       "title": "Confirm your new email",
       "codeSent": "We sent a 6-digit code to {email}. Enter it to switch your account email; until then your current email stays.",
+      "currentPassword": "Current password (needed to change the email)",
+      "needsPassword": "Your account signs in with Google and has no password yet. To change the email, first set a password with \"Forgot password\" on the sign-in page.",
       "codeLabel": "Code from the email",
       "codeInvalid": "Enter the 6-digit code from the email.",
       "confirm": "Confirm email",

@@ -39,6 +39,7 @@ from app.schemas.auth import (
 from app.schemas.user import (
     ChangePasswordRequest,
     EmailChangeConfirm,
+    EmailChangedResponse,
     UserProfileResponse,
     UserProfileUpdate,
 )
@@ -54,6 +55,8 @@ from app.services import auth as auth_service
 from app.services import audit
 from app.services import email_verification as email_verification_service
 from app.services import login_throttle
+from app.services import current_password
+from app.services import email as email_service
 from app.services import email_change
 from app.services import profile as profile_service
 from app.services import registration_proof
@@ -529,6 +532,11 @@ def _email_change_http_error(exc: email_change.EmailChangeError) -> HTTPExceptio
     return HTTPException(status_code=exc.status_code, detail=exc.message, headers=headers)
 
 
+def _current_password_http_error(exc: current_password.CurrentPasswordError) -> HTTPException:
+    headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+    return HTTPException(status_code=exc.status_code, detail=exc.message, headers=headers)
+
+
 @router.get("/me", response_model=UserProfileResponse)
 def get_my_profile(
     session: CurrentSession = Depends(get_current_session), db: Session = Depends(get_db)
@@ -552,6 +560,8 @@ def update_my_profile(
     The name changes at once. A new email does **not**: a 6-digit code is
     mailed to it and the response carries it as ``pending_email``; only
     ``POST /me/email/confirm`` with that code switches the account's email.
+    It needs ``current_password`` (400 when missing or wrong, 429 after too
+    many wrong ones).
     The account is resolved from the JWT, so no other user can be modified.
 
     Errors:
@@ -563,22 +573,28 @@ def update_my_profile(
     user = profile_service.update_profile(db, session.user, payload)
     if payload.email is not None:
         try:
-            email_change.request_change(db, user, str(payload.email))
+            email_change.request_change(db, user, str(payload.email), payload.current_password)
         except email_change.EmailChangeError as exc:
             raise _email_change_http_error(exc) from exc
     return _profile(user, session, db)
 
 
-@router.post("/me/email/confirm", response_model=UserProfileResponse)
+@router.post("/me/email/confirm", response_model=EmailChangedResponse)
 def confirm_my_email_change(
     payload: EmailChangeConfirm,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     session: CurrentSession = Depends(get_current_session),
     audit_ctx: AuditContext = Depends(get_audit_context),
-) -> UserProfileResponse:
-    """Switch to the pending email with the code mailed to it (400 when wrong or expired)."""
+) -> EmailChangedResponse:
+    """Switch to the pending email with the code mailed to it (400 when wrong or expired).
+
+    Every older session ends; the response carries a fresh one for this
+    device. The previous address is told about the change.
+    """
+    old_email = session.user.email
     try:
-        user = email_change.confirm_change(db, session.user, payload.code)
+        user, cutoff = email_change.confirm_change(db, session.user, payload.code)
     except email_change.EmailChangeError as exc:
         raise _email_change_http_error(exc) from exc
     audit.record(
@@ -590,7 +606,13 @@ def confirm_my_email_change(
         details={"fields": ["email"]},
         context=audit_ctx,
     )
-    return _profile(user, session, db)
+    background_tasks.add_task(email_service.send_email_changed_notice, old_email, user.email)
+    tokens = auth_service.issue_token(user, session.role, issued_at=cutoff)
+    return EmailChangedResponse(
+        **_profile(user, session, db).model_dump(),
+        access_token=tokens.access_token,
+        refresh_token=tokens.refresh_token,
+    )
 
 
 @router.delete("/me/email/pending", response_model=UserProfileResponse)
@@ -628,6 +650,8 @@ def change_my_password(
             context=audit_ctx,
             role=session.role,
         )
+    except current_password.CurrentPasswordError as exc:
+        raise _current_password_http_error(exc) from exc
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)

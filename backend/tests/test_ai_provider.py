@@ -805,10 +805,22 @@ class TestSSRFProtectionSuite:
             "[::1]",
             "[::ffff:127.0.0.1]",
             "[::ffff:169.254.169.254]",
+            "100.64.0.1",  # shared address space (CGNAT, VPNs)
+            "100.100.100.200",  # Alibaba Cloud metadata
+            "[64:ff9b::a9fe:a9fe]",  # NAT64 of 169.254.169.254
         ]
         for ip in blocked_ips:
             with pytest.raises(UnsafeURLError):
                 validate_base_url(f"https://{ip}/v1")
+
+    def test_public_ip_is_allowed(self):
+        from app.core.url_security import validate_base_url
+        assert validate_base_url("https://93.184.216.34/v1") == "https://93.184.216.34/v1"
+
+    def test_malformed_urls_are_refused_not_a_server_error(self, client, user):
+        for url in ("https://example.com:99999", "https://[abc", f"https://{'a' * 70}.com"):
+            resp = _save(client, user["headers"], provider="generic", model_id="m", base_url=url)
+            assert resp.status_code == 422, url
 
     def test_blocks_credentials_and_path_traversal(self):
         from app.core.url_security import UnsafeURLError, validate_base_url

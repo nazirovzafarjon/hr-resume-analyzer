@@ -644,6 +644,45 @@ def send_email_change_code_email(email: str, code: str) -> EmailDeliveryResult:
     return _post_email(payload, context=f"email change code for {_mask_email(email)}")
 
 
+def send_email_changed_notice(old_email: str, new_email: str) -> None:
+    """Tell the previous address that the account's email was changed.
+
+    The one message that still reaches the owner when someone else made the
+    change. The new address is masked. Best effort: failures are only logged.
+    """
+    if _api_key() is None:
+        logger.warning(
+            "Resend is not configured (RESEND_API_KEY missing) - email change notice to %s not sent.",
+            _mask_email(old_email),
+        )
+        return
+    masked = _mask_email(new_email)
+    payload: dict[str, Any] = {
+        "from": _configured_sender(),
+        "to": [old_email],
+        "subject": "Your YolLab Email Was Changed",
+        "html": _render_email(
+            "Your YolLab Email Was Changed",
+            f"""\
+                <p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#374151">
+                  The email of your YolLab account was changed to
+                  <strong>{html.escape(masked, quote=True)}</strong>. This address can no longer
+                  be used to sign in, and all other devices were signed out.
+                </p>
+                <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#6b7280">
+                  If this was not you, contact YolLab support right away.
+                </p>""",
+        ),
+        "text": (
+            "Your YolLab Email Was Changed\n\n"
+            f"The email of your YolLab account was changed to {masked}. This address can no "
+            "longer be used to sign in, and all other devices were signed out.\n\n"
+            "If this was not you, contact YolLab support right away."
+        ),
+    }
+    _post_email(payload, context=f"email change notice to {_mask_email(old_email)}")
+
+
 def send_reset_password_email(email: str, token: str, path: str = "/reset-password") -> bool:
     """Send the "Reset Your Password" email for ``token`` to ``email``.
 
