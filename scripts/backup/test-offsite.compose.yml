@@ -1,0 +1,25 @@
+# Used by scripts/backup/test_offsite.sh on top of docker-compose.prod.yml:
+# the real backup-offsite and offsite-restore services (image, capabilities,
+# volumes, network) against a throwaway S3 server instead of a real bucket.
+services:
+  s3:
+    image: rclone/rclone:1.76.1
+    command: >-
+      serve s3 --addr :9000 --auth-key test-access-key,test-secret-key
+      --vfs-cache-mode writes --vfs-write-back 0s /data
+    tmpfs:
+      - /data/yollab-backups
+    networks:
+      - offsite
+  backup-offsite:
+    container_name: offsite-test-backup
+    environment: &test-environment
+      RESTIC_REPOSITORY: s3:http://s3:9000/yollab-backups
+      AWS_ACCESS_KEY_ID: test-access-key
+      AWS_SECRET_ACCESS_KEY: test-secret-key
+      RESTIC_PASSWORD: ${OFFSITE_TEST_PASSWORD:-test-password-test-password}
+      OFFSITE_ALLOW_HTTP: "1"
+      OFFSITE_POLL_SECONDS: "2"
+      OFFSITE_RETRY_SECONDS: "2"
+  offsite-restore:
+    environment: *test-environment

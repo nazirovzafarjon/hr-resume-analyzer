@@ -21,6 +21,8 @@ services:
     container_name: ra-staging-redis
   backup:
     container_name: ra-staging-backup
+  backup-offsite:
+    container_name: ra-staging-backup-offsite
   api:
     container_name: ra-staging-api
     env_file: !override
