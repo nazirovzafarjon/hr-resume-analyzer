@@ -360,3 +360,6 @@ jobs:
           [ "$(echo "$image" | wc -l)" = 1 ] || { echo "::error::postgres and backup images differ: $image"; exit 1; }
           docker run --rm --entrypoint sh -v "$PWD/scripts/backup:/opt/backup:ro" \
             "$image" /opt/backup/test_retention.sh
+
+      - name: Test the encrypted off-site backup and restore
+        run: sh scripts/backup/test_offsite.sh

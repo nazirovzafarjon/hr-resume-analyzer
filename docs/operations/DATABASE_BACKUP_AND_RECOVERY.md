@@ -91,8 +91,9 @@ The scripts also work outside the service with the standard libpq variables
 (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`) or `DATABASE_URL`,
 and `BACKUP_DIR` (`/backups/postgres`), `BACKUP_DIR_UPLOADS`
 (`/backups/uploads`), `UPLOAD_DIR`. `BACKUP_ENCRYPTION_PASSPHRASE` adds an
-encrypted `.enc` copy for off-site storage; it needs `openssl`, which the
-postgres image does not have, so it is not used by the service.
+encrypted `.enc` copy; it needs `openssl`, which the postgres image does not
+have, so the service does not use it. The off-site copy (3.4) has its own
+encryption.
 
 ### 3.3 Run a backup now
 ```bash
@@ -104,6 +105,62 @@ docker compose -f docker-compose.prod.yml exec backup bash /opt/backup/verify_re
 A dump is written under a hidden `.partial` name and renamed only after
 `pg_restore --list` accepted it, so an interrupted run never leaves a file
 that looks like a backup.
+
+### 3.4 Encrypted off-site copy (`backup-offsite`)
+
+The `backups-data` volume is on the same server as the database. The optional
+`backup-offsite` service sends each good backup to an S3-compatible bucket at
+another provider with [restic](https://restic.net). Everything, file names
+included, is encrypted on this server first, so the provider only holds
+ciphertext.
+
+**Turn it on**
+
+1. At a provider other than the server's, create a **private bucket used only
+   for backups** and an access key limited to that bucket (read, write, list,
+   delete). Personal data should stay in Uzbekistan, so prefer a provider there.
+2. Turn on the bucket's **versioning** (or object lock) if it has it. The
+   server holds a key that can delete, so this is what protects the copies from
+   someone who takes over the server. Expire old versions after about 30 days.
+3. Fill in `.env`, then run `sh scripts/deploy.sh`:
+
+   ```bash
+   BACKUP_OFFSITE_REPOSITORY=s3:https://<endpoint>/<bucket>
+   BACKUP_OFFSITE_REGION=<region>
+   BACKUP_OFFSITE_ACCESS_KEY_ID=...
+   BACKUP_OFFSITE_SECRET_ACCESS_KEY=...
+   BACKUP_OFFSITE_PASSWORD=...        # at least 24 characters
+   COMPOSE_PROFILES=offsite           # or telegram,offsite
+   ```
+
+> [!CAUTION]
+> Keep the whole `.env` in a password manager **outside the server**. If the
+> server is lost, the copy cannot be opened without `BACKUP_OFFSITE_PASSWORD`,
+> and the restored CVs and saved AI keys cannot be read without
+> `FILE_ENCRYPTION_KEY` and `AI_CREDENTIAL_ENCRYPTION_KEY`. None of these is in
+> the backup. Nobody can reset them.
+
+**Each run** starts when the `backup` service finishes a good run:
+
+1. The newest dump is checked against its checksum and sent with the uploads.
+   Unchanged files are not sent again.
+2. The dump is read back from the bucket and compared with its checksum. Only
+   then are old snapshots removed (the same `BACKUP_RETENTION_*` settings).
+3. `restic check` verifies the repository and one seventh of the stored data, so
+   a week covers all of it.
+
+A failed run is retried every 15 minutes. The container is **unhealthy** when
+the last good run is older than 28 hours.
+
+```bash
+docker compose -f docker-compose.prod.yml ps backup-offsite
+docker compose -f docker-compose.prod.yml logs --tail 50 backup-offsite
+docker compose -f docker-compose.prod.yml run --rm offsite-restore --list
+```
+
+With `STORAGE_BACKEND=s3` the uploads are in their own bucket and are not part
+of this copy. `sh scripts/backup/test_offsite.sh` tests the upload, the
+encryption and a restore after losing all local files (it runs in CI).
 
 ---
 
@@ -188,6 +245,35 @@ docker compose -f docker-compose.prod.yml exec backup bash /opt/backup/restore_p
     --force-production-overwrite
 ```
 
+### 6.2 The server is lost: restore from the off-site copy
+
+On a new server with Docker and the repository checked out:
+
+```bash
+# 1. Put the saved .env back (same passwords and keys), then build and start the data stores
+docker compose -f docker-compose.prod.yml build
+docker compose -f docker-compose.prod.yml up -d --wait postgres redis
+
+# 2. Fetch the newest snapshot: the dump into the backups volume, the uploads into theirs
+docker compose -f docker-compose.prod.yml run --rm offsite-restore --uploads
+
+# 3. Restore the database (the last line of step 2 prints the dump's path).
+#    The override flag is right here: the new database is still empty.
+docker compose -f docker-compose.prod.yml run --rm --no-deps --entrypoint bash backup \
+    /opt/backup/restore_postgres.sh --backup /backups/postgres/<file>.dump \
+    --target-db resume_analyzer --force-production-overwrite
+
+# 4. Start everything
+sh scripts/deploy.sh
+```
+
+`--snapshot <id>` takes an older snapshot from `--list`. Existing files are
+never overwritten. Use `--uploads` only on an empty server: on a running one it
+brings back files that were deleted since the snapshot.
+
+Try this once before real users arrive, and again after changing provider.
+
+
 ---
 
 ## 7. Upload Storage Backup (Resumes & Files)
@@ -236,4 +322,4 @@ Because PostgreSQL database snapshots and filesystem tarballs run as separate pr
 1. **Logical Backups vs Physical WAL Streaming:**
    - `pg_dump` takes logical backups. For multi-terabyte databases, point-in-time recovery (PITR) with WAL archiving (e.g. pgBackRest or WAL-G) will be required.
 2. **Local vs Off-site Storage:**
-   - The `backups-data` volume is on the same server as the database: it covers mistakes and corruption, **not** the loss of the server. Copy it off-site (an S3-compatible bucket with `rclone`/`restic`, or the provider's volume snapshots); this needs a storage account and is not set up by the compose file.
+   - The `backups-data` volume is on the same server as the database: it covers mistakes and corruption, **not** the loss of the server. Turn on the encrypted off-site copy (section 3.4); it needs a bucket at another provider.
