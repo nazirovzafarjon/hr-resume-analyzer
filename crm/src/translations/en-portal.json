@@ -221,7 +221,8 @@
     },
     "track": {
       "title": "Application status",
-      "subtitle": "An HR team is reviewing your CV through YolLab.",
+      "subtitle": "Where your application sent through YolLab stands now.",
+      "interview": "Interview",
       "position": "Vacancy",
       "company": "Company",
       "companyHidden": "Not shown",
@@ -239,11 +240,11 @@
     },
     "emailSettings": {
       "title": "Email notifications",
-      "subtitle": "YolLab wrote to you that an HR team is reviewing your CV.",
+      "subtitle": "YolLab wrote to you about your application.",
       "notMe": "This is not me",
       "notMeHint": "We'll tell HR the address is wrong and won't write to it again.",
       "unsubscribe": "Stop these emails",
-      "unsubscribeHint": "No more emails about CVs HR uploads. Sign-up and password emails still come.",
+      "unsubscribeHint": "No more emails about your applications. Sign-up and password emails still come.",
       "notMeDone": "Thank you. We won't write to this address again and have flagged it for HR to fix.",
       "unsubscribed": "Done, these emails won't come anymore."
     }

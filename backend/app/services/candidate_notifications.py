@@ -1,4 +1,8 @@
-"""Emails to candidates whose CV HR uploaded: decide, queue, send, follow up.
+"""Emails to candidates about their application: queue, send, follow up.
+
+This module decides about the "review started" email of an HR-uploaded CV and
+delivers every candidate email; ``candidate_updates`` decides about the ones
+that bring news on an application.
 
 Flow:
 
@@ -49,6 +53,7 @@ from app.models.candidate_account import CandidateAccount
 from app.models.candidate_notification import (
     ATTEMPTED_STATUSES,
     KIND_REVIEW_STARTED,
+    KIND_STATUS_UPDATE,
     NOTIFIED_STATUSES,
     CandidateEmailOptOut,
     CandidateNotification,
@@ -56,6 +61,7 @@ from app.models.candidate_notification import (
     OptOutReason,
     SkipReason,
 )
+from app.schemas.candidate_notification import CandidateTrackInterview
 from app.services import candidate_emails
 from app.services import email as email_service
 
@@ -152,6 +158,7 @@ def sent_in_last_day(db: Session, owner_id: int, now: datetime | None = None) ->
     return db.scalar(
         select(func.count(CandidateNotification.id)).where(
             CandidateNotification.owner_id == owner_id,
+            CandidateNotification.kind == KIND_REVIEW_STARTED,
             CandidateNotification.queued_at >= since,
             CandidateNotification.status.in_(ATTEMPTED_STATUSES),
         )
@@ -332,27 +339,57 @@ def deliver(db: Session, notification_id: int) -> str:
         return _finish(db, notification, NotificationStatus.FAILED, "error")
 
 
-def _send(db: Session, notification: CandidateNotification) -> str:
+def _render(
+    notification: CandidateNotification, track: str, optout: str
+) -> candidate_emails.CandidateEmail:
     application = notification.application
-    if is_suppressed(db, notification.email):
-        return _finish(db, notification, NotificationStatus.SKIPPED, SkipReason.SUPPRESSED.value)
-
     job = application.job
     language = notification.language
-    track = _token(notification, TOKEN_PURPOSE_CANDIDATE_TRACK)
-    optout = _token(notification, TOKEN_PURPOSE_CANDIDATE_OPTOUT)
-    message = candidate_emails.render_review_started(
-        language=language,
-        name=application.name,
-        position=job.position,
-        company=None if job.hide_company_in_emails else job.company_name,
-        track_url=track_url(track),
-        optout_url=optout_url(optout, language),
-        language_urls={code: track_url(track, code) for code in candidate_emails.LANGUAGES},
+    common: dict[str, Any] = {
+        "language": language,
+        "name": application.name,
+        "position": job.position,
+        "company": None if job.hide_company_in_emails else job.company_name,
+        "track_url": track_url(track),
+        "optout_url": optout_url(optout, language),
+        "language_urls": {code: track_url(track, code) for code in candidate_emails.LANGUAGES},
+    }
+    if notification.kind == KIND_REVIEW_STARTED:
+        return candidate_emails.render_review_started(**common)
+
+    from app.services.candidate_updates import InterviewTopic  # avoid an import cycle
+
+    common["can_register"] = application.candidate_account_id is None
+    if notification.kind == KIND_STATUS_UPDATE:
+        return candidate_emails.render_update(event=notification.topic or "", **common)
+    topic = InterviewTopic.decode(notification.topic or "")
+    interview = next((i for i in application.interviews if i.id == notification.interview_id), None)
+    return candidate_emails.render_update(
+        event=f"interview_{topic.change}",
+        when=topic.scheduled_at,
+        duration_minutes=interview.duration_minutes if interview is not None else None,
+        **common,
     )
 
+
+def _send(db: Session, notification: CandidateNotification) -> str:
+    from app.services import candidate_updates  # avoid an import cycle
+
+    application = notification.application
+    is_update = notification.kind != KIND_REVIEW_STARTED
+    if is_suppressed(db, notification.email):
+        return _finish(db, notification, NotificationStatus.SKIPPED, SkipReason.SUPPRESSED.value)
+    if is_update:
+        refusal = candidate_updates.refusal(db, notification)
+        if refusal is not None:
+            return _finish(db, notification, NotificationStatus.SKIPPED, refusal.value)
+
+    track = _token(notification, TOKEN_PURPOSE_CANDIDATE_TRACK)
+    optout = _token(notification, TOKEN_PURPOSE_CANDIDATE_OPTOUT)
+    message = _render(notification, track, optout)
+
     if email_service._api_key() is None:
-        email_service.log_development_link("Candidate review-started email not sent.", track_url(track))
+        email_service.log_development_link(f"Candidate {notification.kind} email not sent.", track_url(track))
         return _finish(db, notification, NotificationStatus.FAILED, "email_not_configured")
 
     payload: dict[str, Any] = {
@@ -371,13 +408,16 @@ def _send(db: Session, notification: CandidateNotification) -> str:
         payload, context=f"candidate email id={notification.id} to {email_service._mask_email(notification.email)}"
     )
     if not result.success:
+        if is_update and candidate_updates.retry_later(db, notification, result.status_code):
+            return NotificationStatus.SCHEDULED.value
         reason = f"provider_{result.status_code}" if result.status_code else "provider_unreachable"
         return _finish(db, notification, NotificationStatus.FAILED, reason)
 
     now = _utcnow()
     notification.provider_message_id = (result.message_id or "")[:128] or None
     notification.sent_at = now
-    application.candidate_notified_at = now
+    if not is_update:
+        application.candidate_notified_at = now
     return _finish(db, notification, NotificationStatus.SENT, None)
 
 
@@ -410,11 +450,47 @@ class TrackInfo:
     notification: CandidateNotification
     company_name: str | None
     emails_stopped: bool
+    interviews: list[CandidateTrackInterview]
+
+
+def _refused(notification: CandidateNotification) -> bool:
+    """The owner of this address said, in any of our emails, "this is not me"."""
+    return any(
+        other.status == NotificationStatus.NOT_ME.value and other.email == notification.email
+        for other in notification.application.candidate_notifications
+    )
+
+
+def _interviews_ahead(notification: CandidateNotification) -> list[CandidateTrackInterview]:
+    """Upcoming interviews, for the application's current address only.
+
+    Once HR corrects a wrong address, links in emails sent to the old one
+    must not open the candidate's meeting.
+    """
+    from app.services.candidate_portal import _safe_link  # avoid an import cycle
+    from app.services.telegram.notifier import interview_state
+
+    application = notification.application
+    if normalize_email(application.email) != notification.email:
+        return []
+    ahead = [
+        interview
+        for interview in application.interviews
+        if (state := interview_state(interview)) is not None and state.is_ahead
+    ]
+    return [
+        CandidateTrackInterview(
+            scheduled_at=interview.scheduled_at,
+            duration_minutes=interview.duration_minutes,
+            meeting_link=_safe_link(interview.meeting_link),
+        )
+        for interview in sorted(ahead, key=lambda interview: interview.scheduled_at)
+    ]
 
 
 def track_info(db: Session, token: str) -> TrackInfo:
     notification = notification_from_token(db, token, TOKEN_PURPOSE_CANDIDATE_TRACK)
-    if notification.status == NotificationStatus.NOT_ME.value:
+    if _refused(notification):
         raise CandidateLinkError
     application = notification.application
     job = application.job
@@ -423,6 +499,7 @@ def track_info(db: Session, token: str) -> TrackInfo:
         notification=notification,
         company_name=None if job.hide_company_in_emails else job.company_name,
         emails_stopped=is_suppressed(db, notification.email),
+        interviews=_interviews_ahead(notification),
     )
 
 
@@ -450,7 +527,7 @@ def claim(db: Session, candidate: CandidateAccount, token: str) -> Application:
     went to: owning the inbox is the proof.
     """
     notification = notification_from_token(db, token, TOKEN_PURPOSE_CANDIDATE_TRACK)
-    if notification.status == NotificationStatus.NOT_ME.value:
+    if _refused(notification):
         raise CandidateLinkError
     if not candidate.is_email_verified:
         raise ClaimError("Verify your email first, then open the link again.", 403)
@@ -459,6 +536,9 @@ def claim(db: Session, candidate: CandidateAccount, token: str) -> Application:
             "This application was sent to another email address. Sign in with that address.", 403
         )
     application = notification.application
+    if normalize_email(application.email) != notification.email:
+        # HR corrected a wrong address: its owner must not take the application.
+        raise CandidateLinkError
     if application.candidate_account_id not in (None, candidate.id):
         raise ClaimError("This application is already linked to another account.", 409)
     if application.candidate_account_id is None:

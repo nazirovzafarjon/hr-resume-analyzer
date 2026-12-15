@@ -187,7 +187,9 @@
       "formLanguageHint": "Nomzodlar ariza shaklini qaysi tilda ko'rsin? AI vakansiya ma'lumotlari va savollarni shu tilda yozadi, ariza sahifasi ham shu tilda ochiladi."
     },
     "hideCompanyInEmails": "Nomzodlarga yuboriladigan emailda kompaniya nomini ko'rsatmaslik",
-    "hideCompanyInEmailsHint": "HR yuklagan CV egasiga boradigan xatda «Bir kompaniyaning HR jamoasi» deb yoziladi."
+    "hideCompanyInEmailsHint": "Nomzodga boradigan xatlarda kompaniya nomi o'rniga umumiy so'z yoziladi.",
+    "notifyCandidates": "Nomzodlarga ariza yangiliklarini emailga yuborish",
+    "notifyCandidatesHint": "Saralandi, suhbat, qabul qilindi yoki rad etildi: nomzod birozdan keyin xat oladi. Aniq vaqti ariza sahifasida ko'rinadi, ungacha o'zgarishni qaytarsa bo'ladi."
   },
   "applicationForm": {
     "builderTitle": "Ariza shaklini ko'rib chiqish",

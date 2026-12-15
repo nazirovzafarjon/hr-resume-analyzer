@@ -13,7 +13,7 @@ from app.models.job import Job
 from app.schemas.application import (
     ApplicationDetailResponse,
 )
-from app.schemas.candidate_notification import CandidateNotificationInfo
+from app.schemas.candidate_notification import CandidateNotificationInfo, CandidateUpdateInfo
 from app.services import application_analysis as analysis_service
 
 # ---------------------------------------------------------------------------
@@ -109,6 +109,11 @@ def _build_detail_response(application: Application, base_url: str = "") -> Appl
         candidate_notification=(
             CandidateNotificationInfo.model_validate(application.candidate_notification)
             if application.candidate_notification is not None
+            else None
+        ),
+        candidate_update=(
+            CandidateUpdateInfo.model_validate(application.candidate_update)
+            if application.candidate_update is not None
             else None
         ),
         created_at=application.created_at,

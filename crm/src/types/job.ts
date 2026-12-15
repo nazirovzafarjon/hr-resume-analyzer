@@ -37,6 +37,8 @@ export type JobInput = {
   created_at: string;
   /** Candidate emails say "a company" instead of the company name. */
   hide_company_in_emails?: boolean;
+  /** Applicants get an email when their application moves on. */
+  notify_candidates?: boolean;
   /** Published application form (owner view) — null when none exists yet. */
   application_form?: ApplicationFormConfig | null;
 };
@@ -57,6 +59,8 @@ export type JobCreateInput = {
   required_experience: string;
   /** Candidate emails say "a company" instead of the company name. */
   hide_company_in_emails?: boolean;
+  /** Applicants get an email when their application moves on. */
+  notify_candidates?: boolean;
   application_form?: ApplicationFormPayload | null;
   /** The caller's draft this job is finished from; the backend deletes it once the job exists. */
   draft_id?: number | null;

@@ -187,7 +187,9 @@
       "formLanguageHint": "Which language should candidates see the application form in? The AI writes the job details and the questions in it, and the application page opens in it."
     },
     "hideCompanyInEmails": "Hide the company name in candidate emails",
-    "hideCompanyInEmailsHint": "The email to a candidate whose CV you upload says “A company's HR team” instead."
+    "hideCompanyInEmailsHint": "Emails to candidates use a general phrase instead of the company name.",
+    "notifyCandidates": "Email candidates about news on their application",
+    "notifyCandidatesHint": "Shortlisted, interview, hired or rejected: the candidate gets an email a little later. The application page shows the exact time; until then you can undo the change."
   },
   "applicationForm": {
     "builderTitle": "Review application form",

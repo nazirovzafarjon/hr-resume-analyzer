@@ -36,6 +36,12 @@
     "applicantInfo": "Applicant Information",
     "hrReview": "HR Application Review",
     "hrReviewNote": "Application pipeline status is fully controlled by HR.",
+    "updateEmail": {
+      "scheduled": "The candidate will be emailed about this on {time}. If it was a mistake, undo the change before then.",
+      "sent": "The candidate was emailed the latest news on {time}.",
+      "sending": "The email to the candidate is being sent.",
+      "notSent": "The candidate did not get the latest news email."
+    },
     "moveToCandidate": "Move to Candidate Pipeline",
     "noAnalysis": "No AI analysis recorded",
     "reAnalyze": "Re-analyze with AI",

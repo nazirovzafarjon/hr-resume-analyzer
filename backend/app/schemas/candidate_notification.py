@@ -26,6 +26,21 @@ class CandidateNotificationInfo(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class CandidateUpdateInfo(BaseModel):
+    """The newest email about news on an application, for HR."""
+
+    #: status_update | interview_update
+    kind: str
+    #: scheduled, or one of ``CandidateNotificationInfo.status``.
+    status: str
+    reason: str | None = None
+    #: When a scheduled email leaves (HR can undo the change until then).
+    send_after: datetime | None = None
+    sent_at: datetime | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class CandidateLinkRequest(BaseModel):
     """A signed token from a candidate email link (never in the API URL)."""
 
@@ -37,6 +52,14 @@ class CandidateLinkRequest(BaseModel):
 class CandidateOptOutRequest(CandidateLinkRequest):
     #: ``not_me``: HR has the wrong address. ``unsubscribe``: no more emails.
     reason: Literal["not_me", "unsubscribe"]
+
+
+class CandidateTrackInterview(BaseModel):
+    """An interview that is still ahead."""
+
+    scheduled_at: datetime
+    duration_minutes: int
+    meeting_link: str | None = None
 
 
 class CandidateTrackResponse(BaseModel):
@@ -53,6 +76,8 @@ class CandidateTrackResponse(BaseModel):
     emails_stopped: bool
     #: The application is already linked to a YolLab account.
     linked: bool
+    #: Soonest first; empty when HR has since corrected the candidate's address.
+    interviews: list[CandidateTrackInterview] = []
 
 
 class CandidateOptOutResponse(BaseModel):

@@ -36,6 +36,8 @@ class JobCreate(JobBase):
     application_form: ApplicationFormPayload | None = None
     #: Candidate emails say "a company" instead of the company name.
     hide_company_in_emails: bool = False
+    #: Applicants get an email when their application moves on.
+    notify_candidates: bool = True
     #: The caller's draft this job was finished from: it is deleted once the
     #: job exists. Not a database column. A draft id the caller does not own
     #: is ignored, so the field can never touch someone else's draft.
@@ -57,6 +59,7 @@ class JobUpdate(BaseModel):
     required_skills: str | None = None
     required_experience: str | None = None
     hide_company_in_emails: bool | None = None
+    notify_candidates: bool | None = None
 
 
 class JobResponse(JobBase):
@@ -67,6 +70,7 @@ class JobResponse(JobBase):
     leads_count: int
     created_at: datetime
     hide_company_in_emails: bool = False
+    notify_candidates: bool = True
     # Present when the job has a published application form (HR-only views).
     application_form: ApplicationFormResponse | None = None
 

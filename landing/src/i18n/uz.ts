@@ -301,7 +301,7 @@ export const uz: Dictionary = {
       },
       {
         q: "Men nomzodman. Arizamni qanday kuzataman?",
-        a: "Bepul nomzod hisobini yarating (yoki kiring), so'ng kompaniya formasini yuboring. Hisobdan yuborilgan arizalar nomzod portalida holati, jarayoni, suhbatlari va rezyume mosligi bilan ko'rinadi. Mehmon sifatida yuborilgan arizalarni keyin hisobga qo'shib bo'lmaydi.",
+        a: "Bepul nomzod hisobini yarating (yoki kiring), so'ng kompaniya formasini yuboring. Hisobdan yuborilgan arizalar nomzod portalida holati, jarayoni, suhbatlari va rezyume mosligi bilan ko'rinadi. Mehmon sifatida yuborsangiz, muhim yangiliklar (masalan, suhbat) odatda emailingizga keladi; shu xatdagi havola orqali arizani keyin hisobingizga qo'shishingiz mumkin.",
       },
       {
         q: "Kimni ishga olishni AI hal qiladimi?",
@@ -379,7 +379,7 @@ export const uz: Dictionary = {
           items: [
             "Hisob: ism, email, kompaniya nomi va parol (faqat qaytarib bo'lmaydigan xesh ko'rinishida saqlanadi), xohlasangiz profil rasmi va ulangan Telegram hisobi.",
             "Nomzodlar: ism, email, telefon raqami, CV fayli va uning matni, GitHub va LinkedIn havolalari, ariza formasidagi javoblar.",
-            "HR foydalanuvchi nomzod uchun yuklagan CV va bu haqda nomzodga yuboriladigan email.",
+            "HR foydalanuvchi nomzod uchun yuklagan CV, shuningdek nomzodga arizasi haqida (CV yuklangani, ariza holati, suhbat) yuboriladigan emaillar.",
             "Aloqa formasi: ism, email va xabar matni.",
             "Texnik ma'lumotlar: IP manzil, brauzer turi va xatolar haqidagi hisobotlar. Ular xizmat xavfsizligi va nosozliklarni tuzatish uchun kerak.",
           ],

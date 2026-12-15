@@ -1,20 +1,22 @@
-"""Emails YolLab sends a candidate about an application HR created for them.
+"""Emails YolLab sends a candidate about an application.
 
-When HR uploads a candidate's CV, the candidate never filled in a form, so
-YolLab tells them once that the review started (``review_started``). One row
-per (application, kind) records what happened to that email; the CRM shows it
-to HR next to the application.
+* ``review_started``: HR uploaded the candidate's CV, so the candidate never
+  filled in a form and is told once that the review started (one row per
+  application; the CRM shows it to HR next to the application).
+* ``status_update`` / ``interview_update``: news on an application, sent a
+  while after HR's change (``services.candidate_updates``). One row per email,
+  and at most one waiting (``scheduled``) row per application and interview.
 
 ``candidate_email_optouts`` is the suppression list: addresses that said
 "not me" or "stop", bounced or complained. Nothing in this module is ever
-sent to such an address again. It covers only these HR-initiated emails, not
+sent to such an address again. It covers only these application emails, not
 the emails a person asks for themself (sign-up, password reset).
 """
 
 import enum
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from typing import TYPE_CHECKING
@@ -29,13 +31,19 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-#: "HR started reviewing your CV": the only kind for now.
+#: "HR started reviewing your CV" (HR uploads only).
 KIND_REVIEW_STARTED = "review_started"
+#: Shortlisted, invited to an interview, hired or rejected.
+KIND_STATUS_UPDATE = "status_update"
+#: An interview was scheduled, moved, cancelled or got a new meeting link.
+KIND_INTERVIEW_UPDATE = "interview_update"
 
 
 class NotificationStatus(str, enum.Enum):
     """Where one candidate email stands (stored as its value)."""
 
+    #: Waiting until ``send_after``: HR may still change their mind.
+    SCHEDULED = "scheduled"
     #: Waiting in the outbox / Celery queue.
     QUEUED = "queued"
     #: A worker claimed it and is handing it to the provider.
@@ -69,6 +77,8 @@ class SkipReason(str, enum.Enum):
     DAILY_LIMIT = "daily_limit"
     #: This address was already told about this vacancy.
     DUPLICATE = "duplicate"
+    #: HR changed the application again before the email left.
+    OUTDATED = "outdated"
 
 
 #: Statuses that mean "this address heard about this vacancy" (dedupe).
@@ -99,7 +109,25 @@ class OptOutReason(str, enum.Enum):
 class CandidateNotification(Base):
     __tablename__ = "candidate_notifications"
     __table_args__ = (
-        UniqueConstraint("application_id", "kind", name="uq_candidate_notifications_application_kind"),
+        Index(
+            "uq_candidate_notifications_review_started",
+            "application_id",
+            unique=True,
+            postgresql_where=text("kind = 'review_started'"),
+        ),
+        Index(
+            "uq_candidate_notifications_scheduled",
+            "application_id",
+            "kind",
+            "interview_id",
+            unique=True,
+            postgresql_where=text("status = 'scheduled'"),
+        ),
+        Index(
+            "ix_candidate_notifications_due",
+            "send_after",
+            postgresql_where=text("status = 'scheduled'"),
+        ),
         Index("ix_candidate_notifications_owner_queued", "owner_id", "queued_at"),
         Index("ix_candidate_notifications_job_email", "job_id", "email"),
     )
@@ -112,6 +140,14 @@ class CandidateNotification(Base):
     #: HR user who sent it (the job owner): the daily limit is counted per user.
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(32), default=KIND_REVIEW_STARTED)
+    #: Interview an ``interview_update`` is about (0 = none). Not a foreign
+    #: key: the "cancelled" email outlives a deleted interview.
+    interview_id: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    #: What an update email says, fixed when it is queued (the status, or
+    #: ``candidate_updates.InterviewTopic``).
+    topic: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    #: When a ``scheduled`` email may leave.
+    send_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     #: Lower-cased address the email goes to.
     email: Mapped[str] = mapped_column(String(255))
     #: uz | kiril | ru | en (the vacancy form's language).

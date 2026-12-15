@@ -45,6 +45,13 @@ SOURCE_HR_UPLOAD = "hr_upload"
 APPLICATION_SOURCES = (SOURCE_FORM, SOURCE_MANUAL, SOURCE_HR_UPLOAD)
 
 
+#: The database deletes an application's child rows (ON DELETE CASCADE), but
+#: the ORM still has to know: for children already loaded in the session it
+#: would otherwise set their NOT NULL foreign key to NULL, and deleting the
+#: application would fail.
+_DELETE_WITH_PARENT = "save-update, merge, delete"
+
+
 class HiringStatus(str, enum.Enum):
     """Hiring decision for a candidate (HR-owned, never set by the AI)."""
 
@@ -193,6 +200,17 @@ class Application(Base):
         )
 
     @property
+    def candidate_update(self) -> "CandidateNotification | None":
+        """The newest email about news on this application, if any."""
+        from app.models.candidate_notification import KIND_REVIEW_STARTED
+
+        return max(
+            (n for n in self.candidate_notifications or [] if n.kind != KIND_REVIEW_STARTED),
+            key=lambda n: n.id,
+            default=None,
+        )
+
+    @property
     def company_name(self) -> str:
         """Company name from the associated job."""
         return self.job.company_name if self.job else ""
@@ -208,19 +226,20 @@ class Application(Base):
     )
     status_history: Mapped[list["ApplicationStatusHistory"]] = relationship(
         back_populates="application",
+        cascade=_DELETE_WITH_PARENT,
         passive_deletes=True,
         order_by="ApplicationStatusHistory.created_at, ApplicationStatusHistory.id",
     )
     interviews: Mapped[list["Interview"]] = relationship(
-        back_populates="candidate", passive_deletes=True
+        back_populates="candidate", cascade=_DELETE_WITH_PARENT, passive_deletes=True
     )
     # Structured answers submitted through the public application form
     # (one-to-one; ``None`` for manually recorded candidates).
     application_response: Mapped["ApplicationResponse | None"] = relationship(
-        back_populates="application", uselist=False, passive_deletes=True
+        back_populates="application", uselist=False, cascade=_DELETE_WITH_PARENT, passive_deletes=True
     )
-    # Emails sent to the candidate about an HR-created application (one per
-    # kind). Loaded with the application, so lists cost one extra query.
+    # Emails to the candidate about this application. Loaded with the
+    # application, so lists cost one extra query.
     candidate_notifications: Mapped[list["CandidateNotification"]] = relationship(
-        back_populates="application", passive_deletes=True, lazy="selectin"
+        back_populates="application", cascade=_DELETE_WITH_PARENT, passive_deletes=True, lazy="selectin"
     )

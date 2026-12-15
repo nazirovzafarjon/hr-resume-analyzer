@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AuthLayout from "../../components/auth/AuthLayout";
 import AuthCard from "../../components/auth/AuthCard";
@@ -15,7 +15,7 @@ import {
   type TrackedApplication,
 } from "../../services/candidateEmailService";
 import { ApiError, getErrorMessage } from "../../utils/apiError";
-import { formatDate } from "../../utils/date";
+import { formatDate, formatDateTime } from "../../utils/date";
 
 const LANGUAGES: Language[] = ["uz", "kiril", "ru", "en"];
 
@@ -29,9 +29,9 @@ type State =
   | { kind: "ready"; data: TrackedApplication };
 
 /**
- * /candidate/track?token=… — opened from the email a candidate gets when HR
- * uploads their CV. Shows that one application's status without signing in;
- * a signed-in candidate whose verified email matches can add it to their
+ * /candidate/track?token=… — opened from the emails a candidate gets about
+ * their application. Shows that one application's status and the interviews
+ * ahead without signing in; a signed-in candidate whose verified email matches can add it to their
  * account.
  */
 export default function CandidateTrackPage() {
@@ -109,6 +109,23 @@ export default function CandidateTrackPage() {
               </dd>
               <dt>{t("portal.track.submitted")}</dt>
               <dd>{formatDate(state.data.submitted_at)}</dd>
+              {(state.data.interviews ?? []).map((interview) => (
+                <Fragment key={`${interview.scheduled_at}-${interview.meeting_link ?? ""}`}>
+                  <dt>{t("portal.track.interview")}</dt>
+                  <dd>
+                    {formatDateTime(interview.scheduled_at)} ·{" "}
+                    {t("portal.interviews.minutes", { count: interview.duration_minutes })}
+                    {interview.meeting_link && (
+                      <>
+                        <br />
+                        <a className="auth-link" href={interview.meeting_link} target="_blank" rel="noopener noreferrer">
+                          {t("portal.interviews.join")}
+                        </a>
+                      </>
+                    )}
+                  </dd>
+                </Fragment>
+              ))}
             </dl>
 
             {state.data.emails_stopped && <AuthMessage type="success">{t("portal.track.emailsStopped")}</AuthMessage>}

@@ -67,6 +67,24 @@ describe("CandidateTrackPage", () => {
     expect(screen.queryByRole("button", { name: "Add to my account" })).toBeNull();
   });
 
+  it("shows the interviews ahead with a safe link to join", async () => {
+    track.mockResolvedValue({
+      ...TRACKED,
+      status: "interview_scheduled",
+      interviews: [
+        { scheduled_at: "2026-12-20T09:30:00Z", duration_minutes: 45, meeting_link: "https://meet.example.com/abc" },
+        { scheduled_at: "2026-12-22T09:30:00Z", duration_minutes: 30, meeting_link: null },
+      ],
+    });
+    renderTrack();
+
+    const join = (await screen.findByRole("link", { name: /Join/ })) as HTMLAnchorElement;
+    expect(join.getAttribute("href")).toBe("https://meet.example.com/abc");
+    expect(join.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(screen.getAllByText("Interview")).toHaveLength(2);
+    expect(screen.getByText(/Dec 20, 2026/)).toBeTruthy();
+  });
+
   it("hides a hidden company and says when emails were stopped", async () => {
     track.mockResolvedValue({ ...TRACKED, company_name: null, emails_stopped: true });
     renderTrack();

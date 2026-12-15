@@ -133,6 +133,12 @@ celery_app.conf.beat_schedule = {
         "schedule": 300.0,
         "options": {"queue": "notifications"},
     },
+    # Emails about news on an application, once HR's time to undo is over.
+    "send-due-candidate-updates-every-1m": {
+        "task": "app.tasks.notifications.send_due_candidate_updates_task",
+        "schedule": 60.0,
+        "options": {"queue": "notifications"},
+    },
     # CRM inbox: "interview soon" notifications (independent of Telegram).
     "scan-upcoming-interview-notifications-every-5m": {
         "task": "app.tasks.notifications.scan_upcoming_interviews_task",

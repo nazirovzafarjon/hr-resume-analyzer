@@ -93,11 +93,17 @@ def get_interview_by_id(db: Session, interview_id: int, hr_id: int | None) -> In
 
 
 def _queue_candidate_notice(db: Session, before, interview: Interview | None) -> list:
-    """Queue the candidate's Telegram message(s) for this change (same transaction)."""
+    """Queue the candidate's Telegram message(s) for this change (same transaction).
+
+    The email about it is scheduled too (``services.candidate_updates``).
+    """
     # Imported here: the notifier pulls in the outbox -> Celery tasks -> crud.
+    from app.services import candidate_updates
     from app.services.telegram import notifier
 
-    return notifier.queue_interview_change(db, before, notifier.interview_state(interview))
+    after = notifier.interview_state(interview)
+    candidate_updates.schedule_interview(db, before, after)
+    return notifier.queue_interview_change(db, before, after)
 
 
 def _publish(db: Session, events: list) -> None:
