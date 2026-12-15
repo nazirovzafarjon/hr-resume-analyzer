@@ -276,6 +276,12 @@ class TestSending:
         assert candidate_notifications.deliver(db_session, notification.id) == "not_queued"
         assert len(outbox) == 1
 
+    def test_an_application_with_an_email_can_be_deleted(self, client, db_session, sample_job, outbox):
+        saved = _upload(client, sample_job)
+        response = client.delete(f"/api/applications/{saved['id']}", headers=sample_job["headers"])
+        assert response.status_code == 204, response.text
+        assert db_session.query(CandidateNotification).count() == 0
+
     def test_outbox_carries_only_the_row_id(self, client, db_session, sample_job, outbox):
         from app.models.outbox import OutboxEvent
 
@@ -328,7 +334,8 @@ class TestLinks:
         assert body["language"] == "uz"
         assert (body["emails_stopped"], body["linked"]) == (False, False)
         # Nothing about the CV or the HR side leaks.
-        assert set(body) == {"position", "company_name", "status", "submitted_at", "language", "emails_stopped", "linked"}
+        assert set(body) == {"position", "company_name", "status", "submitted_at", "language", "emails_stopped", "linked", "interviews"}
+        assert body["interviews"] == []
 
     def test_track_hides_the_company_when_the_vacancy_does(self, client, db_session, user, outbox):
         job = _job(client, user["headers"], hide_company_in_emails=True)

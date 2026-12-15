@@ -36,6 +36,12 @@
     "applicantInfo": "Nomzod ma'lumotlari",
     "hrReview": "HR tomonidan ko'rib chiqish",
     "hrReviewNote": "Ariza holati to'liq HR tomonidan boshqariladi.",
+    "updateEmail": {
+      "scheduled": "Nomzodga bu haqda {time} da email yuboriladi. Adashgan bo'lsangiz, o'zgarishni shu vaqtgacha qaytaring.",
+      "sent": "Nomzodga oxirgi yangilik emaili yuborilgan: {time}.",
+      "sending": "Nomzodga email yuborilmoqda.",
+      "notSent": "Oxirgi yangilik emaili nomzodga yetib bormadi."
+    },
     "moveToCandidate": "Nomzodlar ro'yxatiga o'tkazish",
     "noAnalysis": "AI tahlili qayd etilmagan",
     "reAnalyze": "AI bilan qayta tahlil qilish",

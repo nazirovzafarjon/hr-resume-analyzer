@@ -43,6 +43,7 @@ export default function JobForm({
   );
   const [description, setDescription] = useState(initial?.description ?? "");
   const [hideCompany, setHideCompany] = useState(initial?.hide_company_in_emails ?? false);
+  const [notifyCandidates, setNotifyCandidates] = useState(initial?.notify_candidates ?? true);
   const [errors, setErrors] = useState<FormErrors>({});
   const [saving, setSaving] = useState(false);
 
@@ -52,7 +53,8 @@ export default function JobForm({
     experience !== (initial?.required_experience ?? "") ||
     skills.join(", ") !== (initial?.required_skills ?? "") ||
     description !== (initial?.description ?? "") ||
-    hideCompany !== (initial?.hide_company_in_emails ?? false);
+    hideCompany !== (initial?.hide_company_in_emails ?? false) ||
+    notifyCandidates !== (initial?.notify_candidates ?? true);
 
   useEffect(() => {
     onDirtyChange?.(isDirty);
@@ -78,6 +80,7 @@ export default function JobForm({
         required_skills: skills.join(", "),
         description: description.trim(),
         hide_company_in_emails: hideCompany,
+        notify_candidates: notifyCandidates,
       });
     } finally {
       setSaving(false);
@@ -134,6 +137,19 @@ export default function JobForm({
         hint={t("jobs.optional")}
         disabled={saving}
       />
+
+      <div className="field">
+        <label className="toggle-row">
+          <input
+            type="checkbox"
+            checked={notifyCandidates}
+            disabled={saving}
+            onChange={(event) => setNotifyCandidates(event.target.checked)}
+          />
+          {t("jobs.notifyCandidates")}
+        </label>
+        <p className="field-hint">{t("jobs.notifyCandidatesHint")}</p>
+      </div>
 
       <div className="field">
         <label className="toggle-row">

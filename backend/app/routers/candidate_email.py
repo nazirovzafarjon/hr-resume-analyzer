@@ -83,6 +83,7 @@ def track_application(
         language=info.notification.language,
         emails_stopped=info.emails_stopped,
         linked=application.candidate_account_id is not None,
+        interviews=info.interviews,
     )
 
 

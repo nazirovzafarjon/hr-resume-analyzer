@@ -23,7 +23,7 @@ const privacy: LegalDocument = {
       items: [
         "Account: your name, email, company name and password (stored only as a one-way hash), plus a profile photo and a linked Telegram account if you add them.",
         "Candidates: name, email, phone number, the CV file and its text, GitHub and LinkedIn links, and answers to an application form.",
-        "A CV that an HR user uploads for a candidate, and the email that tells the candidate about it.",
+        "A CV that an HR user uploads for a candidate, and the emails to candidates about their application (CV uploaded, application status, interviews).",
         "Contact form: your name, email and message.",
         "Technical data: IP address, browser type and error reports, used to keep the service secure and to fix faults.",
       ],
@@ -423,7 +423,7 @@ export const en = {
       },
       {
         q: "I'm a candidate. How do I track my application?",
-        a: "Create a free candidate account (or sign in) and then submit the company's application form. Applications sent while signed in appear in your Candidate Portal with their status, timeline, interviews and resume fit. Applications sent as a guest can't be added to an account later.",
+        a: "Create a free candidate account (or sign in) and then submit the company's application form. Applications sent while signed in appear in your Candidate Portal with their status, timeline, interviews and resume fit. If you apply as a guest, important news (such as an interview) usually comes by email, and the link in that email lets you add the application to an account later.",
       },
       {
         q: "Does AI decide who gets hired?",

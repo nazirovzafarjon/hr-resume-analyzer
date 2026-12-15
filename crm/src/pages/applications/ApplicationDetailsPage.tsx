@@ -26,6 +26,7 @@ import StatusBadge from "../../components/ui/StatusBadge";
 import Select from "../../components/forms/Select";
 import ApplicationAnswers from "../../components/applications/ApplicationAnswers";
 import ApplicationSourceBadges from "../../components/applications/ApplicationSourceBadges";
+import CandidateUpdateNote from "../../components/applications/CandidateUpdateNote";
 import ProfileLinks from "../../components/applications/ProfileLinks";
 import ResumeActions from "../../components/applications/ResumeActions";
 import ComparativeAnalysis from "../../components/applications/ComparativeAnalysis";
@@ -438,6 +439,7 @@ export default function ApplicationDetailsPage() {
             onChange={handleStatusChange}
             options={appStatusOptions}
           />
+          <CandidateUpdateNote update={application.candidate_update} />
           <div style={{ marginTop: "1.5rem" }}>
             <Button
               variant="secondary"

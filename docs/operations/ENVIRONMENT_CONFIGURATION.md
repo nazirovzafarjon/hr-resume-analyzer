@@ -65,6 +65,8 @@ This document provides a comprehensive audit of all configuration variables acro
 | `EMAIL_FROM_NAME` | 🟢 | Optional | `YolLab Careers` | Display name in recipient inboxes. |
 | `RESEND_WEBHOOK_SECRET` | 🔴 | Recommended | `whsec_xxxxxxxx` | Signing secret of the Resend webhook to `https://<domain>/api/webhooks/resend` (events: delivered, bounced, complained). Marks bounced candidate emails and stops mailing those addresses. Empty = endpoint off (404). |
 | `CANDIDATE_EMAILS_PER_HR_PER_DAY` | 🟢 | Optional | `100` | How many "review started" emails one HR user may send to candidates in 24 hours. |
+| `CANDIDATE_UPDATE_EMAIL_DELAY_MINUTES` | 🟢 | Optional | `15` | Minutes between HR's change (shortlisted, interview, hired, rejected) and the email to the candidate. A change taken back in that time sends nothing. |
+| `CANDIDATE_UPDATE_EMAILS_PER_HR_PER_DAY` | 🟢 | Optional | `300` | How many such emails one HR user's vacancies send in 24 hours; the rest are postponed, not dropped. |
 | `CANDIDATE_TRACK_LINK_DAYS` / `CANDIDATE_OPTOUT_LINK_DAYS` | 🟢 | Optional | `180` / `365` | Lifetime of the track and opt-out links in candidate emails. |
 
 ### 2.5 Observability

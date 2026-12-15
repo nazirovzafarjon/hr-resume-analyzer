@@ -89,6 +89,8 @@ export type Candidate = {
   candidate_notified_at?: string | null;
   /** The "review started" email of an HR upload; null = none attempted. */
   candidate_notification?: CandidateNotificationInfo | null;
+  /** The newest email about news on the application; null = none yet. */
+  candidate_update?: CandidateUpdateInfo | null;
   created_at: string;
   submitted_at: string;
   company_name: string;
@@ -118,6 +120,16 @@ export type CandidateNotificationInfo = {
   queued_at?: string | null;
   sent_at?: string | null;
   updated_at?: string | null;
+};
+
+/** An email about news on an application (backend `CandidateUpdateInfo`). */
+export type CandidateUpdateInfo = {
+  kind: "status_update" | "interview_update";
+  /** `scheduled`: it leaves at `send_after` unless HR undoes the change. */
+  status: "scheduled" | CandidateNotificationStatus;
+  reason?: string | null;
+  send_after?: string | null;
+  sent_at?: string | null;
 };
 
 export type ApplicationSource = "form" | "manual" | "hr_upload";

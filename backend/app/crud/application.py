@@ -187,12 +187,15 @@ def update_application(db: Session, application: Application, payload: Applicati
     A change of ``application_status`` is also written to the status history
     (the Candidate Portal timeline reads it).
     """
+    from app.services import candidate_updates  # the outbox imports this module
+
     previous_status = application.application_status
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(application, field, value)
     event = None
     if application.application_status != previous_status:
         event = _record_status(db, application, previous_status)
+        candidate_updates.schedule_status(db, application)
     db.commit()
     db.refresh(application)
     if event is not None:

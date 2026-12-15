@@ -1,5 +1,5 @@
 /**
- * Links in the email a candidate gets when HR uploads their CV.
+ * Links in the emails a candidate gets about their application.
  *
  * The signed token from the link is the only credential and travels in the
  * request body. Every bad or expired token answers 410.
@@ -7,6 +7,13 @@
 import { apiRequest } from "./apiClient";
 import type { CandidateStatus } from "../types/candidatePortal";
 import type { Language } from "../contexts/LanguageContext";
+
+/** An interview that is still ahead. */
+export type TrackedInterview = {
+  scheduled_at: string;
+  duration_minutes: number;
+  meeting_link: string | null;
+};
 
 export type TrackedApplication = {
   position: string;
@@ -20,6 +27,8 @@ export type TrackedApplication = {
   emails_stopped: boolean;
   /** Already linked to a YolLab account. */
   linked: boolean;
+  /** Soonest first. */
+  interviews?: TrackedInterview[];
 };
 
 export type OptOutReason = "not_me" | "unsubscribe";

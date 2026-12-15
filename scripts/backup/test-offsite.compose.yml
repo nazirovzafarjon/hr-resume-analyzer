@@ -6,7 +6,7 @@ services:
     image: rclone/rclone:1.76.1
     command: >-
       serve s3 --addr :9000 --auth-key test-access-key,test-secret-key
-      --vfs-cache-mode writes /data
+      --vfs-cache-mode writes --vfs-write-back 0s /data
     tmpfs:
       - /data/yollab-backups
     networks:

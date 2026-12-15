@@ -52,7 +52,11 @@ wait_for 'off-site run succeeded' 1 || die "first run did not succeed"
 compose exec -T backup-offsite sh /opt/backup/offsite_healthcheck.sh || die "not healthy after a good run"
 ok "dump and uploads sent, read back and checked"
 
-compose exec -T s3 test -f /data/yollab-backups/config || die "the bucket holds no repository"
+# The test server answers an upload before the file is on its disk: wait for
+# the first (config) and the last (snapshot) file of a run.
+compose exec -T s3 sh -c 'for _ in $(seq 1 30); do
+    [ -f /data/yollab-backups/config ] && [ -n "$(ls -A /data/yollab-backups/snapshots 2>/dev/null)" ] && exit 0; sleep 1
+done; exit 1' || die "the bucket holds no repository"
 if compose exec -T s3 grep -rqE 'SECRET-|resume_analyzer|cv\.bin' /data/yollab-backups; then
     die "the bucket holds readable data"
 fi

@@ -37,11 +37,14 @@ class Job(Base):
     required_skills: Mapped[str] = mapped_column(Text, default="")
     required_experience: Mapped[str] = mapped_column(String(255), default="")
     leads_count: Mapped[int] = mapped_column(Integer, default=0)
-    # Emails to candidates (HR uploaded their CV) say "a company" instead of
-    # the company name, e.g. for a confidential search.
+    # Emails to candidates say "a company" instead of the company name, e.g.
+    # for a confidential search.
     hide_company_in_emails: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false"
     )
+    # Applicants get an email when their application moves on (shortlisted,
+    # interview, hired, rejected); see ``services.candidate_updates``.
+    notify_candidates: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

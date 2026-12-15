@@ -166,6 +166,21 @@ def send_candidate_notification_task(notification_id: int) -> dict[str, Any]:
     return {"status": status}
 
 
+@celery_app.task(name="app.tasks.notifications.send_due_candidate_updates_task")
+def send_due_candidate_updates_task() -> dict[str, Any]:
+    """Queue the candidate update emails whose delay is over (Celery beat).
+
+    Overlapping runs are safe: each row is locked and decided once
+    (``services.candidate_updates``).
+    """
+    from app.core.database import SessionLocal
+    from app.services import candidate_updates
+
+    with SessionLocal() as db:
+        queued = candidate_updates.send_due(db)
+    return {"queued": queued}
+
+
 @celery_app.task(
     bind=True,
     name="app.tasks.notifications.send_telegram_task",

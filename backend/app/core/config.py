@@ -108,6 +108,12 @@ class Settings(BaseSettings):
     # Candidate notification emails (HR uploaded a CV): how many one HR user
     # may send in 24 hours, and how long the links in them work.
     CANDIDATE_EMAILS_PER_HR_PER_DAY: int = Field(default=100, ge=0, le=10000)
+    # Emails about news on an application (shortlisted, interview, hired,
+    # rejected): how long HR can still take a change back before the email
+    # leaves, and how many one HR user's vacancies send in 24 hours (the rest
+    # wait for the next day's room).
+    CANDIDATE_UPDATE_EMAIL_DELAY_MINUTES: int = Field(default=15, ge=0, le=1440)
+    CANDIDATE_UPDATE_EMAILS_PER_HR_PER_DAY: int = Field(default=300, ge=0, le=10000)
     CANDIDATE_TRACK_LINK_DAYS: int = Field(default=180, ge=1, le=730)
     CANDIDATE_OPTOUT_LINK_DAYS: int = Field(default=365, ge=1, le=1825)
     # Signing secret of the Resend webhook (``whsec_...``) that reports bounces

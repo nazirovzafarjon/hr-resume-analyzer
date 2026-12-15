@@ -221,7 +221,8 @@
     },
     "track": {
       "title": "Ariza holati",
-      "subtitle": "HR jamoasi CV ingizni YolLab orqali ko'rib chiqmoqda.",
+      "subtitle": "YolLab orqali yuborilgan arizangizning hozirgi holati.",
+      "interview": "Suhbat",
       "position": "Vakansiya",
       "company": "Kompaniya",
       "companyHidden": "Ko'rsatilmagan",
@@ -239,11 +240,11 @@
     },
     "emailSettings": {
       "title": "Email xabarlari",
-      "subtitle": "YolLab sizga HR jamoasi CV ingizni ko'rib chiqayotgani haqida yozgan edi.",
+      "subtitle": "YolLab sizga arizangiz haqida yozgan edi.",
       "notMe": "Bu men emasman",
       "notMeHint": "HRga emailni noto'g'ri yozganini bildiramiz va bu manzilga boshqa yozmaymiz.",
       "unsubscribe": "Xabar olishni to'xtatish",
-      "unsubscribeHint": "HR yuklagan CV lar haqida boshqa xat kelmaydi. Ro'yxatdan o'tish va parolni tiklash xatlari bunga kirmaydi.",
+      "unsubscribeHint": "Arizalaringiz haqida boshqa xat kelmaydi. Ro'yxatdan o'tish va parolni tiklash xatlari bunga kirmaydi.",
       "notMeDone": "Rahmat. Bu manzilga boshqa yozmaymiz va HR emailni tuzatishi uchun belgilab qo'ydik.",
       "unsubscribed": "Bo'ldi, bunday xatlar endi kelmaydi."
     }
