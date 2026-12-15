@@ -42,7 +42,7 @@ not only written down.
 | All-or-nothing restore | ✅ | `restore_postgres.sh`: one transaction, `--exit-on-error`; refuses the live database without `--force-production-overwrite` |
 | Backup before each migration | ✅ | `scripts/deploy.sh` |
 | Missed or failed backups visible | ✅ | `backup` container unhealthy after 26 h without a good run |
-| Off-site copies | 🟡 | Needs a storage account (S3-compatible bucket); backups are on the same server until then |
+| Off-site copies | 🟡 | `backup-offsite` service: encrypted with restic, read back after each run, restore tested in CI (`test_offsite.sh`). Needs a bucket at another provider and `COMPOSE_PROFILES=offsite` |
 | Database and uploads at the same instant | ℹ️ | Dumped one after the other; see the backup guide, section 7.2 |
 
 ---

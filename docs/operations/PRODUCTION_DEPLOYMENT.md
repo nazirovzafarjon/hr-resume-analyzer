@@ -238,8 +238,9 @@ docker compose -f docker-compose.prod.yml up -d
 
 The `backup` service takes the first backup right away and then one every day
 at `BACKUP_TIME`, each followed by a restore drill; see
-[DATABASE_BACKUP_AND_RECOVERY.md](DATABASE_BACKUP_AND_RECOVERY.md). Copy the
-`backups-data` volume off-site as well: it lives on the same server.
+[DATABASE_BACKUP_AND_RECOVERY.md](DATABASE_BACKUP_AND_RECOVERY.md). They
+live on the same server, so also turn on the encrypted off-site copy (section
+3.4 there) before real users arrive.
 
 ### 5.5 Verify Service Health
 ```bash

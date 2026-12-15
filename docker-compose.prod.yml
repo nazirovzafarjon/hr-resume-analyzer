@@ -24,6 +24,13 @@ x-backend-environment: &backend-environment
   DEBUG: "false"
   LOG_FORMAT: json
   SENTRY_ENVIRONMENT: production
+  # These containers load the whole `.env`; the off-site backup credentials in
+  # it are blanked here, so a compromised app cannot read or delete backups.
+  BACKUP_OFFSITE_REPOSITORY: ""
+  BACKUP_OFFSITE_REGION: ""
+  BACKUP_OFFSITE_ACCESS_KEY_ID: ""
+  BACKUP_OFFSITE_SECRET_ACCESS_KEY: ""
+  BACKUP_OFFSITE_PASSWORD: ""
   # Derived from the public domains unless set in .env.
   FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-https://${APP_DOMAIN:?Set APP_DOMAIN in .env}}
   GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-https://${APP_DOMAIN}/oauth/callback}
@@ -179,6 +186,81 @@ services:
         reservations:
           cpus: "0.1"
           memory: 64M
+
+  # Encrypted copy of every good backup at another provider (optional `offsite`
+  # profile, BACKUP_OFFSITE_* in .env): an S3-compatible bucket, with restic.
+  # Reads the backups and uploads, never the database; on its own network.
+  # "unhealthy" when the last good run is older than 28 hours.
+  backup-offsite:
+    image: restic/restic:0.20.0
+    container_name: resume-analyzer-backup-offsite
+    hostname: yollab-backup-offsite
+    profiles: ["offsite"]
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/opt/backup/offsite_scheduler.sh"]
+    environment: &offsite-environment
+      RESTIC_REPOSITORY: ${BACKUP_OFFSITE_REPOSITORY:-}
+      RESTIC_PASSWORD: ${BACKUP_OFFSITE_PASSWORD:-}
+      AWS_ACCESS_KEY_ID: ${BACKUP_OFFSITE_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_OFFSITE_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${BACKUP_OFFSITE_REGION:-us-east-1}
+      RESTIC_CACHE_DIR: /state/cache
+      TMPDIR: /state/tmp
+      PGDATABASE: ${POSTGRES_DB:-resume_analyzer}
+      RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+      RETENTION_WEEKS: ${BACKUP_RETENTION_WEEKS:-4}
+      RETENTION_MONTHS: ${BACKUP_RETENTION_MONTHS:-3}
+    volumes:
+      - ./scripts/backup:/opt/backup:ro
+      - backups-data:/backups:ro
+      - uploads-data:/data/uploads:ro
+      - backup-offsite-state:/state
+    networks:
+      - offsite
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: ["ALL"]
+    # Uploads belong to the app's user (10001); this only allows reading them.
+    cap_add: ["DAC_READ_SEARCH"]
+    healthcheck:
+      test: ["CMD", "sh", "/opt/backup/offsite_healthcheck.sh"]
+      interval: 5m
+      timeout: 10s
+      retries: 1
+      # The first run waits for the first local backup.
+      start_period: 60m
+      start_interval: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+        reservations:
+          cpus: "0.1"
+          memory: 64M
+
+  # Fetches a backup from the bucket, only by hand (never started by `up`):
+  #   docker compose -f docker-compose.prod.yml run --rm offsite-restore --list
+  offsite-restore:
+    image: restic/restic:0.20.0
+    profiles: ["offsite-restore"]
+    restart: "no"
+    entrypoint: ["/bin/sh", "/opt/backup/offsite_restore.sh"]
+    environment: *offsite-environment
+    volumes:
+      - ./scripts/backup:/opt/backup:ro
+      - backups-data:/backups
+      - uploads-data:/data/uploads
+      - backup-offsite-state:/state
+    networks:
+      - offsite
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: ["ALL"]
+    # Restored files keep their owner and mode.
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
 
   # Redis Message Broker with AOF (Internal Network Only - No Exposed Public Ports)
   redis:
@@ -607,11 +689,16 @@ services:
           cpus: "0.2"
           memory: 128M
 
+networks:
+  # Off-site backups only: no route to the database or the app.
+  offsite:
+
 volumes:
   postgres-data:
   redis-data:
   uploads-data:
   backups-data:
+  backup-offsite-state:
   certs-data:
   certbot-challenge:
   prometheus-data:

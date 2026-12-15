@@ -174,8 +174,8 @@ docker compose -f docker-compose.prod.yml exec postgres psql -U postgres -d resu
 # 1. Check disk space on the backup volume
 df -h /backups
 
-# 2. Inspect latest backup script log
-tail -n 100 /var/log/resume_analyzer_backup.log
+# 2. Inspect the latest backup logs (local and off-site)
+docker compose -f docker-compose.prod.yml logs --tail 100 backup backup-offsite
 
 # 3. Check PostgreSQL dump permissions
 ls -ld /backups/postgres

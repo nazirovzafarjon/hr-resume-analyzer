@@ -194,7 +194,8 @@ When `LOG_FORMAT=json` or `DEBUG=false`, logs are emitted as single-line JSON:
 
 The backup service is not a Prometheus target: a failed or missed nightly
 backup shows as an **unhealthy `backup` container** (`docker compose ps`, last
-good run older than 26 hours); see the backup guide.
+good run older than 26 hours); see the backup guide. The same goes for the
+off-site copy: `backup-offsite` turns unhealthy after 28 hours.
 
 ---
 
