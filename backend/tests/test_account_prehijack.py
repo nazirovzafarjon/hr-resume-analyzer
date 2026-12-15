@@ -109,7 +109,10 @@ def test_candidate_email_change_needs_the_code(client):
         ]
     )
 
-    pending = client.patch("/api/candidate/profile", json={"email": "victim@example.com"}, headers=headers)
+    pending = client.patch("/api/candidate/profile",
+        json={"email": "victim@example.com", "current_password": CANDIDATE_PASSWORD},
+        headers=headers,
+    )
     assert pending.status_code == 200
     assert pending.json()["email"] == "me@example.com"
     assert pending.json()["pending_email"] == "victim@example.com"
@@ -123,6 +126,40 @@ def test_candidate_email_change_needs_the_code(client):
     confirmed = client.post("/api/candidate/profile/email/confirm", json={"code": code}, headers=headers)
     assert confirmed.status_code == 200
     assert confirmed.json()["email"] == "victim@example.com" and confirmed.json()["pending_email"] is None
+    # Older sessions end; this device continues with the pair it was given.
+    assert client.get("/api/candidate/profile", headers=headers).status_code == 401
+    fresh = _bearer(confirmed.json()["access_token"])
+    assert client.get("/api/candidate/profile", headers=fresh).status_code == 200
+
+
+def test_candidate_email_change_needs_the_current_password(client):
+    from app.core.security import create_candidate_email_verification_token
+
+    created = client.post(
+        "/api/candidate/auth/register",
+        json={"email": "me@example.com", "full_name": "Me", "password": CANDIDATE_PASSWORD},
+    ).json()
+    session = client.post(
+        "/api/candidate/auth/verify-email",
+        json={
+            "token": create_candidate_email_verification_token(created["candidate"]["id"]),
+            "registration_key": created["registration_key"],
+        },
+    ).json()
+    headers = _bearer(session["access_token"])
+    for body in ({}, {"current_password": "WrongPassword1"}):
+        refused = client.patch("/api/candidate/profile", json={"email": "new@example.com", **body}, headers=headers)
+        assert refused.status_code == 400
+    # With the cookie transport the fresh refresh token never reaches the page.
+    changed = client.patch(
+        "/api/candidate/profile/password",
+        json={"current_password": CANDIDATE_PASSWORD, "new_password": "AnotherPass123"},
+        headers={**headers, "X-Refresh-Token-Transport": "cookie"},
+    )
+    assert changed.status_code == 200
+    assert changed.json()["refresh_token"] is None
+    assert "yl_candidate_refresh=" in changed.headers["set-cookie"]
+    client.cookies.clear()
 
 
 # ---------------------------------------------------------------------------
@@ -133,7 +170,12 @@ def test_candidate_email_change_needs_the_code(client):
 def test_hr_email_change_cannot_squat_an_address(client, user, monkeypatch):
     from app.services import auth as auth_service
 
-    client.patch("/api/auth/me", json={"email": "victim@company.com"}, headers=user["headers"])
+    started = client.patch(
+        "/api/auth/me",
+        json={"email": "victim@company.com", "current_password": "StrongPassword123"},
+        headers=user["headers"],
+    )
+    assert started.status_code == 200
     # Without the code the account keeps its email, so the victim's Google
     # sign-in creates their own new account instead of entering this one.
     _google(monkeypatch, auth_service, "victim@company.com")

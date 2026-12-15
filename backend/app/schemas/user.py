@@ -77,6 +77,14 @@ class UserProfileResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class EmailChangedResponse(UserProfileResponse):
+    """The profile with its new email, and this device's new session (older ones ended)."""
+
+    access_token: str
+    refresh_token: str | None = None
+    token_type: str = "bearer"
+
+
 class EmailChangeConfirm(BaseModel):
     """The 6-digit code mailed to the new address (HR and Candidate Portal)."""
 
@@ -91,6 +99,8 @@ class UserProfileUpdate(BaseModel):
 
     full_name: str | None = None
     email: EmailStr | None = None
+    #: Needed only with a new ``email`` (app.services.current_password).
+    current_password: str | None = Field(default=None, max_length=72)
 
     @field_validator("full_name")
     @classmethod

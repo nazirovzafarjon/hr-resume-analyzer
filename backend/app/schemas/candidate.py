@@ -110,6 +110,8 @@ class CandidateProfileUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=1, max_length=255)
     email: EmailStr | None = None
     phone: str | None = Field(default=None, max_length=50)
+    #: Needed only with a new ``email`` (app.services.current_password).
+    current_password: str | None = Field(default=None, max_length=PASSWORD_MAX_LENGTH)
 
     @field_validator("full_name")
     @classmethod
@@ -131,6 +133,14 @@ class CandidateAuthResult(CandidateTokens):
     #: Only while the email is unconfirmed: this browser sends it back with the
     #: emailed link (app.services.registration_proof).
     registration_key: str | None = None
+
+
+class CandidateEmailChanged(CandidateProfile):
+    """The profile with its new email, and this device's new session (older ones ended)."""
+
+    access_token: str
+    refresh_token: str | None = None
+    token_type: str = "bearer"
 
 
 # ---------------------------------------------------------------------------

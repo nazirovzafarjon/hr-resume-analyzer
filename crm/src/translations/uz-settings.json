@@ -82,6 +82,8 @@
     "emailChange": {
       "title": "Yangi emailni tasdiqlang",
       "codeSent": "{email} manziliga 6 xonali kod yubordik. Akkaunt emailini almashtirish uchun uni kiriting; shungacha joriy email saqlanadi.",
+      "currentPassword": "Joriy parol (emailni o'zgartirish uchun kerak)",
+      "needsPassword": "Akkauntingizga Google orqali kirasiz, paroli hali yo'q. Emailni o'zgartirish uchun avval kirish sahifasidagi \"Parolni unutdingizmi?\" orqali parol o'rnating.",
       "codeLabel": "Xatdagi kod",
       "codeInvalid": "Xatdagi 6 xonali kodni kiriting.",
       "confirm": "Emailni tasdiqlash",

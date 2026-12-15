@@ -118,12 +118,19 @@ export function updateCandidateProfile(changes: {
   full_name?: string;
   email?: string;
   phone?: string | null;
+  /** Needed with a new `email`. */
+  current_password?: string;
 }): Promise<CandidateProfile> {
   return apiRequest("/candidate/profile", { ...candidate, method: "PATCH", body: changes });
 }
 
-/** POST /candidate/profile/email/confirm — switch to the pending email with its code. */
-export function confirmCandidateEmailChange(code: string): Promise<CandidateProfile> {
+/**
+ * POST /candidate/profile/email/confirm — switch to the pending email with its
+ * code. Older sessions end; the answer carries this device's fresh pair too.
+ */
+export function confirmCandidateEmailChange(
+  code: string,
+): Promise<CandidateProfile & CandidateTokens> {
   return apiRequest("/candidate/profile/email/confirm", { ...candidate, method: "POST", body: { code } });
 }
 

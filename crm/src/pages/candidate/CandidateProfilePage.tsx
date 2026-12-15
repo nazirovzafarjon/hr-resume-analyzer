@@ -12,6 +12,7 @@ import { useLanguage } from "../../contexts/LanguageContext";
 import { useNotify } from "../../contexts/ToastContext";
 import { useCandidateAuth } from "../../context/CandidateAuthContext";
 import PendingEmailChange from "../../components/settings/PendingEmailChange";
+import EmailChangePassword from "../../components/settings/EmailChangePassword";
 import {
   cancelCandidateEmailChange,
   changeCandidatePassword,
@@ -35,7 +36,13 @@ export default function CandidateProfilePage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [detailErrors, setDetailErrors] = useState<{ fullName?: string; email?: string }>({});
+  const [detailErrors, setDetailErrors] = useState<{
+    fullName?: string;
+    email?: string;
+    emailPassword?: string;
+  }>({});
+  // Asked only while the email field holds a new address.
+  const [emailPassword, setEmailPassword] = useState("");
   const [savingDetails, setSavingDetails] = useState(false);
   const [imageBusy, setImageBusy] = useState(false);
 
@@ -49,16 +56,20 @@ export default function CandidateProfilePage() {
     setFullName(profile.full_name);
     setEmail(profile.email);
     setPhone(profile.phone ?? "");
+    setEmailPassword("");
   }, [profile]);
 
   if (!profile) return <PortalLoading />;
   const image = candidateImageUrl(profile.profile_image);
+  const hasPassword = profile.has_password;
+  const emailChanged = email.trim().toLowerCase() !== profile.email.toLowerCase();
 
   async function handleDetails(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const errors: typeof detailErrors = {};
     if (!fullName.trim()) errors.fullName = t("portal.profile.nameRequired");
     if (!isValidEmail(email)) errors.email = t("auth.invalidEmail");
+    if (emailChanged && hasPassword && !emailPassword) errors.emailPassword = t("auth.passwordRequired");
     setDetailErrors(errors);
     if (Object.keys(errors).length) return;
     setSavingDetails(true);
@@ -68,7 +79,9 @@ export default function CandidateProfilePage() {
       const updated = await updateCandidateProfile({
         full_name: fullName.trim(),
         phone: phone.trim() || null,
-        ...(nextEmail.toLowerCase() !== (profile?.email ?? "").toLowerCase() ? { email: nextEmail } : {}),
+        ...(emailChanged
+          ? { email: nextEmail, current_password: emailPassword || undefined }
+          : {}),
       });
       setProfile(updated);
       notify.success(
@@ -194,6 +207,15 @@ export default function CandidateProfilePage() {
                 />
               )}
             </FormField>
+            {emailChanged && (
+              <EmailChangePassword
+                hasPassword={hasPassword}
+                value={emailPassword}
+                onChange={setEmailPassword}
+                error={detailErrors.emailPassword}
+                disabled={savingDetails}
+              />
+            )}
             <FormField label={t("portal.profile.phone")}>
               {(id) => (
                 <input
@@ -217,7 +239,10 @@ export default function CandidateProfilePage() {
             <PendingEmailChange
               pendingEmail={profile.pending_email}
               onConfirm={async (code) => {
-                setProfile(await confirmCandidateEmailChange(code));
+                const { access_token, refresh_token, token_type, ...changed } =
+                  await confirmCandidateEmailChange(code);
+                // Other devices were signed out; this one has a new pair.
+                signIn({ access_token, refresh_token, token_type }, changed);
                 notify.success(t("settings.emailChange.confirmed"));
               }}
               onCancel={async () => {

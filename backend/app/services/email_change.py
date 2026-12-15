@@ -9,7 +9,9 @@ audit 2026-12-13).
 
 Now the new address waits in ``email_change_requests`` and a 6-digit code is
 mailed to it; only that code switches the email. Until then the account is
-untouched and stays usable. The same rules as registration codes apply:
+untouched and stays usable. Asking for the change needs the current password,
+and the switch ends every older session and tells the old address, so a stolen
+session cannot quietly carry the account off (security review 2026-12-15). The same rules as registration codes apply:
 bcrypt-hashed, ``EMAIL_VERIFICATION_CODE_EXPIRE_MINUTES``,
 ``EMAIL_VERIFICATION_MAX_ATTEMPTS``, and requests are paced per account.
 
@@ -32,9 +34,11 @@ from app.core.rate_limit import SlidingWindowLimiter
 from app.core.security import hash_password, verify_password
 from app.crud import candidate_account as candidate_crud
 from app.crud import user as user_crud
+from app.crud.query_utils import take_attempt
 from app.models.candidate_account import CandidateAccount
 from app.models.email_change_request import EmailChangeRequest
 from app.models.user import User
+from app.services import current_password as current_password_service
 from app.services import email as email_service
 from app.services.email_verification import generate_code
 
@@ -119,19 +123,26 @@ def pending_email(db: Session, account: Account) -> str | None:
     return request.new_email if request is not None else None
 
 
-def request_change(db: Session, account: Account, new_email: str) -> bool:
+def request_change(
+    db: Session, account: Account, new_email: str, current_password: str | None = None
+) -> bool:
     """Mail a code to ``new_email``; ``False`` when it already is the account's email.
 
     Asking again replaces the previous request (new code, new address).
 
     Raises:
-        EmailChangeError: 429 when asked too often, 400 when the address
-            belongs to another account, 503 when the code cannot be sent.
+        EmailChangeError: 400 for a missing/wrong current password or an
+            address of another account, 429 when asked too often, 503 when the
+            code cannot be sent.
     """
     email = new_email.strip().lower()
     if email == (account.email or "").strip().lower():
         cancel(db, account)
         return False
+    try:
+        current_password_service.require(account, current_password)
+    except current_password_service.CurrentPasswordError as exc:
+        raise EmailChangeError(exc.message, exc.status_code, exc.retry_after) from exc
     if _email_taken(db, account, email):
         raise EmailChangeError(EMAIL_TAKEN_MESSAGE)
 
@@ -167,8 +178,28 @@ def request_change(db: Session, account: Account, new_email: str) -> bool:
     return True
 
 
-def confirm_change(db: Session, account: AccountT, code: str) -> AccountT:
+def _end_sessions(db: Session, account: Account) -> datetime:
+    """End every session and unused reset link of the account; return the cutoff.
+
+    Links mailed to the *old* address must not open the account any more.
+    """
+    if isinstance(account, User):
+        from app.core.token_registry import revoke_sessions_before
+
+        return revoke_sessions_before(account.id, db=db)
+    from app.services.candidate_auth import _revocation_cutoff
+
+    cutoff = _revocation_cutoff()
+    account.password_changed_at = cutoff
+    db.commit()
+    return cutoff
+
+
+def confirm_change(db: Session, account: AccountT, code: str) -> tuple[AccountT, datetime]:
     """Switch the account to the pending address when ``code`` is right.
+
+    Returns the account and the cutoff its older sessions ended at: the
+    caller's new session must be stamped with it.
 
     Raises:
         EmailChangeError: 400 for a missing/expired/wrong code or an address
@@ -177,11 +208,11 @@ def confirm_change(db: Session, account: AccountT, code: str) -> AccountT:
     request = get_pending(db, account)
     if request is None:
         raise EmailChangeError(NO_PENDING_MESSAGE)
-    if request.attempts >= settings.EMAIL_VERIFICATION_MAX_ATTEMPTS:
+    # Counted before the code is checked, so parallel guesses cannot share one attempt.
+    if not take_attempt(db, EmailChangeRequest, request.id, settings.EMAIL_VERIFICATION_MAX_ATTEMPTS):
         raise EmailChangeError(TOO_MANY_ATTEMPTS_MESSAGE)
+    db.refresh(request)
     if not verify_password((code or "").strip(), request.code_hash):
-        request.attempts += 1
-        db.commit()
         if request.attempts >= settings.EMAIL_VERIFICATION_MAX_ATTEMPTS:
             raise EmailChangeError(TOO_MANY_ATTEMPTS_MESSAGE)
         raise EmailChangeError(INVALID_CODE_MESSAGE)
@@ -200,6 +231,7 @@ def confirm_change(db: Session, account: AccountT, code: str) -> AccountT:
     except IntegrityError as exc:
         db.rollback()
         raise EmailChangeError(EMAIL_TAKEN_MESSAGE) from exc
+    cutoff = _end_sessions(db, account)
     db.refresh(account)
     logger.info(
         "Account email changed: kind=%s account=%s from=%s",
@@ -207,7 +239,7 @@ def confirm_change(db: Session, account: AccountT, code: str) -> AccountT:
         account.id,
         email_service._mask_email(old_email),
     )
-    return account
+    return account, cutoff
 
 
 def cancel(db: Session, account: Account) -> None:

@@ -31,6 +31,7 @@ import {
 import { getErrorMessage } from "../../utils/apiError";
 import { getPasswordError, isValidEmail } from "../../utils/validate";
 import PendingEmailChange from "../../components/settings/PendingEmailChange";
+import EmailChangePassword from "../../components/settings/EmailChangePassword";
 import type { UserProfile } from "../../types/user";
 
 /** Mirrors the backend's PROFILE_IMAGE_MAX_SIZE_MB (app/core/config.py). */
@@ -84,6 +85,11 @@ export default function SettingsPage() {
   const [email, setEmail] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
+  // Asked only while the email field holds a new address.
+  const [emailPassword, setEmailPassword] = useState("");
+  const [emailPasswordError, setEmailPasswordError] = useState<string | null>(null);
+  const emailChanged =
+    profile !== null && email.trim().toLowerCase() !== profile.email.toLowerCase();
   const [profileFeedback, setProfileFeedback] = useState<Feedback>(null);
   const [saving, setSaving] = useState(false);
 
@@ -130,6 +136,7 @@ export default function SettingsPage() {
     setProfile(data);
     setName(data.full_name);
     setEmail(data.email);
+    setEmailPassword("");
     setImagePreview(null);
   }
 
@@ -151,7 +158,10 @@ export default function SettingsPage() {
       : null;
     setNameError(nextNameError);
     setEmailError(nextEmailError);
-    if (nextNameError || nextEmailError) return;
+    const nextPasswordError =
+      emailChanged && profile.has_password && !emailPassword ? t("auth.passwordRequired") : null;
+    setEmailPasswordError(nextPasswordError);
+    if (nextNameError || nextEmailError || nextPasswordError) return;
 
     setSaving(true);
     try {
@@ -160,7 +170,9 @@ export default function SettingsPage() {
       const nextEmail = email.trim();
       const data = await updateProfile({
         full_name: name.trim(),
-        ...(profile && nextEmail.toLowerCase() !== profile.email.toLowerCase() ? { email: nextEmail } : {}),
+        ...(emailChanged
+          ? { email: nextEmail, current_password: emailPassword || undefined }
+          : {}),
       });
       applyProfile(data);
       const msg = data.pending_email
@@ -402,6 +414,15 @@ export default function SettingsPage() {
                 error={emailError || undefined}
                 required
               />
+              {emailChanged && (
+                <EmailChangePassword
+                  hasPassword={profile.has_password}
+                  value={emailPassword}
+                  onChange={setEmailPassword}
+                  error={emailPasswordError || undefined}
+                  disabled={saving}
+                />
+              )}
 
               {profileFeedback && (
                 <AuthMessage type={profileFeedback.kind}>{profileFeedback.text}</AuthMessage>
@@ -411,7 +432,10 @@ export default function SettingsPage() {
                 <PendingEmailChange
                   pendingEmail={profile.pending_email}
                   onConfirm={async (code) => {
-                    applyProfile(await confirmEmailChange(code));
+                    const changed = await confirmEmailChange(code);
+                    // Other devices were signed out; this one has a new pair.
+                    signIn(changed);
+                    applyProfile(changed);
                     clearProfileCardFeedback();
                     notify.success(t("settings.emailChange.confirmed"));
                   }}

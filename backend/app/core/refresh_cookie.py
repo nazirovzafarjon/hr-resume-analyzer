@@ -21,7 +21,7 @@ suite, an older CRM still holding a token in localStorage) keep getting the
 token in the body, unchanged.
 
 Plain ASGI middleware. It buffers only JSON responses of opted-in requests
-under the auth and Telegram prefixes; everything else streams through.
+under the auth, candidate profile and Telegram prefixes; everything else streams through.
 """
 
 from __future__ import annotations
@@ -56,6 +56,8 @@ _BY_PURPOSE = {TOKEN_PURPOSE_REFRESH: HR, TOKEN_PURPOSE_CANDIDATE_REFRESH: CANDI
 _TOKEN_PREFIXES = (
     f"{settings.API_PREFIX}/auth/",
     f"{settings.API_PREFIX}/candidate/auth/",
+    # Password and email changes answer with a fresh pair too.
+    f"{settings.API_PREFIX}/candidate/profile/",
     f"{settings.API_PREFIX}/telegram/",
 )
 

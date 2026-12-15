@@ -35,6 +35,11 @@ New HR and candidate registrations undergo two-phase verification:
 5. **Whose password it is** (`app/services/registration_proof.py`): the link or code proves the address, not who started the sign-up. Confirming also needs the `registration_key` the sign-up returned (kept by that browser) or a `password`, which becomes the account's password. Without either the API answers **409 `PASSWORD_REQUIRED`** and consumes nothing. So a stranger who signs up with someone's address never ends up knowing the password of the confirmed account; for candidates their sessions end too.
 6. **Pace** (`app/services/signup_throttle.py`, per hour): 5 sign-ups per address, 20 per client; 10 wrong codes per address, 30 per client, counted across new codes. A code's 5 attempts are counted in one atomic UPDATE, so parallel guesses cannot exceed them. Wrong codes never block the emailed link.
 
+### Changing the Email or Password
+- Both need the **current password** (`app/services/current_password.py`); 5 wrong ones in 15 minutes lock these changes for that account (429). A Google-only account adds a password through "Forgot password" first.
+- A new email is applied only with the 6-digit code mailed to it. The switch ends every other session and unused reset link, and the old address gets a notice.
+- **Reset links work once**, and never after a later password or email change.
+
 ### Sign-in Brute-Force Protection & Rate Limits
 - **Account lockout**: `LOGIN_MAX_FAILURES_PER_ACCOUNT` (5) wrong passwords for one email within `LOGIN_FAILURE_WINDOW_SECONDS` (15 min) lock that email on `POST /api/auth/login` and `POST /api/candidate/auth/login` (HR and candidate accounts are counted separately). Unknown emails are locked exactly like real ones, so the answer never reveals whether an account exists; the email is kept only as a SHA-256 hash.
 - **Address lockout**: `LOGIN_MAX_FAILURES_PER_IP` (30) wrong passwords from one address across any emails lock that address (password spraying, credential stuffing).
@@ -48,7 +53,7 @@ New HR and candidate registrations undergo two-phase verification:
 
 1. **Secret Keys**: Always generate a high-entropy string of at least 32 characters for `SECRET_KEY`. Running with default keys in non-debug mode logs a prominent startup warning.
 2. **Encrypted AI Keys**: Always configure `AI_CREDENTIAL_ENCRYPTION_KEY`. If this key is lost, previously saved user AI API keys cannot be decrypted and must be re-entered.
-3. **SSRF Mitigation**: Custom base URLs configured for generic OpenAI-compatible providers are validated against private IP ranges and loopback interfaces. Never disable this validation.
+3. **SSRF Mitigation**: Custom base URLs configured for generic OpenAI-compatible providers must resolve to public addresses only: private, loopback, link-local, shared (CGNAT `100.64.0.0/10`), reserved and cloud-metadata ranges are refused. Never disable this validation.
 4. **Resend Email Domain**: The default `onboarding@resend.dev` sender is restricted to delivering messages to the account owner's email address. Configure a verified custom domain before deploying to production.
 5. **CORS Configuration**: Restrict `BACKEND_CORS_ORIGINS` to the exact production domains of the CRM and Landing frontend deployments.
 6. **File Storage Permissions**: Ensure `uploads/` permissions restrict direct script execution. The `/uploads/profile` path only serves static images; resume files in `uploads/resumes/` are served strictly via authenticated API endpoints (`GET /api/applications/{id}/resume`).

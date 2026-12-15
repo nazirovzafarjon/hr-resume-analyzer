@@ -33,6 +33,8 @@ export type UserProfile = {
 export type ProfileUpdateInput = {
   full_name?: string;
   email?: string;
+  /** Needed with a new `email`. */
+  current_password?: string;
 };
 
 /** Payload for PATCH /api/auth/me/password. */

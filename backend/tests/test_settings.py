@@ -31,12 +31,14 @@ NEW_PASSWORD = "BrandNewPassword123"
 
 def _change_email(client, user, new_email):
     """Request an email change and confirm it with the code that was mailed."""
-    response = client.patch("/api/auth/me", json={"email": new_email}, headers=user["headers"])
+    response = client.patch("/api/auth/me", json={"email": new_email, "current_password": PASSWORD}, headers=user["headers"])
     assert response.status_code == 200
     address, code = EMAIL_CHANGE_CODES[-1]
     assert address == new_email
     confirmed = client.post("/api/auth/me/email/confirm", json={"code": code}, headers=user["headers"])
     assert confirmed.status_code == 200
+    # Older sessions ended; carry on with the one this device was given.
+    user["headers"] = {"Authorization": f"Bearer {confirmed.json()['access_token']}"}
     return confirmed.json()
 
 
@@ -104,7 +106,7 @@ class TestUpdateMe:
 
     def test_new_email_waits_for_its_code(self, client, user):
         response = client.patch(
-            "/api/auth/me", json={"email": "renamed@example.com"}, headers=user["headers"]
+            "/api/auth/me", json={"email": "renamed@example.com", "current_password": PASSWORD}, headers=user["headers"]
         )
         assert response.status_code == 200
         body = response.json()
@@ -124,7 +126,7 @@ class TestUpdateMe:
         # local part keeps its case, so this is the same normalization the
         # rest of the app applies.
         response = client.patch(
-            "/api/auth/me", json={"email": "Mixed.Case@Example.COM"}, headers=user["headers"]
+            "/api/auth/me", json={"email": "Mixed.Case@Example.COM", "current_password": PASSWORD}, headers=user["headers"]
         )
         assert response.status_code == 200
         assert response.json()["pending_email"] == "mixed.case@example.com"
@@ -132,7 +134,11 @@ class TestUpdateMe:
     def test_update_both_fields(self, client, user):
         response = client.patch(
             "/api/auth/me",
-            json={"full_name": "John Smith", "email": "john.smith@example.com"},
+            json={
+                "full_name": "John Smith",
+                "email": "john.smith@example.com",
+                "current_password": PASSWORD,
+            },
             headers=user["headers"],
         )
         assert response.status_code == 200
@@ -142,7 +148,7 @@ class TestUpdateMe:
         assert body["pending_email"] == "john.smith@example.com"
 
     def test_wrong_code_is_refused_and_attempts_are_capped(self, client, user):
-        client.patch("/api/auth/me", json={"email": "renamed@example.com"}, headers=user["headers"])
+        client.patch("/api/auth/me", json={"email": "renamed@example.com", "current_password": PASSWORD}, headers=user["headers"])
         code = EMAIL_CHANGE_CODES[-1][1]
         wrong = "000000" if code != "000000" else "111111"
         for _ in range(settings.EMAIL_VERIFICATION_MAX_ATTEMPTS):
@@ -156,7 +162,7 @@ class TestUpdateMe:
         assert response.status_code == 400
 
     def test_cancel_pending_change(self, client, user):
-        client.patch("/api/auth/me", json={"email": "renamed@example.com"}, headers=user["headers"])
+        client.patch("/api/auth/me", json={"email": "renamed@example.com", "current_password": PASSWORD}, headers=user["headers"])
         cancelled = client.delete("/api/auth/me/email/pending", headers=user["headers"])
         assert cancelled.status_code == 200 and cancelled.json()["pending_email"] is None
         code = EMAIL_CHANGE_CODES[-1][1]
@@ -167,10 +173,59 @@ class TestUpdateMe:
 
         for index in range(CHANGE_REQUESTS_PER_HOUR):
             assert client.patch(
-                "/api/auth/me", json={"email": f"n{index}@example.com"}, headers=user["headers"]
+                "/api/auth/me", json={"email": f"n{index}@example.com", "current_password": PASSWORD}, headers=user["headers"]
             ).status_code == 200
-        throttled = client.patch("/api/auth/me", json={"email": "late@example.com"}, headers=user["headers"])
+        throttled = client.patch("/api/auth/me", json={"email": "late@example.com", "current_password": PASSWORD}, headers=user["headers"])
         assert throttled.status_code == 429 and "Retry-After" in throttled.headers
+
+    def test_email_change_needs_the_current_password(self, client, user):
+        for body in ({}, {"current_password": "WrongPassword1"}):
+            refused = client.patch(
+                "/api/auth/me", json={"email": "renamed@example.com", **body}, headers=user["headers"]
+            )
+            assert refused.status_code == 400
+            assert "password" in refused.json()["detail"].lower()
+        assert EMAIL_CHANGE_CODES == []
+
+    def test_wrong_current_passwords_are_limited(self, client, user):
+        def attempt(password):
+            return client.patch(
+                "/api/auth/me/password",
+                json={"current_password": password, "new_password": NEW_PASSWORD},
+                headers=user["headers"],
+            )
+
+        for _ in range(settings.LOGIN_MAX_FAILURES_PER_ACCOUNT):
+            assert attempt("WrongPassword1").status_code == 400
+        # One window for both changes, and the right password waits too.
+        locked = attempt(PASSWORD)
+        assert locked.status_code == 429 and int(locked.headers["Retry-After"]) > 0
+        email = client.patch(
+            "/api/auth/me", json={"email": "x@example.com", "current_password": PASSWORD}, headers=user["headers"]
+        )
+        assert email.status_code == 429 and "Retry-After" in email.headers
+
+    def test_google_only_account_must_set_a_password_first(self, client, user, db_session):
+        account = get_user_by_email(db_session, user["email"])
+        account.hashed_password = None
+        db_session.commit()
+        refused = client.patch("/api/auth/me", json={"email": "renamed@example.com"}, headers=user["headers"])
+        assert refused.status_code == 400 and "Forgot password" in refused.json()["detail"]
+
+    def test_confirmed_change_ends_other_sessions_and_tells_the_old_address(self, client, user, monkeypatch):
+        from app.core.security import create_password_reset_token
+
+        notices = []
+        monkeypatch.setattr("app.services.email.send_email_changed_notice", lambda *a: notices.append(a))
+        old_headers = dict(user["headers"])
+        old_link = create_password_reset_token(user["id"])
+        _change_email(client, user, "renamed@example.com")
+        assert notices == [(user["email"], "renamed@example.com")]
+        assert client.get("/api/auth/me", headers=old_headers).status_code == 401
+        assert client.get("/api/auth/me", headers=user["headers"]).status_code == 200
+        # A reset link mailed to the old address no longer opens the account.
+        stale = client.post("/api/auth/reset-password", json={"token": old_link, "new_password": NEW_PASSWORD})
+        assert stale.status_code == 400
 
     def test_empty_body_is_a_no_op(self, client, user):
         response = client.patch("/api/auth/me", json={}, headers=user["headers"])
@@ -198,7 +253,7 @@ class TestUpdateMe:
 
     def test_duplicate_email_rejected(self, client, user, other_user):
         response = client.patch(
-            "/api/auth/me", json={"email": other_user["email"]}, headers=user["headers"]
+            "/api/auth/me", json={"email": other_user["email"], "current_password": PASSWORD}, headers=user["headers"]
         )
         assert response.status_code == 400
         assert "already exists" in response.json()["detail"]
@@ -214,7 +269,7 @@ class TestUpdateMe:
 
     def test_user_stays_authenticated_and_can_login_with_new_email(self, client, user):
         _change_email(client, user, "renamed@example.com")
-        # The existing token keeps working (the JWT only carries the user id).
+        # The session that came with the confirmation works.
         assert client.get("/api/auth/me", headers=user["headers"]).status_code == 200
         # Login with the new email + the unchanged password works; the old email
         # no longer does.
