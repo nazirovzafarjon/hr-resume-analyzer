@@ -12,13 +12,20 @@ import type {
   SignInResult,
   SkipResetInput,
 } from "../types/auth";
+import {
+  forgetRegistrationKey,
+  getRegistrationKey,
+  rememberRegistrationKey,
+} from "../auth/registrationKey";
 
 /** POST /api/auth/register — initiate two-phase registration (requires email confirmation). */
-export function register(input: RegisterInput): Promise<RegisterResponse> {
-  return apiRequest<RegisterResponse>("/auth/register", {
+export async function register(input: RegisterInput): Promise<RegisterResponse> {
+  const response = await apiRequest<RegisterResponse>("/auth/register", {
     method: "POST",
     body: input,
   });
+  rememberRegistrationKey("hr", response.registration_key);
+  return response;
 }
 
 /** POST /api/auth/login — exchange credentials for a token pair. */
@@ -67,9 +74,11 @@ export function switchRole(role: SessionRole): Promise<AuthResponse> {
  *
  * Returns a fresh session (the backend signs the account in as part of the
  * verification), or throws ApiError(400) for an invalid/expired/used credential.
+ * ApiError(409, code PASSWORD_REQUIRED) means this browser did not start the
+ * sign-up: ask for a password and call again with it.
  */
-export function verifyEmail(
-  tokenOrEmail: string | { token?: string; email?: string; code?: string },
+export async function verifyEmail(
+  tokenOrEmail: string | { token?: string; email?: string; code?: string; password?: string },
   code?: string,
 ): Promise<SignInResult> {
   const body =
@@ -79,10 +88,13 @@ export function verifyEmail(
       ? { email: tokenOrEmail, code }
       : { token: tokenOrEmail };
 
-  return apiRequest<SignInResult>("/auth/verify-email", {
+  const registrationKey = getRegistrationKey("hr");
+  const result = await apiRequest<SignInResult>("/auth/verify-email", {
     method: "POST",
-    body,
+    body: registrationKey ? { ...body, registration_key: registrationKey } : body,
   });
+  forgetRegistrationKey("hr");
+  return result;
 }
 
 /**

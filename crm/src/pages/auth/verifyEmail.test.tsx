@@ -184,6 +184,69 @@ describe("VerifyEmailPage (OTP)", () => {
   });
 });
 
+describe("VerifyEmailPage outside the browser that registered", () => {
+  const session = {
+    access_token: fakeJwt({ role: "user", email_verified: true }),
+    refresh_token: "r",
+    token_type: "bearer" as const,
+    is_email_verified: true,
+  };
+
+  it("asks for a password and repeats the link with it", async () => {
+    const { ApiError } = await import("../../utils/apiError");
+    mocked.verifyEmail
+      .mockRejectedValueOnce(new ApiError(409, "Enter a password", "PASSWORD_REQUIRED"))
+      .mockResolvedValueOnce(session);
+    renderWithProviders(<VerifyEmailPage />, {
+      path: "/verify-email?token=link-token",
+      routes: [{ path: "/dashboard", element: <LocationProbe /> }],
+    });
+
+    const confirm = await screen.findByRole("button", { name: /It's me/i });
+    fireEvent.click(confirm);
+    const password = await screen.findByLabelText("Password");
+    const submit = screen.getByRole<HTMLButtonElement>("button", { name: /It's me/i });
+    expect(submit.disabled).toBe(true);
+
+    fireEvent.change(password, { target: { value: "OwnerPass123" } });
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(mocked.verifyEmail).toHaveBeenLastCalledWith({
+        token: "link-token",
+        password: "OwnerPass123",
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("location").textContent).toBe("/dashboard"),
+    );
+  });
+
+  it("asks for a password and repeats the code with it", async () => {
+    const { ApiError } = await import("../../utils/apiError");
+    mocked.verifyEmail
+      .mockRejectedValueOnce(new ApiError(409, "Enter a password", "PASSWORD_REQUIRED"))
+      .mockResolvedValueOnce(session);
+    renderWithProviders(<VerifyEmailPage />, { path: "/verify-email" });
+
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: "jane@example.com" },
+    });
+    fireEvent.change(otpBoxes()[0], { target: { value: "483921" } });
+    fireEvent.click(screen.getByRole("button", { name: /verify email/i }));
+    fireEvent.change(await screen.findByLabelText("Password"), {
+      target: { value: "OwnerPass123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /verify email/i }));
+    await waitFor(() =>
+      expect(mocked.verifyEmail).toHaveBeenLastCalledWith({
+        email: "jane@example.com",
+        code: "483921",
+        password: "OwnerPass123",
+      }),
+    );
+  });
+});
+
 describe("RegisterPage email verification (Two-Phase Flow)", () => {
   it("displays verification modal upon registration with zero auto-redirect", async () => {
     mocked.register.mockResolvedValue({

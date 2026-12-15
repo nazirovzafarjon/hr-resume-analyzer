@@ -56,7 +56,9 @@ from app.services import email_verification as email_verification_service
 from app.services import login_throttle
 from app.services import email_change
 from app.services import profile as profile_service
+from app.services import registration_proof
 from app.services import reset_request_throttle
+from app.services import signup_throttle
 from app.services.audit import AuditAction, AuditContext, AuditResource
 from app.services.google_auth import GoogleAuthError
 
@@ -109,7 +111,16 @@ def register(
     Errors:
     * 400 — the email is already registered
     * 403 — an administrator has switched registration off
+    * 429 — too many sign-ups for this address or from this client
     """
+    try:
+        signup_throttle.check_signup(signup_throttle.HR, str(payload.email), audit_ctx.ip_address)
+    except signup_throttle.SignupThrottledError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.message,
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
     try:
         pending, delivery = auth_service.initiate_registration(db, payload, audit_ctx)
     except auth_service.RegistrationDisabledError as exc:
@@ -129,6 +140,9 @@ def register(
         requires_verification=True,
         verification_email_sent=delivery.success,
         email_delivery_error=delivery.error if not delivery.success else None,
+        registration_key=registration_proof.registration_key(
+            registration_proof.HR, pending.id, pending.hashed_password
+        ),
     )
 
 
@@ -266,7 +280,20 @@ def verify_email(
     Errors:
     * 400 — invalid, expired or already-used credential
     * 400 — the email is already verified
+    * 409 ``PASSWORD_REQUIRED`` — confirmed outside the browser that registered:
+      repeat with a ``password``, which becomes the account's password
+    * 429 — too many wrong codes for this address or from this client
     """
+    code_email = str(payload.email) if payload.email and not payload.token else None
+    try:
+        if code_email:
+            signup_throttle.ensure_code_allowed(code_email, audit_ctx.ip_address)
+    except signup_throttle.SignupThrottledError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.message,
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
     try:
         user = auth_service.verify_email(
             db,
@@ -274,8 +301,12 @@ def verify_email(
             email=str(payload.email) if payload.email else None,
             code=payload.code,
             audit_ctx=audit_ctx,
+            registration_key=payload.registration_key,
+            password=payload.password,
         )
     except email_verification_service.InvalidVerificationCode as exc:
+        if code_email:
+            signup_throttle.record_code_failure(code_email, audit_ctx.ip_address)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=exc.message
         ) from exc

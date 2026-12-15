@@ -47,11 +47,11 @@ def _register(client, email=HR_EMAIL, password=HR_PASSWORD):
 
 
 def _verify_code(client, code, email=HR_EMAIL):
-    return client.post("/api/auth/verify-email", json={"email": email, "code": code})
+    return client.post("/api/auth/verify-email", json={"email": email, "code": code, "password": HR_PASSWORD})
 
 
 def _verify_token(client, token):
-    return client.post("/api/auth/verify-email", json={"token": token})
+    return client.post("/api/auth/verify-email", json={"token": token, "password": HR_PASSWORD})
 
 
 @pytest.fixture

@@ -2,7 +2,7 @@
 
 from typing import Any, TypeVar, cast
 
-from sqlalchemy import ColumnElement, CursorResult, Result, Select, func, select, true
+from sqlalchemy import ColumnElement, CursorResult, Result, Select, func, select, true, update
 from sqlalchemy.orm import Session
 
 T = TypeVar("T")
@@ -18,6 +18,31 @@ def affected_rows(result: Result[*tuple[Any, ...]]) -> int:
     ``CursorResult``, which carries ``rowcount``.
     """
     return cast(CursorResult[*tuple[Any, ...]], result).rowcount or 0
+
+
+def take_attempt(db: Session, model: Any, row_id: int, limit: int) -> bool:
+    """Use up one of a code's ``limit`` attempts; ``False`` when none is left.
+
+    Call it *before* comparing the code. The conditional UPDATE is the guard:
+    the row lock makes parallel requests queue up, so a burst of guesses can
+    never read the same old counter and get more than ``limit`` tries between
+    them (a read, a slow bcrypt check and a write would allow that). Commits.
+    """
+    result = db.execute(
+        update(model)
+        .where(model.id == row_id, model.attempts < limit)
+        .values(attempts=model.attempts + 1)
+    )
+    db.commit()
+    return affected_rows(result) == 1
+
+
+def return_attempt(db: Session, model: Any, row_id: int) -> None:
+    """Give back the attempt a *correct* code used when the caller must ask again. Commits."""
+    db.execute(
+        update(model).where(model.id == row_id, model.attempts > 0).values(attempts=model.attempts - 1)
+    )
+    db.commit()
 
 
 def owner_filter(column: Any, owner_id: int | None) -> ColumnElement[bool]:

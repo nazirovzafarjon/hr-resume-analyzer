@@ -20,7 +20,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.core.celery_app import check_celery_broker_health
 from app.core.config import settings
 from app.core.database import SessionLocal, engine
-from app.core.errors import EMAIL_VERIFICATION_REQUIRED, EmailVerificationRequiredError
+from app.core.errors import (
+    EMAIL_VERIFICATION_REQUIRED,
+    PASSWORD_REQUIRED,
+    EmailVerificationRequiredError,
+    PasswordRequiredError,
+)
 from app.core.file_storage import Keyring, StorageConfigurationError, get_file_storage
 from app.core.refresh_cookie import RefreshCookieMiddleware
 from app.core.logging_config import configure_logging
@@ -105,6 +110,11 @@ async def _handle_email_verification_required(
         status_code=403,
         content={"detail": str(exc), "code": EMAIL_VERIFICATION_REQUIRED},
     )
+
+
+async def _handle_password_required(request: Request, exc: PasswordRequiredError) -> JSONResponse:
+    """Ask the frontend for a password before an email confirmation (coded 409)."""
+    return JSONResponse(status_code=409, content={"detail": str(exc), "code": PASSWORD_REQUIRED})
 
 
 def _report_unhandled_error(scope: MutableMapping[str, Any], exc: Exception) -> None:
@@ -380,6 +390,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(
         EmailVerificationRequiredError, _handle_email_verification_required  # type: ignore[arg-type]
     )
+    app.add_exception_handler(PasswordRequiredError, _handle_password_required)  # type: ignore[arg-type]
     app.add_exception_handler(StarletteHTTPException, _handle_http_exception)  # type: ignore[arg-type]
     app.add_exception_handler(Exception, _handle_unexpected_error)
 

@@ -5,9 +5,11 @@ import AuthCard from "./AuthCard";
 import AuthInput from "./AuthInput";
 import AuthButton from "./AuthButton";
 import AuthMessage from "./AuthMessage";
+import ConfirmPasswordFields from "./ConfirmPasswordFields";
 import PageMeta from "../seo/PageMeta";
 import { useLanguage } from "../../contexts/LanguageContext";
-import { getErrorMessage } from "../../utils/apiError";
+import { getErrorMessage, isPasswordRequired } from "../../utils/apiError";
+import { PASSWORD_MIN_LENGTH } from "../../utils/validate";
 
 /** Seconds the resend button stays disabled after a successful send. */
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -21,16 +23,17 @@ type Props = {
   loginPath: string;
   /**
    * Consume the link token and store the resulting session. Returns the path to
-   * continue to on success; throws ApiError(400) for an invalid link.
+   * continue to on success; throws ApiError(400) for an invalid link and a
+   * PASSWORD_REQUIRED one when it must be repeated with a password.
    */
-  onVerify: (token: string) => Promise<string>;
+  onVerify: (token: string, password?: string) => Promise<string>;
   /** Send a fresh verification email. */
   onResend: (email: string) => Promise<void>;
   /** Re-check the account; returns a path when verified, else null. */
   onCheckStatus: () => Promise<string | null>;
 };
 
-type Phase = "verifying" | "pending" | "success" | "error";
+type Phase = "verifying" | "password" | "pending" | "success" | "error";
 
 /**
  * Shared "verify your email" screen for HR and Candidate registration.
@@ -57,6 +60,7 @@ export default function EmailVerificationGate({
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [password, setPassword] = useState("");
   const startedRef = useRef(false);
 
   // Verify the link exactly once (StrictMode double-invokes effects).
@@ -72,6 +76,10 @@ export default function EmailVerificationGate({
       })
       .catch((err) => {
         if (!active) return;
+        if (isPasswordRequired(err)) {
+          setPhase("password");
+          return;
+        }
         setError(getErrorMessage(err));
         setPhase("error");
       });
@@ -89,6 +97,23 @@ export default function EmailVerificationGate({
     }, 1000);
     return () => window.clearInterval(id);
   }, [cooldown]);
+
+  async function handlePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token || busy || password.length < PASSWORD_MIN_LENGTH) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const path = await onVerify(token, password);
+      setPhase("success");
+      navigate(path, { replace: true });
+    } catch (err) {
+      setError(getErrorMessage(err));
+      setPhase("error");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleResend(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
@@ -148,6 +173,15 @@ export default function EmailVerificationGate({
           <p className="auth-subtitle" role="status">
             {t("auth.verifyingEmail")}
           </p>
+        )}
+
+        {phase === "password" && (
+          <form className="auth-form" onSubmit={handlePassword} noValidate>
+            <ConfirmPasswordFields value={password} onChange={setPassword} disabled={busy} />
+            <AuthButton loading={busy} fullWidth disabled={password.length < PASSWORD_MIN_LENGTH}>
+              {t("auth.verifyEmailButton")}
+            </AuthButton>
+          </form>
         )}
 
         {phase === "success" && (

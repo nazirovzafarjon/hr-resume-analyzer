@@ -173,7 +173,7 @@ export function setup() {
   if (!verifyToken) fail("no verification email reached the mail catcher");
 
   const verified = track(
-    http.post(`${API}/auth/verify-email`, JSON.stringify({ token: verifyToken }), {
+    http.post(`${API}/auth/verify-email`, JSON.stringify({ token: verifyToken, registration_key: (json(register) || {}).registration_key }), {
       headers: { "Content-Type": "application/json" },
       tags: { name: "setup" },
     }),

@@ -43,6 +43,11 @@ const SERVER_MESSAGE = "Something went wrong. Please try again.";
  * - Client errors (4xx) may surface the backend's `detail`, which is a
  *   meaningful message (e.g. "A user with this email already exists").
  */
+/** True when confirming an email needs a password first (see auth/registrationKey.ts). */
+export function isPasswordRequired(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "PASSWORD_REQUIRED";
+}
+
 /** Whole minutes to show for a 429's Retry-After (15 when the server gave none). */
 export function retryAfterMinutes(error: ApiError): number {
   return Math.max(1, Math.ceil((error.retryAfterSeconds ?? 15 * 60) / 60));

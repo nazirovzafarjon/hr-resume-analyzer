@@ -128,6 +128,9 @@ class CandidateAuthResult(CandidateTokens):
     """Tokens plus the profile, returned by register / login / reset."""
 
     candidate: CandidateProfile
+    #: Only while the email is unconfirmed: this browser sends it back with the
+    #: emailed link (app.services.registration_proof).
+    registration_key: str | None = None
 
 
 # ---------------------------------------------------------------------------
