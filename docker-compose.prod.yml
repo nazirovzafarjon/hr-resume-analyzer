@@ -95,7 +95,7 @@ services:
   # start), replaced by Let's Encrypt when LETSENCRYPT_EMAIL is set, renewed
   # twice a day. nginx reloads itself when the certificate changes.
   certbot:
-    image: certbot/certbot:v5.10.0
+    image: certbot/certbot:v5.11.0
     container_name: resume-analyzer-certbot
     restart: unless-stopped
     entrypoint: ["/bin/sh", "/opt/certbot-entrypoint.sh"]
@@ -616,7 +616,7 @@ services:
 
   # Prometheus Telemetry Collector
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     container_name: resume-analyzer-prometheus
     restart: unless-stopped
     volumes:
@@ -667,7 +667,7 @@ services:
 
   # Grafana Dashboard UI
   grafana:
-    image: grafana/grafana:13.3.2
+    image: grafana/grafana:13.4.0
     container_name: resume-analyzer-grafana
     restart: unless-stopped
     environment:
