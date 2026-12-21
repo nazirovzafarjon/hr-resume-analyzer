@@ -67,6 +67,7 @@ NO_FOREIGN_ID = {
     ("post", "/api/jobs/requirement-file"),
     ("get", "/api/notifications"),
     ("post", "/api/notifications/read-all"),
+    ("delete", "/api/notifications/read"),
     ("get", "/api/notifications/summary"),
     ("get", "/api/support/conversations"),
     ("post", "/api/support/conversations"),

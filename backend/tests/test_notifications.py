@@ -26,6 +26,7 @@ from tests.payloads import APPLICATION_PAYLOAD, JOB_PAYLOAD
 SUMMARY_URL = "/api/notifications/summary"
 LIST_URL = "/api/notifications"
 READ_ALL_URL = "/api/notifications/read-all"
+CLEAR_URL = "/api/notifications/read"
 
 
 def _now() -> datetime:
@@ -517,6 +518,22 @@ class TestReadState:
         assert response.status_code == 200
         assert response.json()["unread_count"] == 1
         assert [row.read_at is not None for row in _rows(db_session, user["id"])] == [True, True, False]
+
+    def test_clear_deletes_only_the_callers_read_events(self, client, user, other_user, db_session):
+        rows = _seed(db_session, user["id"], 3)
+        _seed(db_session, other_user["id"], 2)
+        client.post(READ_ALL_URL, json={"up_to_id": rows[1].id}, headers=user["headers"])
+        client.post(READ_ALL_URL, json={"up_to_id": 2**31 - 1}, headers=other_user["headers"])
+
+        response = client.delete(CLEAR_URL, headers=user["headers"])
+        assert response.status_code == 200
+        body = response.json()
+        assert body["unread_count"] == 1
+        assert [item["id"] for item in body["notifications"]] == [rows[2].id]
+        assert [row.id for row in _rows(db_session, user["id"])] == [rows[2].id]
+        assert len(_rows(db_session, other_user["id"])) == 2
+        # Repeating is harmless.
+        assert client.delete(CLEAR_URL, headers=user["headers"]).status_code == 200
 
     @pytest.mark.parametrize("bad_id", ["0", "-3", "abc", str(2**31), str(2**63)])
     def test_bad_ids_are_rejected_cleanly(self, client, user, bad_id):

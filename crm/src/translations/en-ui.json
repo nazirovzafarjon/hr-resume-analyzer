@@ -150,6 +150,8 @@
     "title": "Notifications",
     "newCount": "{count} new",
     "markAllRead": "Mark all as read",
+    "clearRead": "Clear all",
+    "clearReadHint": "Delete read notifications",
     "markRead": "Mark as read",
     "unread": "Unread",
     "byActor": "by {name}",

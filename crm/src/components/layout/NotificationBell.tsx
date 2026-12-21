@@ -33,6 +33,7 @@ import { useLanguage } from "../../contexts/LanguageContext";
 import { useToast, type ToastTone } from "../../contexts/ToastContext";
 import { useLatestRef } from "../../hooks/useLatestRef";
 import {
+  clearReadNotifications,
   markAllNotificationsAsRead,
   markNotificationAsRead,
   refreshNotifications,
@@ -116,7 +117,7 @@ function mergeItems(recent: NotificationItem[], older: NotificationItem[]): Noti
  * - Events that arrive while the panel is closed (unread, done by someone or
  *   something else) also pop up as toasts with a "View" button.
  * - The panel is a non-modal dialog: All / Unread tabs, events grouped by
- *   day, "Mark all as read", "Load more". Opening an event marks it read and
+ *   day, "Mark all as read", "Clear all" (deletes read events), "Load more". Opening an event marks it read and
  *   goes to its page; the check button marks it read without leaving.
  * - Opening the panel never marks anything read on its own.
  *
@@ -271,6 +272,11 @@ export default function NotificationBell() {
     if (!newest) return;
     setOlder((current) => current.map((row) => ({ ...row, is_read: true })));
     void markAllNotificationsAsRead(newest.id);
+  }
+
+  function clearRead() {
+    setOlder((current) => current.filter((row) => !row.is_read));
+    void clearReadNotifications();
   }
 
   async function loadMore() {
@@ -451,15 +457,27 @@ export default function NotificationBell() {
                 <span className="notification-panel-pill">{t("notificationCenter.newCount", { count: unread })}</span>
               )}
             </div>
-            <button
-              type="button"
-              className="notification-panel-action"
-              onClick={markAll}
-              disabled={unread === 0 || items.length === 0}
-            >
-              <CheckCheck size={15} aria-hidden="true" />
-              <span>{t("notificationCenter.markAllRead")}</span>
-            </button>
+            <div className="notification-panel-actions">
+              <button
+                type="button"
+                className="notification-panel-action"
+                onClick={markAll}
+                disabled={unread === 0 || items.length === 0}
+              >
+                <CheckCheck size={15} aria-hidden="true" />
+                <span>{t("notificationCenter.markAllRead")}</span>
+              </button>
+              <button
+                type="button"
+                className="notification-panel-action"
+                onClick={clearRead}
+                disabled={!items.some((item) => item.is_read)}
+                title={t("notificationCenter.clearReadHint")}
+              >
+                <Trash2 size={15} aria-hidden="true" />
+                <span>{t("notificationCenter.clearRead")}</span>
+              </button>
+            </div>
           </div>
 
           <div className="notification-tabs" role="tablist" aria-label={t("notificationCenter.title")}>

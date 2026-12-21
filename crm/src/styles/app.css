@@ -596,6 +596,13 @@
   white-space: nowrap;
 }
 
+.notification-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
 .notification-panel-action {
   display: inline-flex;
   align-items: center;
