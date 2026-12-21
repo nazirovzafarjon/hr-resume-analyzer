@@ -15,9 +15,11 @@ vi.mock("../../services/notificationsService", async (importOriginal) => ({
   fetchNotificationPage: vi.fn(),
   markNotificationRead: vi.fn(),
   markAllNotificationsRead: vi.fn(),
+  deleteReadNotifications: vi.fn(),
 }));
 
 import {
+  deleteReadNotifications,
   fetchNotificationPage,
   fetchNotificationSummary,
   markAllNotificationsRead,
@@ -28,6 +30,7 @@ const fetchSummary = vi.mocked(fetchNotificationSummary);
 const fetchPage = vi.mocked(fetchNotificationPage);
 const markRead = vi.mocked(markNotificationRead);
 const markAll = vi.mocked(markAllNotificationsRead);
+const clearRead = vi.mocked(deleteReadNotifications);
 
 function minutesAgo(minutes: number): string {
   return new Date(Date.now() - minutes * 60_000).toISOString();
@@ -130,6 +133,7 @@ beforeEach(() => {
   fetchPage.mockReset();
   markRead.mockReset();
   markAll.mockReset();
+  clearRead.mockReset();
   saveTokens(fakeJwt({ role: "user" }), "refresh");
 });
 
@@ -274,6 +278,22 @@ describe("NotificationBell panel", () => {
     expect((within(panel).getByRole("button", { name: "Mark all as read" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
+  });
+
+  it("clears read events and keeps unread ones", async () => {
+    fetchSummary.mockResolvedValue(summary());
+    const unreadOnly = summary().notifications.filter((n) => !n.is_read);
+    clearRead.mockResolvedValue(summary({ notifications: unreadOnly }));
+    renderBell();
+    const panel = await openPanel("Notifications: 2 unread");
+    expect(rows(panel).length).toBeGreaterThan(unreadOnly.length);
+    fireEvent.click(within(panel).getByRole("button", { name: "Clear all" }));
+
+    await waitFor(() => expect(clearRead).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(rows(panel)).toHaveLength(unreadOnly.length));
+    expect(panel.querySelectorAll(".notification-row--unread")).toHaveLength(unreadOnly.length);
+    expect((within(panel).getByRole("button", { name: "Clear all" }) as HTMLButtonElement).disabled).toBe(true);
+    await screen.findByRole("button", { name: "Notifications: 2 unread" });
   });
 
   it("restores the real state when marking read fails", async () => {

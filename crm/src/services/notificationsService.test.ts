@@ -4,6 +4,7 @@ vi.mock("./apiClient", () => ({ apiRequest: vi.fn() }));
 
 import { apiRequest } from "./apiClient";
 import {
+  deleteReadNotifications,
   fetchNotificationPage,
   fetchNotificationSummary,
   formatBadgeCount,
@@ -197,6 +198,12 @@ describe("requests", () => {
       auth: true,
       background: true,
       body: { up_to_id: 9 },
+    });
+    await deleteReadNotifications();
+    expect(request).toHaveBeenLastCalledWith("/notifications/read", {
+      method: "DELETE",
+      auth: true,
+      background: true,
     });
   });
 

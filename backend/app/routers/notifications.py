@@ -67,6 +67,19 @@ def mark_all_notifications_read(
     return _summary(db, scope)
 
 
+@router.delete("/read", response_model=NotificationSummary)
+def clear_read_notifications(
+    db: Session = Depends(get_db),
+    scope: AccessScope = Depends(get_access_scope),
+) -> NotificationSummary:
+    """Delete every read event ("Clear all") and return the fresh summary.
+
+    Unread events stay. Safe to repeat.
+    """
+    notifications_service.delete_read(db, scope.user.id)
+    return _summary(db, scope)
+
+
 @router.post("/{notification_id}/read", response_model=NotificationSummary)
 def mark_notification_read(
     notification_id: int = Path(gt=0, le=_MAX_ID),

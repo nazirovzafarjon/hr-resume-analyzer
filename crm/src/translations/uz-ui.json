@@ -150,6 +150,8 @@
     "title": "Bildirishnomalar",
     "newCount": "{count} ta yangi",
     "markAllRead": "Hammasini o'qildi qilish",
+    "clearRead": "Hammasini tozalash",
+    "clearReadHint": "O'qilgan bildirishnomalarni o'chirish",
     "markRead": "O'qildi deb belgilash",
     "unread": "O'qilmagan",
     "byActor": "{name} tomonidan",

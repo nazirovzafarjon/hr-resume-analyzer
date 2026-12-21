@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { getToken } from "../auth/tokenStorage";
 import {
+  deleteReadNotifications,
   fetchNotificationSummary,
   markAllNotificationsRead,
   markNotificationRead,
@@ -181,6 +182,17 @@ export async function markAllNotificationsAsRead(upToId: number): Promise<boolea
     });
   }
   return settleThenSend(() => markAllNotificationsRead(upToId));
+}
+
+/** Delete every read event (optimistically, then as the server says). */
+export async function clearReadNotifications(): Promise<boolean> {
+  if (pending) await pending.then(ignore, ignore);
+  if (!getToken()) return false;
+  const current = state.summary;
+  if (current) {
+    update({ summary: { ...current, notifications: current.notifications.filter((item) => !item.is_read) } });
+  }
+  return settleThenSend(deleteReadNotifications);
 }
 
 /** Be told about events that just arrived (unread, not the user's own). */

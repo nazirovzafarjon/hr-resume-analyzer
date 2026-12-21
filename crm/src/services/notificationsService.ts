@@ -166,6 +166,13 @@ export async function markAllNotificationsRead(upToId: number): Promise<Notifica
   );
 }
 
+/** Delete every read event ("Clear all"); resolves with the fresh summary. */
+export async function deleteReadNotifications(): Promise<NotificationSummary> {
+  return parseNotificationSummary(
+    await apiRequest<unknown>("/notifications/read", { method: "DELETE", auth: true, background: true }),
+  );
+}
+
 /** Visual family of an event: drives its icon colour. */
 export type NotificationTone = "info" | "success" | "warning" | "danger" | "ai" | "brand" | "neutral";
 

@@ -688,3 +688,17 @@ def mark_all_read(db: Session, user_id: int, up_to_id: int) -> int:
     )
     db.commit()
     return affected_rows(result)
+
+
+def delete_read(db: Session, user_id: int) -> int:
+    """Delete the user's read notifications ("Clear all"); return how many.
+
+    Unread events are kept, so nothing the user has not seen disappears.
+    """
+    result = db.execute(
+        delete(Notification)
+        .where(Notification.user_id == user_id, Notification.read_at.is_not(None))
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
+    return affected_rows(result)
