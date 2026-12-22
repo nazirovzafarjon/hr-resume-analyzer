@@ -44,6 +44,12 @@ updates:
       # this once a typescript-eslint release supports TypeScript 7.
       - dependency-name: "typescript"
         versions: [">=6.1"]
+      # jsdom 31.3.0 changed its Blob internals and Vitest 5.1 can no longer
+      # read the bytes of a File built in a test ("Vitest cannot read the
+      # bytes of a jsdom Blob"), which breaks SettingsPage.test.tsx. 31.2.0
+      # still works. Remove this once a Vitest release passes with jsdom 31.3.
+      - dependency-name: "jsdom"
+        versions: [">=31.3"]
 
   - package-ecosystem: "npm"
     directory: "/landing"
