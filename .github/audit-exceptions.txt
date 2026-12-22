@@ -9,4 +9,4 @@
 # Keep the review date close (at most ~90 days): once it passes, CI fails
 # again until the exception is fixed, removed or consciously extended.
 #
-# No exceptions at the moment.
+CVE-2026-137940  2027-01-22  Pillow 13.0.0 ImageMath integer divide/modulo crash (GHSA-rr9w-vmjp-9cg9), no fixed release yet. Pillow is only pulled in by reportlab; neither our code nor reportlab 5.1.3 uses ImageMath, so the crash path is unreachable. Drop this once a fixed Pillow ships.
