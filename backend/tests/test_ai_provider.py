@@ -685,6 +685,18 @@ class TestProviderEndpointConstruction:
         # Never leaks a client between tests/shutdowns.
         asyncio.run(close_ai_client())
 
+    def test_each_event_loop_gets_its_own_client(self):
+        # Celery runs every task in a fresh asyncio.run loop; a client kept from a
+        # closed loop failed every other analysis with "Event loop is closed".
+        async def twice():
+            return _get_client(), _get_client()
+
+        first_a, first_b = asyncio.run(twice())
+        second, _ = asyncio.run(twice())
+        assert first_a is first_b
+        assert second is not first_a
+        asyncio.run(close_ai_client())
+
     def test_openai_and_deepseek_endpoint_construction(self):
         url_openai = _build_endpoint_url(self._cfg("openai"))
         assert url_openai == "https://api.openai.com/v1/chat/completions"
