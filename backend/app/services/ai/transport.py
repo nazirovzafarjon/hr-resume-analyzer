@@ -79,15 +79,28 @@ TEMPERATURE = 0.0
 
 # A single shared AsyncClient keeps connections alive across calls.
 _client: httpx.AsyncClient | None = None
+# The loop _client was made on: its pooled connections die with that loop.
+_client_loop: asyncio.AbstractEventLoop | None = None
 
 
 def _get_client() -> httpx.AsyncClient:
-    """Return the shared AI HTTP client, creating it once."""
-    global _client
-    if _client is None:
+    """Return the shared AI HTTP client for the running event loop.
+
+    Celery tasks run each coroutine in its own ``asyncio.run`` loop, which is
+    closed afterwards; reusing a client from a closed loop fails with
+    "Event loop is closed", so a new loop gets a new client.
+    """
+    global _client, _client_loop
+    try:
+        loop: asyncio.AbstractEventLoop | None = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+    if _client is None or _client_loop is not loop:
         cfg = settings.ai_provider_config()
         timeout = cfg["request_timeout"]
+        # The old client is dropped, not closed: closing needs its own loop, which is gone.
         _client = httpx.AsyncClient(timeout=timeout)
+        _client_loop = loop
     return _client
 
 
@@ -97,9 +110,10 @@ async def close_ai_client() -> None:
     Call during application shutdown (registered in ``app/main.py``).
     Safe to call even when the client was never created.
     """
-    global _client
+    global _client, _client_loop
     client = _client
     _client = None
+    _client_loop = None
     if client is not None:
         try:
             await client.aclose()
