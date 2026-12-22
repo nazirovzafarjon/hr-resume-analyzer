@@ -2,11 +2,10 @@ import { ArrowRight, Info } from "lucide-react";
 import ApplicationMirror from "../visuals/ApplicationMirror";
 import SectionHeader from "../ui/SectionHeader";
 import { useI18n } from "../../i18n";
-import { appLinks } from "../../lib/config";
 
 /** The candidate side of the platform: apply, track, understand, prepare. */
 export default function ForCandidates() {
-  const { t } = useI18n();
+  const { t, appLinks } = useI18n();
   return (
     <section id="for-candidates" className="section" aria-labelledby="candidates-title">
       <div className="container">

@@ -116,7 +116,7 @@ The CRM uses React Router v7 with fine-grained route guards:
 The landing site (`landing/`) is an optimized, standalone presentation application:
 - **Zero-Dependency Routing**: Because the site consists of a primary landing page and lightweight legal documents (`/privacy`, `/terms`), it implements a lightweight, router-free page switcher that reads the window pathname directly.
 - **Internationalization (i18n)**: Features typed translation files (`src/i18n/en.ts`, `ru.ts`, `uz.ts`, `kiril.ts`). Adding a key to the English catalog enforces compilation-time type safety across all languages.
-- **Theme & Design Tokens**: Design tokens (`tokens.css`) mirror the CRM's visual language. Theme preferences (`light`, `dark`, `system`) and language selections persist in `localStorage` under identical keys (`resume-analyzer-theme`, `resume-analyzer-language`), ensuring seamless continuity when switching between applications.
+- **Theme & Design Tokens**: Design tokens (`tokens.css`) mirror the CRM's visual language. Theme preferences (`light`, `dark`, `system`) and language selections persist in `localStorage` under identical keys (`resume-analyzer-theme`, `resume-analyzer-language`). The two apps run on separate origins and cannot read each other's storage, so landing links into the CRM carry the page language as `?ui_lang=`; the CRM saves it unless the visitor already chose a language there.
 - **Cross-App Session Awareness**: Reads the `resumeAnalyzer.signedIn=1` cookie set by the CRM to dynamically swap the navigation call-to-action between "Log in" / "Get started" and "Open workspace" (`/dashboard`).
 - **Contact Form**: Directly communicates with `POST /api/public/contact`, with built-in client-side IP-based rate limiting on the backend.
 

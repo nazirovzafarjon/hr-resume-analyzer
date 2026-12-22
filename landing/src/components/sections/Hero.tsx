@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import { ArrowRight } from "lucide-react";
 import { useI18n } from "../../i18n";
-import { appLinks } from "../../lib/config";
 import { startPaperField } from "../../lib/paperField";
 
 /**
@@ -11,7 +10,7 @@ import { startPaperField } from "../../lib/paperField";
  * with reduced motion nothing is pinned and it simply reads top to bottom.
  */
 export default function Hero() {
-  const { t } = useI18n();
+  const { t, appLinks } = useI18n();
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const introRef = useRef<HTMLDivElement>(null);

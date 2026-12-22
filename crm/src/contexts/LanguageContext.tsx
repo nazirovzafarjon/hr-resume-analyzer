@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect, type React
 import { telegramLanguage } from "../telegram/miniApp";
 import { LANGUAGE_STORAGE_KEY, storedLanguage } from "./languageStorage";
 import { loadedTranslations, NO_TRANSLATIONS, preloadTranslations, type TranslationModules } from "./translationCatalog";
-import { LANGUAGE_LABELS, LANGUAGE_META, type Language } from "./languages";
+import { isLanguage, LANGUAGE_LABELS, LANGUAGE_META, type Language } from "./languages";
 import { writePreference } from "./preferenceStorage";
 
 export type { Language };
@@ -29,6 +29,12 @@ function getPreferredLanguage(): Language {
     const stored = storedLanguage();
     if (stored) {
       return stored;
+    }
+    // Opened from the landing site: keep its language, also after the URL changes.
+    const fromLanding = new URLSearchParams(window.location.search).get("ui_lang");
+    if (isLanguage(fromLanding)) {
+      writePreference(LANGUAGE_STORAGE_KEY, fromLanding);
+      return fromLanding;
     }
     // Opened from the bot: start in the language the user's Telegram speaks.
     const fromTelegram = telegramLanguage();
