@@ -1,13 +1,12 @@
 import { ArrowRight, CalendarDays, FileCheck2, Info, Route, Sparkles } from "lucide-react";
 import CandidateTimelineCard from "../visuals/CandidateTimelineCard";
 import { useI18n } from "../../i18n";
-import { appLinks } from "../../lib/config";
 
 const ICONS = [FileCheck2, Route, Sparkles, CalendarDays];
 
 /** The candidate side of the platform: apply, track, understand, prepare. */
 export default function ForCandidates() {
-  const { t } = useI18n();
+  const { t, appLinks } = useI18n();
   return (
     <section id="for-candidates" className="section section--alt" aria-labelledby="candidates-title">
       <div className="container split">

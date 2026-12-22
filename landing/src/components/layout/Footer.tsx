@@ -1,10 +1,9 @@
 import Logo from "../ui/Logo";
 import { useI18n } from "../../i18n";
-import { appLinks } from "../../lib/config";
 
 /** Site footer: brand, grouped links and legal line. No social links until real accounts exist. */
 export default function Footer() {
-  const { t, homeHref, href } = useI18n();
+  const { t, homeHref, href, appLinks } = useI18n();
   const groups = [
     {
       title: t.footer.product,

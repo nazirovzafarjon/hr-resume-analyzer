@@ -1,10 +1,9 @@
 import { ArrowRight } from "lucide-react";
 import { useI18n } from "../../i18n";
-import { appLinks } from "../../lib/config";
 import { useSignedIn } from "../../hooks/useSignedIn";
 
 export default function FinalCta() {
-  const { t } = useI18n();
+  const { t, appLinks } = useI18n();
   const signedIn = useSignedIn();
   return (
     <section className="final-cta" aria-labelledby="cta-title">

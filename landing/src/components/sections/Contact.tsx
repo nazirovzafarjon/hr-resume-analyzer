@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { CircleAlert, ArrowRight, CircleCheck, LoaderCircle, Mail, Send } from "lucide-react";
 import { useI18n } from "../../i18n";
-import { CONTACT_EMAIL, appLinks } from "../../lib/config";
+import { CONTACT_EMAIL } from "../../lib/config";
 import { ContactError, sendContactMessage, type ContactErrorKind } from "../../lib/contact";
 import { useSignedIn } from "../../hooks/useSignedIn";
 
@@ -20,7 +20,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * visitors can write without an account; the team replies to the email given.
  */
 export default function Contact() {
-  const { t } = useI18n();
+  const { t, appLinks } = useI18n();
   const c = t.contact;
   const signedIn = useSignedIn();
 
