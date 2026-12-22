@@ -46,7 +46,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout audience="hr">
       <PageMeta title={t("auth.forgotPassword")} />
       <AuthCard
         title={t("auth.forgotPassword") || "Forgot your password?"}

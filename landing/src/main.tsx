@@ -4,9 +4,11 @@ import App from "./App";
 import { I18nProvider } from "./i18n";
 import { ThemeProvider } from "./lib/theme";
 import { parsePath } from "./lib/routes";
+import "@fontsource-variable/geologica/wght.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/landing.css";
+import "./styles/story.css";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("Root element #root not found");

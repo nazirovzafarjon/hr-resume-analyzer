@@ -7,7 +7,7 @@ export default function HowItWorks() {
   return (
     <section id="how-it-works" className="section section--alt" aria-labelledby="how-title">
       <div className="container">
-        <SectionHeader id="how-title" eyebrow={t.how.eyebrow} title={t.how.title} subtitle={t.how.subtitle} />
+        <SectionHeader id="how-title" title={t.how.title} subtitle={t.how.subtitle} />
         <ol className="steps">
           {t.how.steps.map((step, index) => (
             <li key={step.title} className="step" data-reveal>

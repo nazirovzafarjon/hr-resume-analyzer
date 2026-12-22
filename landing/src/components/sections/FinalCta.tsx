@@ -9,6 +9,11 @@ export default function FinalCta() {
     <section className="final-cta" aria-labelledby="cta-title">
       <div className="container">
         <div className="final-cta-panel" data-reveal>
+          <span className="final-cta-sheets" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
           <h2 id="cta-title">{t.cta.title}</h2>
           <p>{t.cta.subtitle}</p>
           <div className="hero-actions">

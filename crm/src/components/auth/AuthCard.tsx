@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useLanguage } from "../../contexts/LanguageContext";
 
 type AuthCardProps = {
   title: string;
@@ -14,6 +15,7 @@ type AuthCardProps = {
 
 /** Surface card with the page heading, supporting text and form content. */
 export default function AuthCard({ title, subtitle, children, footer, wide, header }: AuthCardProps) {
+  const { t } = useLanguage();
   return (
     <section className={`auth-card${wide ? " auth-card--wide" : ""}`}>
       {header}
@@ -21,7 +23,7 @@ export default function AuthCard({ title, subtitle, children, footer, wide, head
       {subtitle && <p className="auth-subtitle">{subtitle}</p>}
       {children}
       {footer && (
-        <nav className="auth-nav" aria-label="Authentication pages">
+        <nav className="auth-nav" aria-label={t("auth.pages")}>
           {footer}
         </nav>
       )}

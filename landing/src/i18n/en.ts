@@ -154,34 +154,18 @@ export const en = {
     candidatePortal: "Candidate portal",
   },
   hero: {
-    eyebrow: "AI-powered hiring platform for companies and candidates",
-    titleLead: "Smarter hiring.",
-    titleTail: "A clearer candidate experience.",
-    subtitle: "AI-assisted hiring for companies — and a transparent application experience for candidates. Publish vacancies and manage every candidate in one place, while applicants can see where their application stands.",
+    titleLead: "From a pile of resumes",
+    titleTail: "to a clear shortlist.",
+    subtitle: "YolLab checks every application against the job and shows who fits and why. Candidates can see where they stand.",
     primaryCta: "I'm hiring",
     secondaryCta: "I'm looking for a job",
-    note: "Companies get a hiring workspace; candidates get a personal portal.",
-    mockupLabel:
-      "Illustrative preview of the YolLab dashboard showing jobs, applications, candidates and interviews with sample data.",
     trackApplication: "Already applied? Track your application",
-  },
-  mockup: {
-    nav: ["Dashboard", "Jobs", "Applications", "Candidates", "Interviews", "Analytics"],
-    title: "Overview",
-    subtitle: "Recruitment activity",
-    newJob: "New job",
-    kpis: ["Active jobs", "Applications", "Candidates", "Interviews"],
-    chartTitle: "Applications per week",
-    listTitle: "Recent candidates",
-    match: "match",
-    candidates: [
-      { name: "Aziza K.", role: "Python Developer", status: "Interview" },
-      { name: "Timur R.", role: "Data Analyst", status: "Reviewing" },
-      { name: "Laylo S.", role: "HR Specialist", status: "New" },
+    steps: [
+      { title: "Every resume, checked against the job.", text: "YolLab reads each resume and looks for the skills you asked for, so you do not have to open them one by one." },
+      { title: "The strongest matches come first. You decide.", text: "Next to every score is the reason: which requirements are covered and which are missing." },
     ],
   },
   features: {
-    eyebrow: "For companies",
     title: "Everything your hiring workflow needs, in one place",
     subtitle:
       "From the first vacancy to the final decision, YolLab keeps the work structured so your team can focus on people, not paperwork.",
@@ -213,7 +197,6 @@ export const en = {
     ],
   },
   candidates: {
-    eyebrow: "For candidates",
     title: "Apply once. Always know where you stand.",
     subtitle: "Create a free candidate account, apply through a company's application link and follow every application from your own portal.",
     points: [
@@ -237,39 +220,28 @@ export const en = {
     note: "AI assists the hiring team; it does not make hiring decisions. Candidates see their progress and resume fit — not internal recruiter notes, and not a guaranteed explanation of every decision.",
     primary: "Create candidate account",
     secondary: "Sign in to candidate portal",
+    mirror: {
+      label: "Interactive example: the HR side and the candidate side of one application",
+      hr: "What HR sees",
+      candidate: "What the candidate sees",
+      privateLabel: "Internal note, hidden from the candidate",
+      privateNote: "Strong backend. Ask about Docker in the interview.",
+      actions: ["Schedule an interview", "Send the final decision", "Start again"],
+      statuses: ["Under HR review", "Interview scheduled", "Decision made"],
+      notices: ["HR is reviewing your application", "Interview scheduled: tomorrow, 15:00", "There is a final decision on your application"],
+      done: "Done",
+    },
     sample: {
-      label: "Illustration of an application timeline in the Candidate Portal with sample data.",
       role: "Python Backend Developer",
       company: "Sample Company",
-      status: "Under HR review",
-      steps: [
-        {
-          title: "Application submitted",
-          meta: "Sep 28",
-        },
-        {
-          title: "Resume reviewed",
-          meta: "Sep 28",
-        },
-        {
-          title: "HR review",
-          meta: "In progress",
-        },
-        {
-          title: "Interview",
-          meta: "Not scheduled",
-        },
-        {
-          title: "Final decision",
-          meta: "Pending",
-        },
-      ],
+      steps: ["Application submitted", "Resume reviewed", "HR review", "Interview", "Final decision"],
+      current: "In progress",
+      upcoming: "Pending",
       matchLabel: "Resume compatibility",
       match: "78%",
     },
   },
   how: {
-    eyebrow: "How it works",
     title: "From vacancy to decision in four steps",
     subtitle: "No setup projects, no training sessions. Create an account and start with your first job.",
     steps: [
@@ -281,7 +253,6 @@ export const en = {
     note: "YolLab supports your decisions — it never makes them for you. Your team stays in control at every step.",
   },
   videoGuide: {
-    eyebrow: "Video tour",
     title: "See the HR workspace in action",
     subtitle: "From a new vacancy to the hiring decision, in the real product. Pick a chapter and the video jumps right there.",
     chaptersLabel: "Video chapters",
@@ -302,31 +273,22 @@ export const en = {
     ],
   },
   analysis: {
-    eyebrow: "Resume analysis",
-    title: "See how well a candidate fits before you open the resume",
-    subtitle:
-      "YolLab reads the resume, compares it with the skills the job requires and gives your team a structured starting point for review.",
-    points: [
-      { title: "Match score", text: "A percentage that shows how closely the resume aligns with the job." },
-      { title: "Matched and missing skills", text: "See exactly which requirements are covered and which are not." },
-      { title: "Summary and recommendation", text: "A short written assessment to speed up screening — you make the final call." },
-    ],
-    card: {
-      label: "Resume analysis",
-      candidate: "Candidate",
-      name: "Aziza K.",
-      role: "Python Developer",
-      match: "Match",
-      matched: "Matched skills",
-      missing: "Missing skills",
-      summaryLabel: "Summary",
-      summary: "Strong alignment with the required backend skills. Containerization experience is not mentioned.",
-      recommendationLabel: "Recommendation",
-      recommendation: "Hire",
-    },
+    title: "Try it: choose what the job needs",
+    subtitle: "Turn requirements on and off. The ranking and the reasons change with you.",
+    role: "Python Developer",
+    names: ["Aziza K.", "Timur R.", "Laylo S.", "Jasur M."],
+    requirements: "Job requirements",
+    ranking: "Candidates",
+    experience: "Experience",
+    skills: "Skills",
+    found: "Found in the resume",
+    missing: "Not found in the resume",
+    allFound: "Every requirement is covered.",
+    top: "Best match: {name} ({score}%)",
+    atLeastOne: "Keep at least one requirement.",
+    note: "A simplified demo with made-up candidates. In YolLab, AI reads the full resume and also weighs experience.",
   },
   analytics: {
-    eyebrow: "Analytics",
     title: "Understand your recruitment at a glance",
     subtitle:
       "The dashboard turns your own jobs, candidates, applications and interviews into a clear overview, so you can see where hiring is moving and where it is stuck.",
@@ -344,7 +306,6 @@ export const en = {
     },
   },
   trust: {
-    eyebrow: "Why YolLab",
     title: "Not promises — capabilities that work today",
     subtitle: "YolLab is in early access. So instead of numbers and promises, here is what you can try for yourself today.",
     pillars: [
@@ -393,7 +354,6 @@ export const en = {
     },
   },
   faq: {
-    eyebrow: "FAQ",
     title: "Frequently asked questions",
     subtitle: "Can't find your answer? Get in touch through the contact section below.",
     items: [
@@ -432,7 +392,6 @@ export const en = {
     ],
   },
   contact: {
-    eyebrow: "Contact",
     title: "Have a question? We're here to help.",
     subtitle: "Questions about YolLab, your account or how it fits your hiring process — write to us.",
     emailLabel: "Email",

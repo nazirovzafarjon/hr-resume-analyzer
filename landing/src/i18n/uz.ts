@@ -32,34 +32,18 @@ export const uz: Dictionary = {
     candidatePortal: "Nomzod portali",
   },
   hero: {
-    eyebrow: "Kompaniyalar va nomzodlar uchun AI yordamidagi ishga olish platformasi",
-    titleLead: "Aqlli ishga olish.",
-    titleTail: "Nomzod uchun tushunarli jarayon.",
-    subtitle: "Kompaniyalar uchun AI yordamidagi ishga olish — nomzodlar uchun esa shaffof ariza jarayoni. Vakansiyalarni e'lon qiling va barcha nomzodlarni bir joyda boshqaring, arizachilar esa arizasi qaysi bosqichda ekanini ko'radi.",
+    titleLead: "Bir uyum rezyumedan",
+    titleTail: "aniq ro'yxatgacha.",
+    subtitle: "YolLab har bir arizani vakansiya bilan solishtiradi, kim mos va nima uchun mosligini ko'rsatadi. Nomzod esa arizasi qaysi bosqichda ekanini biladi.",
     primaryCta: "Men xodim yollayman",
     secondaryCta: "Men ish qidiryapman",
-    note: "Kompaniyalar ishga olish maydonini, nomzodlar shaxsiy portalni oladi.",
-    mockupLabel:
-      "YolLab boshqaruv panelining namunaviy ko'rinishi: ishlar, arizalar, nomzodlar va suhbatlar misol ma'lumotlar bilan.",
     trackApplication: "Ariza topshirganmisiz? Arizangizni kuzating",
-  },
-  mockup: {
-    nav: ["Boshqaruv paneli", "Ishlar", "Arizalar", "Nomzodlar", "Suhbatlar", "Tahlil"],
-    title: "Umumiy ko'rinish",
-    subtitle: "Ishga qabul faolligi",
-    newJob: "Yangi ish",
-    kpis: ["Faol ishlar", "Arizalar", "Nomzodlar", "Suhbatlar"],
-    chartTitle: "Haftalik arizalar",
-    listTitle: "So'nggi nomzodlar",
-    match: "moslik",
-    candidates: [
-      { name: "Aziza K.", role: "Python dasturchi", status: "Suhbat" },
-      { name: "Timur R.", role: "Ma'lumotlar tahlilchisi", status: "Ko'rilmoqda" },
-      { name: "Laylo S.", role: "HR mutaxassisi", status: "Yangi" },
+    steps: [
+      { title: "Har bir rezyume vakansiya bilan solishtiriladi.", text: "YolLab rezyumeni o'qiydi va siz so'ragan ko'nikmalarni qidiradi. Fayllarni birma-bir ochib chiqish shart emas." },
+      { title: "Eng moslari oldinda. Qaror sizniki.", text: "Har bir ball yonida sababi turadi: qaysi talab bajarilgan, qaysi biri yetishmaydi." },
     ],
   },
   features: {
-    eyebrow: "Kompaniyalarga",
     title: "Ishga qabul uchun kerakli hamma narsa — bir joyda",
     subtitle:
       "Birinchi vakansiyadan yakuniy qarorgacha YolLab ishni tartibga soladi — jamoangiz qog'ozlar bilan emas, odamlar bilan shug'ullanadi.",
@@ -91,7 +75,6 @@ export const uz: Dictionary = {
     ],
   },
   candidates: {
-    eyebrow: "Nomzodlarga",
     title: "Bir marta ariza topshiring. Doim qaysi bosqichda ekaningizni biling.",
     subtitle: "Bepul nomzod hisobini yarating, kompaniya havolasi orqali ariza topshiring va har bir arizani o'z portalingizda kuzating.",
     points: [
@@ -115,39 +98,28 @@ export const uz: Dictionary = {
     note: "AI ishga olish jamoasiga yordam beradi, lekin qaror qabul qilmaydi. Nomzodlar o'z jarayoni va rezyume mosligini ko'radi — rekruterlarning ichki qaydlarini va har bir qarorning kafolatlangan izohini emas.",
     primary: "Nomzod hisobini yaratish",
     secondary: "Nomzod portaliga kirish",
+    mirror: {
+      label: "Interaktiv namuna: bitta ariza HR va nomzod tomonidan",
+      hr: "HR ko'radi",
+      candidate: "Nomzod ko'radi",
+      privateLabel: "Ichki qayd, nomzodga ko'rinmaydi",
+      privateNote: "Backend tajribasi kuchli. Suhbatda Docker haqida so'rash kerak.",
+      actions: ["Suhbat belgilash", "Yakuniy qarorni yuborish", "Boshidan boshlash"],
+      statuses: ["HR ko'rib chiqmoqda", "Suhbat belgilandi", "Qaror qabul qilindi"],
+      notices: ["HR arizangizni ko'rib chiqmoqda", "Suhbat belgilandi: ertaga, 15:00", "Arizangiz bo'yicha yakuniy qaror bor"],
+      done: "Bajarildi",
+    },
     sample: {
-      label: "Nomzod portalidagi ariza jarayoni, namunaviy ma'lumotlar bilan.",
       role: "Python Backend dasturchi",
       company: "Namuna kompaniya",
-      status: "HR ko'rib chiqmoqda",
-      steps: [
-        {
-          title: "Ariza yuborildi",
-          meta: "28-sen",
-        },
-        {
-          title: "Rezyume tahlil qilindi",
-          meta: "28-sen",
-        },
-        {
-          title: "HR ko'rib chiqishi",
-          meta: "Jarayonda",
-        },
-        {
-          title: "Suhbat",
-          meta: "Belgilanmagan",
-        },
-        {
-          title: "Yakuniy qaror",
-          meta: "Kutilmoqda",
-        },
-      ],
+      steps: ["Ariza yuborildi", "Rezyume tahlil qilindi", "HR ko'rib chiqishi", "Suhbat", "Yakuniy qaror"],
+      current: "Jarayonda",
+      upcoming: "Kutilmoqda",
       matchLabel: "Rezyume mosligi",
       match: "78%",
     },
   },
   how: {
-    eyebrow: "Qanday ishlaydi",
     title: "Vakansiyadan qarorgacha — to'rt qadam",
     subtitle: "Uzoq sozlash va o'qitishsiz. Hisob yarating va birinchi vakansiyadan boshlang.",
     steps: [
@@ -159,7 +131,6 @@ export const uz: Dictionary = {
     note: "YolLab qaror qabul qilishga yordam beradi, lekin hech qachon siz uchun qaror qilmaydi. Har bir qadam jamoangiz nazoratida.",
   },
   videoGuide: {
-    eyebrow: "Video qo'llanma",
     title: "HR panelini ishda ko'ring",
     subtitle: "Yangi vakansiyadan yollash qarorigacha — hammasi haqiqiy interfeysda. Bo'limni tanlang, video o'sha joyga o'tadi.",
     chaptersLabel: "Video bo'limlari",
@@ -180,31 +151,22 @@ export const uz: Dictionary = {
     ],
   },
   analysis: {
-    eyebrow: "Rezyume tahlili",
-    title: "Rezyumeni ochmasdan nomzod qanchalik mosligini biling",
-    subtitle:
-      "YolLab rezyumeni o'qiydi, uni vakansiya talab qiladigan ko'nikmalar bilan solishtiradi va jamoangizga baholash uchun tartibli boshlang'ich nuqta beradi.",
-    points: [
-      { title: "Moslik foizi", text: "Rezyume vakansiyaga qanchalik mos kelishini ko'rsatadi." },
-      { title: "Mos va yetishmayotgan ko'nikmalar", text: "Qaysi talablar bajarilgan va qaysilari yo'qligini aniq ko'ring." },
-      { title: "Xulosa va tavsiya", text: "Qisqa baho saralashni tezlashtiradi — yakuniy qaror sizniki." },
-    ],
-    card: {
-      label: "Rezyume tahlili",
-      candidate: "Nomzod",
-      name: "Aziza K.",
-      role: "Python dasturchi",
-      match: "Moslik",
-      matched: "Mos ko'nikmalar",
-      missing: "Yetishmayotgan ko'nikmalar",
-      summaryLabel: "Xulosa",
-      summary: "Talab qilinadigan backend ko'nikmalariga yaxshi mos. Konteynerlash tajribasi ko'rsatilmagan.",
-      recommendationLabel: "Tavsiya",
-      recommendation: "Ishga olish",
-    },
+    title: "Sinab ko'ring: vakansiyaga nima kerakligini tanlang",
+    subtitle: "Talablarni yoqing yoki o'chiring. Reyting va sabablar shu zahoti o'zgaradi.",
+    role: "Python dasturchi",
+    names: ["Aziza K.", "Timur R.", "Laylo S.", "Jasur M."],
+    requirements: "Vakansiya talablari",
+    ranking: "Nomzodlar",
+    experience: "Tajriba",
+    skills: "Ko'nikmalar",
+    found: "Rezyumeda bor",
+    missing: "Rezyumeda topilmadi",
+    allFound: "Barcha talablar bajarilgan.",
+    top: "Eng mos: {name} ({score}%)",
+    atLeastOne: "Kamida bitta talab qolsin.",
+    note: "Bu o'ylab topilgan nomzodlar bilan soddalashtirilgan namuna. YolLab'da AI rezyumeni to'liq o'qiydi va tajribani ham hisobga oladi.",
   },
   analytics: {
-    eyebrow: "Tahlil",
     title: "Ishga qabul jarayonini bir qarashda tushuning",
     subtitle:
       "Boshqaruv paneli ishlar, nomzodlar, arizalar va suhbatlaringizni tushunarli umumiy ko'rinishga aylantiradi — jarayon qayerda yurib, qayerda to'xtab qolganini ko'rasiz.",
@@ -222,7 +184,6 @@ export const uz: Dictionary = {
     },
   },
   trust: {
-    eyebrow: "Nega YolLab",
     title: "Va'dalar emas — bugun ishlayotgan imkoniyatlar",
     subtitle: "YolLab erta kirish bosqichida. Shuning uchun raqam va va'dalar o'rniga bugun o'zingiz sinab ko'ra oladigan imkoniyatlarni ko'rsatamiz.",
     pillars: [
@@ -271,7 +232,6 @@ export const uz: Dictionary = {
     },
   },
   faq: {
-    eyebrow: "Savollar",
     title: "Ko'p beriladigan savollar",
     subtitle: "Javob topa olmadingizmi? Quyidagi aloqa bo'limi orqali yozing.",
     items: [
@@ -310,7 +270,6 @@ export const uz: Dictionary = {
     ],
   },
   contact: {
-    eyebrow: "Aloqa",
     title: "Savolingiz bormi? Yordam berishga tayyormiz.",
     subtitle: "YolLab, hisobingiz yoki uning ishga qabul jarayoningizga qanday mos kelishi haqida savollar bo'lsa — bizga yozing.",
     emailLabel: "Email",

@@ -69,7 +69,7 @@ export default function CandidateLoginPage() {
   const registerLink = `/candidate/register${next ? `?next=${encodeURIComponent(next)}` : ""}`;
 
   return (
-    <AuthLayout>
+    <AuthLayout audience="candidate">
       <PageMeta title={t("portal.auth.loginTitle")} />
       <AuthCard
         header={<AuthRoleSwitch active="candidate" mode="login" next={next} />}
