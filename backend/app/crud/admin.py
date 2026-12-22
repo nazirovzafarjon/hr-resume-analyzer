@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Select, and_, distinct, func, or_, select
+from sqlalchemy import and_, distinct, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.crud.query_utils import AnySelect, contains_pattern, paginate
@@ -351,7 +351,7 @@ def list_applications(
 def application_summary(db: Session, candidates_only: bool) -> dict[str, Any]:
     """Platform-wide status counts shown above the applications/candidates table."""
 
-    def scoped(stmt: Select[Any]) -> Select[Any]:
+    def scoped(stmt: AnySelect) -> AnySelect:
         return stmt.where(Application.candidate_at.is_not(None)) if candidates_only else stmt
 
     def grouped(column: Any) -> dict[str, int]:
