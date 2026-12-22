@@ -4,7 +4,6 @@ import Logo from "../ui/Logo";
 import ThemeToggle from "../ui/ThemeToggle";
 import LanguageMenu from "../ui/LanguageMenu";
 import { useI18n } from "../../i18n";
-import { appLinks } from "../../lib/config";
 import { useSignedIn } from "../../hooks/useSignedIn";
 
 // Keep in sync with the navbar breakpoint in styles/landing.css.
@@ -22,7 +21,7 @@ const DESKTOP_QUERY = "(min-width: 1200px)";
  * the "For candidates" section, the final call to action and the footer.
  */
 export default function Navbar() {
-  const { t, homeHref } = useI18n();
+  const { t, homeHref, appLinks } = useI18n();
   const signedIn = useSignedIn();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);

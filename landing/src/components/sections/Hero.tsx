@@ -1,10 +1,9 @@
 import { ArrowRight, CircleCheck } from "lucide-react";
 import DashboardMockup from "../visuals/DashboardMockup";
 import { useI18n } from "../../i18n";
-import { appLinks } from "../../lib/config";
 
 export default function Hero() {
-  const { t } = useI18n();
+  const { t, appLinks } = useI18n();
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-backdrop" aria-hidden="true" />

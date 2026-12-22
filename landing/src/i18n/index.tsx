@@ -3,6 +3,7 @@ import { en, type Dictionary } from "./en";
 import { ru } from "./ru";
 import { uz } from "./uz";
 import { kiril } from "./kiril";
+import { appLinksFor } from "../lib/config";
 import { HTML_LANG, pagePath, type Language, type Page } from "../lib/routes";
 
 export type { Language } from "../lib/routes";
@@ -17,7 +18,7 @@ export const LANGUAGES: { code: Language; label: string; short: string }[] = [
 // Every dictionary is typed against `en`, so a missing key fails the build.
 export const DICTIONARIES: Record<Language, Dictionary> = { en, ru, uz, kiril };
 
-// Shared with the CRM so the choice carries over when both apps share an origin.
+// Same key as the CRM. On separate origins the choice travels in the links (appLinksFor).
 // public/boot.js reads it to send returning visitors from "/" to their language.
 export const LANGUAGE_STORAGE_KEY = "resume-analyzer-language";
 
@@ -30,6 +31,8 @@ type I18nContextValue = {
   homeHref: string;
   /** Site-relative URL of another page in the current language. */
   href: (page: "privacy" | "terms") => string;
+  /** Links into the CRM app that open it in the current language. */
+  appLinks: ReturnType<typeof appLinksFor>;
   t: Dictionary;
 };
 
@@ -74,6 +77,7 @@ export function I18nProvider({
     setLanguage,
     homeHref: pagePath(language, "home"),
     href: (target) => pagePath(language, target),
+    appLinks: appLinksFor(language),
     t: DICTIONARIES[language],
   };
 

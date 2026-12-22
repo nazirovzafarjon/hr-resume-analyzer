@@ -1,7 +1,6 @@
 import { ArrowRight, Check, MessageSquare, ShieldCheck, Sparkles, Workflow } from "lucide-react";
 import SectionHeader from "../ui/SectionHeader";
 import { useI18n } from "../../i18n";
-import { appLinks } from "../../lib/config";
 import { useSignedIn } from "../../hooks/useSignedIn";
 
 // Same order as t.trust.pillars: AI screening, workflow, security.
@@ -15,7 +14,7 @@ const ICONS = [Sparkles, Workflow, ShieldCheck];
  * (see the copy rule in i18n/en.ts).
  */
 export default function Trust() {
-  const { t } = useI18n();
+  const { t, appLinks } = useI18n();
   const signedIn = useSignedIn();
   const ea = t.trust.earlyAccess;
 

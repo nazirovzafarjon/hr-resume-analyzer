@@ -5,6 +5,8 @@
  * that app runs. The one backend call it makes is the public Contact form.
  */
 
+import type { Language } from "./routes";
+
 function trimTrailingSlash(value: string): string {
   return value.replace(/\/+$/, "");
 }
@@ -36,11 +38,14 @@ export const SESSION_HINT_COOKIE = "resumeAnalyzer.signedIn";
 /**
  * Entry points into the CRM app: the HR workspace (login, register,
  * dashboard) and the Candidate Portal (its own sign-in and account).
+ *
+ * `ui_lang` carries this page's language over: the CRM runs on another origin,
+ * so it cannot read the choice from this site's localStorage.
  */
-export const appLinks = {
-  login: `${APP_URL}/login`,
-  register: `${APP_URL}/register`,
-  workspace: `${APP_URL}/dashboard`,
-  candidateLogin: `${APP_URL}/candidate/login`,
-  candidateRegister: `${APP_URL}/candidate/register`,
-} as const;
+export const appLinksFor = (language: Language) => ({
+  login: `${APP_URL}/login?ui_lang=${language}`,
+  register: `${APP_URL}/register?ui_lang=${language}`,
+  workspace: `${APP_URL}/dashboard?ui_lang=${language}`,
+  candidateLogin: `${APP_URL}/candidate/login?ui_lang=${language}`,
+  candidateRegister: `${APP_URL}/candidate/register?ui_lang=${language}`,
+});
