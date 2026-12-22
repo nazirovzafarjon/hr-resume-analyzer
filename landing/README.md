@@ -97,21 +97,31 @@ In Docker, pass the `VITE_*` values as build args (see `Dockerfile` and
 ```text
 src/
   i18n/          en.ts (reference) + ru.ts, uz.ts, kiril.ts — typed against en
-  lib/           config.ts (env), theme.tsx (light/dark/system), contact.ts (API call)
+  lib/           config.ts (env), theme.tsx (light/dark/system), contact.ts (API call),
+                 paperField.ts (the hero's WebGL2 scene)
   hooks/         document meta, section reveal, signed-in hint
   lib/routes.ts  language/page <-> URL mapping
   seo.ts         prerendered <head> (meta, hreflang, JSON-LD) and sitemap.xml
   entry-server.tsx  build-time render entry used by scripts/prerender.mjs
   components/
     layout/      Navbar, Footer
-    sections/    Hero, Features, HowItWorks, VideoGuide, ResumeAnalysis, AnalyticsPreview,
-                 ForCandidates, Trust, Faq, Contact, FinalCta (page order)
-    visuals/     DashboardMockup, AnalysisCard, AnalyticsCard, CandidateTimelineCard, BarSparkline
+    sections/    Hero, ResumeAnalysis, Features, HowItWorks, VideoGuide, AnalyticsPreview,
+                 ForCandidates, Trust, Faq, Contact, FinalCta
+    visuals/     AnalyticsCard, ApplicationMirror
     ui/          Logo, Menu, LanguageMenu, ThemeMenu, SectionHeader
   pages/         LandingPage, LegalPage (privacy, terms), SimplePage (404)
-  styles/        tokens.css (copied from the CRM), base.css, landing.css
+  styles/        tokens.css (copied from the CRM), base.css, landing.css, story.css (interactive scenes)
 ```
 
+- **Hero scene.** `lib/paperField.ts` draws the resume sheets with plain WebGL2;
+  scroll progress (0 → 2) drives both the scene and the copy (`--p` in
+  `styles/story.css`). It pauses off screen. Without WebGL2 only the copy shows;
+  with reduced motion the section is not pinned and shows the ordered end state.
+- **Interactive examples.** `ResumeAnalysis` (pick requirements, candidates
+  re-rank) and `ApplicationMirror` (HR acts, the candidate's side updates) run in
+  the browser on fixed sample data. They never call the API or the AI service.
+- **Font.** Geologica (OFL), self-hosted through `@fontsource-variable/geologica`;
+  it covers Uzbek Cyrillic. The CRM's auth pages use it too.
 - **Design tokens.** `styles/tokens.css` is a copy of the token sections of
   `crm/src/index.css`. It is copied rather than imported so the two apps
   deploy independently. Keep them in sync when the CRM palette changes.

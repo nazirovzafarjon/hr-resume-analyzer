@@ -35,7 +35,7 @@ export default function CandidateForgotPasswordPage() {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout audience="candidate">
       <PageMeta title={t("portal.auth.forgotTitle")} />
       <AuthCard
         title={t("portal.auth.forgotTitle")}

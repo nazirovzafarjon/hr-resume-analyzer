@@ -58,8 +58,8 @@ landing, the email header).
   pages, the candidate portal, the Telegram Mini App sign-in screen and the
   crash screen. `crm/index.html` shows the same mark as a boot splash while
   the bundle loads.
-- **Landing** (`landing/src/components/ui/BrandMark.tsx`): header, footer and
-  the hero's dashboard mockup.
+- **Landing** (`landing/src/components/ui/BrandMark.tsx`): header and
+  footer.
 - **Browser and home screen**: `favicon.svg`, `apple-touch-icon.png`,
   `icon-192.png`, `icon-512.png` and `manifest.webmanifest` in `crm/public/`
   and `landing/public/`; the landing's `og-image.png` is its link preview.

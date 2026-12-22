@@ -18,9 +18,9 @@ export default function Faq() {
   }
 
   return (
-    <section id="faq" className="section section--alt" aria-labelledby="faq-title">
+    <section id="faq" className="section" aria-labelledby="faq-title">
       <div className="container faq-layout">
-        <SectionHeader id="faq-title" eyebrow={t.faq.eyebrow} title={t.faq.title} subtitle={t.faq.subtitle} align="start" />
+        <SectionHeader id="faq-title" title={t.faq.title} subtitle={t.faq.subtitle} align="start" />
         <div className="faq-list" data-reveal>
           {t.faq.items.map((item, index) => {
             const open = openItems.has(index);

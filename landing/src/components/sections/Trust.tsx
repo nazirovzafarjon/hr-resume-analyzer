@@ -20,9 +20,9 @@ export default function Trust() {
   const ea = t.trust.earlyAccess;
 
   return (
-    <section id="trust" className="section" aria-labelledby="trust-title">
+    <section id="trust" className="section section--alt" aria-labelledby="trust-title">
       <div className="container">
-        <SectionHeader id="trust-title" eyebrow={t.trust.eyebrow} title={t.trust.title} subtitle={t.trust.subtitle} />
+        <SectionHeader id="trust-title" title={t.trust.title} subtitle={t.trust.subtitle} />
 
         <ul className="trust-grid">
           {t.trust.pillars.map((pillar, index) => {

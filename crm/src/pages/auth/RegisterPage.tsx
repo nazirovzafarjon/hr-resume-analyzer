@@ -121,7 +121,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout audience="hr">
       <PageMeta title={t("auth.register")} />
       <AuthCard
         header={<AuthRoleSwitch active="hr" mode="register" />}

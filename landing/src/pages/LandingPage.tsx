@@ -15,9 +15,10 @@ import { useSmoothScroll } from "../hooks/useSmoothScroll";
 import { useI18n } from "../i18n";
 
 /**
- * One story per section, in reading order: what companies get, how it works,
- * the product on video, two close-ups, the candidate side, why to trust it
- * (with the early-access invite), questions and contact. Sections alternate
+ * One story per section, in reading order: the pile becoming a shortlist, a
+ * resume check to try, what companies get, how it works, the product on video,
+ * analytics, both sides of one application, why to trust it (with the
+ * early-access invite), questions and contact. Sections alternate
  * `section` / `section--alt` backgrounds in this order, so moving one means
  * swapping the modifier on its neighbours too.
  */
@@ -30,10 +31,10 @@ export default function LandingPage() {
   return (
     <>
       <Hero />
+      <ResumeAnalysis />
       <Features />
       <HowItWorks />
       <VideoGuide />
-      <ResumeAnalysis />
       <AnalyticsPreview />
       <ForCandidates />
       <Trust />

@@ -89,7 +89,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout audience="hr">
       <PageMeta title={t("auth.login")} />
       <AuthCard
         header={<AuthRoleSwitch active="hr" mode="login" />}

@@ -1,5 +1,21 @@
 {
   "auth": {
+    "home": "YolLab bosh sahifasi",
+    "pages": "Boshqa kirish sahifalari",
+    "showcase": {
+      "hr": {
+        "title": "Eng mos nomzodlardan boshlang.",
+        "text": "Har bir ballning sababi bor. Qaror esa sizniki."
+      },
+      "candidate": {
+        "title": "Qaysi bosqichda ekaningizni biling.",
+        "text": "Arizangizning har bir qadami bir joyda.",
+        "sent": "Ariza yuborildi",
+        "analyzed": "Rezyume tahlil qilindi",
+        "review": "HR ko'rib chiqdi",
+        "interview": "Suhbat"
+      }
+    },
     "roleSwitch": {
       "label": "Qanday davom etishni tanlang",
       "hr": "HR sifatida davom etish",

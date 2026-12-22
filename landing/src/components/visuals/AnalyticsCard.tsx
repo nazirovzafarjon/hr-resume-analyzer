@@ -37,7 +37,7 @@ export default function AnalyticsCard() {
               <span className="analytics-stage-track" aria-hidden="true">
                 <span
                   className="analytics-stage-bar"
-                  style={{ width: `${(STAGE_COUNTS[index] / max) * 100}%` }}
+                  style={{ width: `${(STAGE_COUNTS[index] / max) * 100}%`, transitionDelay: `${index * 90}ms` }}
                 />
               </span>
               <span className="analytics-stage-value">{STAGE_COUNTS[index]}</span>

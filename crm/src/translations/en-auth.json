@@ -1,5 +1,21 @@
 {
   "auth": {
+    "home": "YolLab home",
+    "pages": "Other sign-in pages",
+    "showcase": {
+      "hr": {
+        "title": "Start with the strongest matches.",
+        "text": "Every score comes with its reasons. The decision stays with you."
+      },
+      "candidate": {
+        "title": "Know where you stand.",
+        "text": "Every step of your application, in one place.",
+        "sent": "Application sent",
+        "analyzed": "Resume analyzed",
+        "review": "Reviewed by HR",
+        "interview": "Interview"
+      }
+    },
     "roleSwitch": {
       "label": "Choose how you continue",
       "hr": "Continue as HR",
