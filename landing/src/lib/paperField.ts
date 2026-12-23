@@ -314,6 +314,9 @@ export function startPaperField(
   let halfWidth = 1;
   const mouse = { x: 99, y: 99, tx: 99, ty: 99 };
 
+  /** Narrow screens: where the intro copy ends (0 = middle, 1 = bottom); null when wide. */
+  let introEdge: number | null = null;
+
   const draw = (now = 0) => {
     const dt = Math.min(now - last, 50) / 1000;
     last = now;
@@ -322,6 +325,11 @@ export function startPaperField(
       progress += (getProgress() - progress) * (1 - Math.exp(-dt * 9));
       mouse.x += (mouse.tx - mouse.x) * (1 - Math.exp(-dt * 8));
       mouse.y += (mouse.ty - mouse.y) * (1 - Math.exp(-dt * 8));
+    }
+    if (introEdge !== null) {
+      // The later steps are shorter: give the sheets their room back as the intro fades.
+      const edge = introEdge + (Math.min(introEdge, 0.5) - introEdge) * Math.min(1, progress / 0.32);
+      gl.uniform4f(u.uFade, 0, -1, edge, edge + 0.25);
     }
     gl.uniform1f(u.uP, progress);
     gl.uniform1f(u.uT, time);
@@ -354,17 +362,17 @@ export function startPaperField(
     halfWidth = 3.153 * aspect;
     gl.uniform1f(u.uAspect, aspect);
     // Copy on the left and sheets on the right; on narrow screens copy above, sheets below.
-    // 1024px is the breakpoint of .hero-stage in styles/landing.css.
-    if (w >= 1024) {
+    // Asks the same media query as styles/story.css: `w` leaves out the scrollbar.
+    if (window.matchMedia("(min-width: 1024px)").matches) {
+      introEdge = null;
       gl.uniform2f(u.uShift, halfWidth * 0.46, 0);
       gl.uniform1f(u.uScale, Math.min(1, aspect / 1.55));
       gl.uniform4f(u.uFade, 1, 0, -0.22, 0.16);
     } else {
       gl.uniform1f(u.uScale, 0.62);
       // With `still` the canvas is a block of its own above the copy.
-      const edge = still ? -1.4 : Math.min(0.5, ((copy.offsetTop + copy.offsetHeight) / h) * 2 - 1);
+      introEdge = still ? -1.4 : ((copy.offsetTop + copy.offsetHeight) / h) * 2 - 1;
       gl.uniform2f(u.uShift, 0, still ? -0.4 : -2);
-      gl.uniform4f(u.uFade, 0, -1, edge, edge + 0.25);
     }
     wake();
   };
