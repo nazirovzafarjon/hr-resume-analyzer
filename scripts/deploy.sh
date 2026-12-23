@@ -42,7 +42,8 @@ if [ -n "$REF" ]; then
     git diff --quiet && git diff --cached --quiet \
         || fail "the checkout has local changes; deploy only committed code"
     git fetch --quiet --prune origin || fail "git fetch failed"
-    TARGET=$(git rev-parse --verify --quiet "$REF^{commit}" || git rev-parse --verify --quiet "origin/$REF^{commit}") \
+    # origin first: the server's own `main` is never updated and would deploy an old release.
+    TARGET=$(git rev-parse --verify --quiet "origin/$REF^{commit}" || git rev-parse --verify --quiet "$REF^{commit}") \
         || fail "unknown git ref: $REF"
 else
     TARGET=$(git rev-parse HEAD 2>/dev/null || echo unknown)
