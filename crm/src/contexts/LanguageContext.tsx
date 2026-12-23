@@ -24,17 +24,20 @@ type LanguageContextValue = {
 
 const LanguageContext = createContext<LanguageContextValue | undefined>(undefined);
 
+const LANDING_LANGUAGE_PARAM = "ui_lang";
+
 function getPreferredLanguage(): Language {
   if (typeof window !== "undefined") {
-    const stored = storedLanguage();
-    if (stored) {
-      return stored;
-    }
-    // Opened from the landing site: keep its language, also after the URL changes.
-    const fromLanding = new URLSearchParams(window.location.search).get("ui_lang");
+    // Opened from the landing site: continue in the language it was just read
+    // in, even when another one was saved here earlier.
+    const fromLanding = new URLSearchParams(window.location.search).get(LANDING_LANGUAGE_PARAM);
     if (isLanguage(fromLanding)) {
       writePreference(LANGUAGE_STORAGE_KEY, fromLanding);
       return fromLanding;
+    }
+    const stored = storedLanguage();
+    if (stored) {
+      return stored;
     }
     // Opened from the bot: start in the language the user's Telegram speaks.
     const fromTelegram = telegramLanguage();
@@ -85,6 +88,14 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, [isLoading]);
+
+  // Used once: left in the URL, a reload would undo a language picked here later.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(LANDING_LANGUAGE_PARAM)) return;
+    url.searchParams.delete(LANDING_LANGUAGE_PARAM);
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
 
   // Keep the document language in sync (screen readers, spellcheck, hyphenation).
   useEffect(() => {
