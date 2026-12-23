@@ -10,6 +10,7 @@ import type { AuthAudience } from "./AuthRoleSwitch";
 import { Link } from "react-router-dom";
 import { LANDING_URL } from "../../config";
 import { useLanguage } from "../../contexts/LanguageContext";
+import { LegalLink } from "../legal/LegalLinks";
 import { isMiniApp } from "../../telegram/miniApp";
 
 type AuthLayoutProps = {
@@ -58,6 +59,9 @@ export default function AuthLayout({ children, audience }: AuthLayoutProps) {
       <footer className="auth-footer">
         <p>
           © {new Date().getFullYear()} {t("app.name")} · {t("auth.footerNote")}
+        </p>
+        <p>
+          <LegalLink page="terms" /> · <LegalLink page="privacy" />
         </p>
       </footer>
 
