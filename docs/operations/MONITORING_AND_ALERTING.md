@@ -71,6 +71,8 @@ Two kinds of targets, both scraped by Prometheus inside the Docker network
 | Target | Endpoint | Metrics |
 | :--- | :--- | :--- |
 | API (`resume-analyzer-api`) | `api:8000/metrics` | HTTP, database pool |
+| Telegram bot (`resume-analyzer-bot`) | `bot:9809/metrics` | process metrics; only while the `telegram` profile runs |
+| `node-exporter` (`resume-analyzer-node`) | `node-exporter:9100/metrics` | free disk space, last good backup |
 | Each Celery worker (`resume-analyzer-workers`) | `worker-*:9808/metrics` | tasks, AI provider requests, resume and batch analyses |
 
 ```bash
@@ -188,14 +190,17 @@ When `LOG_FORMAT=json` or `DEBUG=false`, logs are emitted as single-line JSON:
 | **HighHTTP5xxErrorRate** | `5xx % > 5%` for 2m | `CRITICAL` | Inspect Sentry and API error logs, check DB connectivity |
 | **HighRequestLatency** | `p95 > 2.0s` for 3m | `WARNING` | Check slow queries in PostgreSQL, scale Celery workers |
 | **DatabasePoolSaturation** | `Pool usage > 85%` for 2m | `WARNING` | Increase pool size or investigate connection leaks |
-| **HighCeleryTaskFailures** | `Failures > 0.5/s` for 3m | `WARNING` | Check worker logs, inspect Redis broker connectivity |
-| **AIProviderErrorRate** | `AI errors > 0.2/s` for 3m | `WARNING` | Check upstream provider status (OpenRouter, Groq, Gemini) |
+| **HighCeleryTaskFailures** | `> 5` failed tasks in 15m | `WARNING` | Check worker logs, inspect Redis broker connectivity |
+| **AIProviderErrorRate** | `>= 2` errors in 1h, at least half of the requests | `WARNING` | Check the API key, its expiry and credit, then the provider's status page |
 | **CeleryWorkerDown** | a worker's `up == 0` for 2m | `CRITICAL` | `docker compose ps`, worker logs; its queue is not being processed |
+| **TelegramBotDown** | the bot's target is down or gone for ~5m | `CRITICAL` | `docker compose ps bot`, bot logs. After switching the bot off on purpose it fires for up to a day: silence it |
+| **BackupTooOld** | last good backup older than 26 h | `CRITICAL` | `docker compose logs backup`; see the backup guide |
+| **DiskSpaceLow** | less than 15% of the disk free for 10m | `CRITICAL` | `docker system df`, prune old images, check the backups volume |
+| **ServerMetricsDown** | `node-exporter` `up == 0` for 5m | `WARNING` | Restart `node-exporter`; disk and backup alerts are blind without it |
 
-The backup service is not a Prometheus target: a failed or missed nightly
-backup shows as an **unhealthy `backup` container** (`docker compose ps`, last
-good run older than 26 hours); see the backup guide. The same goes for the
-off-site copy: `backup-offsite` turns unhealthy after 28 hours.
+The `backup` service writes the time of its last good run to a volume that
+`node-exporter` reads. The off-site copy is not watched by Prometheus:
+`backup-offsite` turns **unhealthy** after 28 hours (`docker compose ps`).
 
 ---
 

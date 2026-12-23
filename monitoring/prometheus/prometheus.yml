@@ -35,3 +35,16 @@ scrape_configs:
         labels:
           service: "resume-analyzer-workers"
           environment: "production"
+
+  # Optional service (`telegram` profile): found through Docker's DNS, so a
+  # server without the bot has no target and no alert.
+  - job_name: "resume-analyzer-bot"
+    dns_sd_configs:
+      - names: ["bot"]
+        type: A
+        port: 9809
+
+  # Disk space and the last good backup.
+  - job_name: "resume-analyzer-node"
+    static_configs:
+      - targets: ["node-exporter:9100"]

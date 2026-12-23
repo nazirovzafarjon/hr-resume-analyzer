@@ -351,6 +351,9 @@ def _build_payload(
     }
     if provider == "openrouter":
         payload["reasoning"] = {"enabled": False}
+        # CVs are personal data: only route to upstreams that do not store or
+        # train on prompts. With none available OpenRouter answers 404.
+        payload["provider"] = {"data_collection": "deny"}
     return payload
 
 
