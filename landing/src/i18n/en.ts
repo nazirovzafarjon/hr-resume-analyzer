@@ -12,11 +12,12 @@ export type LegalSection = { title: string; text?: string; items?: string[] };
 /** A legal page: its title, a short lead and its sections. */
 export type LegalDocument = { title: string; lead: string; sections: LegalSection[] };
 
-// The legal pages describe the free demo, so they say only what the demo
-// really does. Replace them with the full documents before a real launch.
+// The legal pages say only what the product really does: change them together
+// with the behaviour. shortcut: no operator name or legal address yet; add them
+// (and have a lawyer check the text) before the public launch.
 const privacy: LegalDocument = {
   title: "Privacy Policy",
-  lead: "YolLab is running as a free demo. This page explains in plain words what data the demo collects, why, and who else receives it. Please use test data, not real personal information.",
+  lead: "This page explains in plain words what data YolLab collects, why, and who else receives it.",
   sections: [
     {
       title: "What we collect",
@@ -30,7 +31,7 @@ const privacy: LegalDocument = {
     },
     {
       title: "Why we use it",
-      text: "Only to run the demo: to compare a CV with a job, show the result to the hiring team, send notifications, keep the service secure and reply to your messages. We do not sell your data, show ads or use tracking analytics.",
+      text: "Only to run the service: to compare a CV with a job, show the result to the hiring team, send notifications, keep the service secure and reply to your messages. We do not sell your data, show ads or use tracking analytics.",
     },
     {
       title: "Who else receives it",
@@ -43,12 +44,12 @@ const privacy: LegalDocument = {
       ],
     },
     {
-      title: "Please use test data",
-      text: "The demo may use free AI models, and their providers may keep the text sent to them under their own rules. So do not upload real CVs, passport or health details, or any other real personal data.",
+      title: "Sensitive data",
+      text: "We tell the AI service to use only model providers that do not store the text or train on it. If an HR user connects their own AI key, that provider's rules apply. Do not upload passport or health details or other sensitive data: hiring does not need them.",
     },
     {
       title: "How long we keep it",
-      text: "Data is kept while the demo runs. A candidate's application and CV are deleted automatically 6 months after the last activity on them, unless the candidate was hired; stored CVs are encrypted. It may be wiped at any time and is deleted when the demo ends. Backup copies can keep it for up to 3 months before they are overwritten.",
+      text: "An account and its data are kept while the account exists. A candidate's application and CV are deleted automatically 6 months after the last activity on them, unless the candidate was hired; stored CVs are encrypted. Backup copies can keep deleted data for up to 3 months before they are overwritten.",
     },
     {
       title: "Your rights",
@@ -61,34 +62,34 @@ const privacy: LegalDocument = {
     },
     {
       title: "Browser storage",
-      text: "We do not use cookies. Your browser keeps only what the site needs to work: your sign-in session and your language and theme choice.",
+      text: "We do not use advertising or tracking cookies. Your browser keeps only what the site needs to work: cookies for your sign-in session, and your language and theme choice.",
     },
     {
       title: "Changes",
-      text: "This policy covers the demo. Before a full launch it will be replaced by a complete document. The date of the latest change is shown at the top of this page.",
+      text: "We may update this policy. The date of the latest change is shown at the top of this page.",
     },
   ],
 };
 
 const terms: LegalDocument = {
   title: "Terms of Service",
-  lead: "These terms apply to the free demo of YolLab. By creating an account or sending an application, you accept them. The demo is for trying the product, not for real hiring yet.",
+  lead: "These terms apply to YolLab. By creating an account or sending an application, you accept them.",
   sections: [
     {
-      title: "Demo version",
-      text: "The demo is free and takes no payments. Features, limits and design may change or be removed without notice.",
+      title: "The service",
+      text: "YolLab is free for now and takes no payments. Features and limits may change; we will announce paid plans before they start.",
     },
     {
       title: "Your account",
       text: "Give accurate details, keep your password secret, and tell us if you think someone else has used your account. You are responsible for what is done through it.",
     },
     {
-      title: "Data may be wiped",
-      text: "Demo data may be deleted at any time without notice, and there is no guarantee that it can be restored. Do not keep anything important only here.",
+      title: "Your data and backups",
+      text: "We back up the data every day, but no service can promise that nothing is ever lost. Keep your own copy of anything important.",
     },
     {
       title: "Candidates' data",
-      text: "Upload a CV or a candidate's details only if you have the right to, and prefer test CVs. Do not upload passport numbers, health details or other sensitive data.",
+      text: "Upload a CV or a candidate's details only if you have the right to, and tell the candidate about it. Do not upload passport numbers, health details or other sensitive data.",
     },
     {
       title: "AI results",
@@ -105,11 +106,11 @@ const terms: LegalDocument = {
     },
     {
       title: "No warranty",
-      text: "The demo is provided as it is, with no promise that it will work without breaks or errors. As far as the law allows, we are not liable for losses that come from using it.",
+      text: "The service is provided as it is, with no promise that it will work without breaks or errors. As far as the law allows, we are not liable for losses that come from using it.",
     },
     {
-      title: "Blocking and ending the demo",
-      text: "We may block an account that breaks these terms, and we may stop the demo at any time.",
+      title: "Blocking and closing the service",
+      text: "We may block an account that breaks these terms. If we decide to close the service, we will announce it in advance so you can save your data.",
     },
     {
       title: "Ownership",
@@ -443,9 +444,8 @@ export const en = {
     rights: "All rights reserved.",
   },
   legal: {
-    demoBadge: "Demo version",
     updatedLabel: "Last updated",
-    updatedDate: "8 December 2026",
+    updatedDate: "23 December 2026",
     contactTitle: "Contact",
     contactText: "If you have a question, or want your data deleted, write to us through the contact form.",
     contactFormLink: "Open the contact form",

@@ -3236,6 +3236,10 @@
   color: var(--color-text-muted);
 }
 
+.apply-consent { display: flex; flex-direction: column; gap: var(--space-sm); }
+.apply-consent label { cursor: pointer; }
+.apply-consent-error { margin: 0; font-size: var(--text-sm); color: var(--color-error-text); }
+
 .apply-privacy svg { flex-shrink: 0; margin-top: 1px; color: var(--color-success-text); }
 
 /* ----- Loading, unavailable and success states ----- */

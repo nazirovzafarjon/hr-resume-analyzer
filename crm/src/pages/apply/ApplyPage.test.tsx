@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import ApplyPage from "./ApplyPage";
 import { renderWithProviders } from "../../test/utils";
 import type { PublicApplication } from "../../types/applicationForm";
@@ -72,5 +72,23 @@ describe("ApplyPage: page language", () => {
 
     await screen.findByText("Полное имя");
     expect(document.documentElement.lang).toBe("en");
+  });
+});
+
+describe("ApplyPage: consent", () => {
+  it("sends nothing until the applicant agrees to the data processing", async () => {
+    vi.mocked(publicService.getPublicApplication).mockResolvedValue(application("en"));
+    vi.mocked(publicService.submitPublicApplication).mockResolvedValue(undefined as never);
+    renderApply();
+
+    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Alex" } });
+    const submit = screen.getByRole("button", { name: "Submit Application" });
+    fireEvent.click(submit);
+    await screen.findByText(/confirm that you agree/);
+    expect(publicService.submitPublicApplication).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(submit);
+    await waitFor(() => expect(publicService.submitPublicApplication).toHaveBeenCalledTimes(1));
   });
 });

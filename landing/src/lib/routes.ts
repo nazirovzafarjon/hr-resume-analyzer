@@ -43,8 +43,8 @@ const PAGE_PATH: Record<Exclude<Page, "notFound">, string> = {
 };
 
 /**
- * Pages listed in the sitemap and open to indexing. The legal pages describe
- * the demo and stay out (noindex) until the full documents replace them.
+ * Pages listed in the sitemap and open to indexing. The legal pages name
+ * no operator yet and stay out (noindex) until a lawyer has approved them.
  */
 export const INDEXABLE_PAGES: Page[] = ["home"];
 

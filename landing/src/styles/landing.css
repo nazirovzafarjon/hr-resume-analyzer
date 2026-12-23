@@ -1004,18 +1004,6 @@
   max-width: 760px;
 }
 
-.legal-badge {
-  display: inline-flex;
-  margin-bottom: var(--space-lg);
-  padding: 2px 10px;
-  border: 1px solid var(--color-warning-border);
-  border-radius: var(--radius-full);
-  background: var(--color-warning-bg);
-  color: var(--color-warning-text);
-  font-size: var(--text-xs);
-  font-weight: var(--font-semibold);
-}
-
 .legal-head h1 {
   font-size: clamp(1.875rem, 1.3rem + 2vw, 2.5rem);
   font-weight: var(--font-bold);
