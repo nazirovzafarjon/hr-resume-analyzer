@@ -26,10 +26,20 @@ describe("language passed by the landing site (?ui_lang=)", () => {
     expect(storedLanguage()).toBe("uz");
   });
 
-  it("does not replace the visitor's own choice", () => {
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, "ru");
-    expect(languageAt("/login?ui_lang=uz")).toBe("ru");
+  it("wins over a language saved earlier", () => {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, "en");
+    expect(languageAt("/login?ui_lang=ru")).toBe("ru");
     expect(storedLanguage()).toBe("ru");
+  });
+
+  it("leaves the URL, so a reload keeps a language picked afterwards", () => {
+    languageAt("/login?ui_lang=ru&next=%2Fjobs#top");
+    expect(window.location.search + window.location.hash).toBe("?next=%2Fjobs#top");
+  });
+
+  it("does not touch the saved language when absent", () => {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, "ru");
+    expect(languageAt("/login")).toBe("ru");
   });
 
   it("is ignored when unsupported", () => {
