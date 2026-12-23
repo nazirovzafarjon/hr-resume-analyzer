@@ -81,6 +81,11 @@ step "Start the release (waits for health checks)"
 compose up -d --wait --wait-timeout 600 --remove-orphans \
     || fail "services did not become healthy: docker compose ps; docker compose logs <service>"
 
+# Their mounted config files are replaced by the checkout, which a running
+# container does not see: without this, new alert rules stay switched off.
+step "Reload monitoring"
+compose restart prometheus alertmanager || fail "monitoring did not restart"
+
 step "Smoke test"
 compose exec -T api curl -fsS http://localhost:8000/health/readiness >/dev/null \
     || fail "API readiness check failed"
