@@ -127,6 +127,11 @@
     "confirmPasswordNeeded": "We don't recognize this browser from the sign-up. Choose a password for your account: it replaces the one entered at sign-up.",
     "confirmLinkScannerNotice": "To protect your security against automated link scanners, click the confirmation button below to complete creating your account.",
     "footerNote": "All rights reserved.",
+    "legal": {
+      "signUpNote": "By creating an account you accept these documents:",
+      "terms": "Terms of Service",
+      "privacy": "Privacy Policy"
+    },
     "passwordMinLength": "Password must be at least {min} characters.",
     "passwordMaxLength": "Password must be at most {max} characters.",
     "showPassword": "Show password",

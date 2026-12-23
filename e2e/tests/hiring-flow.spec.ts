@@ -79,6 +79,7 @@ test.describe("hiring flow", () => {
     await apply.getByRole("textbox", { name: "Email" }).fill(uniqueEmail("applicant"));
     await apply.locator("input[type=file]").setInputFiles(RESUME);
     await expect(apply.getByText("resume.pdf")).toBeVisible();
+    await apply.getByRole("checkbox", { name: /processing of my personal data/ }).check();
     await apply.getByRole("button", { name: "Submit Application" }).click();
     await expect(apply.getByText("Application submitted successfully")).toBeVisible();
     await guest.close();

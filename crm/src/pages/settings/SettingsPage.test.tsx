@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import SettingsPage from "./SettingsPage";
 import { fakeJwt, renderWithProviders } from "../../test/utils";
-import { getToken } from "../../auth/tokenStorage";
+import { getToken, saveTokens } from "../../auth/tokenStorage";
 import type { UserProfile } from "../../types/user";
 
 vi.mock("../../services/settingsService", () => ({
@@ -11,6 +11,7 @@ vi.mock("../../services/settingsService", () => ({
   uploadProfileImage: vi.fn(),
   removeProfileImage: vi.fn(),
   changePassword: vi.fn(),
+  deleteAccount: vi.fn(),
   confirmEmailChange: vi.fn(),
   cancelEmailChange: vi.fn(),
   profileImageUrl: (path: string | null) => path,
@@ -146,5 +147,39 @@ describe("SettingsPage: changing the email", () => {
       target: { value: "new@example.com" },
     });
     expect(screen.getByText(/has no password yet/)).toBeTruthy();
+  });
+});
+
+describe("SettingsPage: delete account", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(settingsService.getCurrentUser).mockResolvedValue(profile);
+  });
+
+  it("deletes only after the password and the confirmation, then signs out", async () => {
+    saveTokens(fakeJwt({ role: "user" }), null);
+    vi.mocked(settingsService.deleteAccount).mockResolvedValue(undefined);
+    renderWithProviders(<SettingsPage />, { path: "/settings?tab=security", pattern: "/settings" });
+
+    const open = await screen.findByRole("button", { name: "Delete my account" });
+    fireEvent.click(open);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    const passwords = screen.getAllByLabelText(/Current password/i, { selector: "input" });
+    fireEvent.change(passwords[passwords.length - 1], { target: { value: "secret-pass" } });
+    fireEvent.click(open);
+    expect(settingsService.deleteAccount).not.toHaveBeenCalled();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, delete" }));
+    await waitFor(() => expect(settingsService.deleteAccount).toHaveBeenCalledWith("secret-pass"));
+    await waitFor(() => expect(getToken()).toBeNull());
+  });
+
+  it("is not offered to an administrator", async () => {
+    vi.mocked(settingsService.getCurrentUser).mockResolvedValue({ ...profile, is_superuser: true });
+    renderWithProviders(<SettingsPage />, { path: "/settings?tab=security", pattern: "/settings" });
+
+    await screen.findByRole("button", { name: /Change password/i });
+    expect(screen.queryByRole("button", { name: "Delete my account" })).toBeNull();
   });
 });

@@ -15,6 +15,7 @@ vi.mock("../../services/candidatePortalService", () => ({
   downloadCandidateResume: vi.fn(),
   updateCandidateProfile: vi.fn(),
   changeCandidatePassword: vi.fn(),
+  deleteCandidateAccount: vi.fn(),
   confirmCandidateEmailChange: vi.fn(),
   cancelCandidateEmailChange: vi.fn(),
   uploadCandidateProfileImage: vi.fn(),

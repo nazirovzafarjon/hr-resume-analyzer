@@ -28,6 +28,7 @@ from app.crud import user as user_crud
 from app.models.user import User
 from app.schemas.user import UserCreate
 from app.services import audit
+from app.services.profile import delete_profile_image_file
 from app.services.audit import AuditAction, AuditContext, AuditResource
 
 
@@ -114,8 +115,9 @@ def delete_user(
         raise UserAdminError(LAST_ADMIN_MESSAGE)
 
     snapshot = {"target_email": target.email, "was_superuser": target.is_superuser}
-    target_id = target.id
+    target_id, image = target.id, target.profile_image
     user_crud.delete_user(db, target)
+    delete_profile_image_file(image)
     audit.record(
         db,
         AuditAction.DELETE_USER,

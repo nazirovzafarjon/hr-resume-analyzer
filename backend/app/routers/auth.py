@@ -38,6 +38,7 @@ from app.schemas.auth import (
 )
 from app.schemas.user import (
     ChangePasswordRequest,
+    DeleteAccountRequest,
     EmailChangeConfirm,
     EmailChangedResponse,
     UserProfileResponse,
@@ -51,6 +52,7 @@ from app.schemas.ai_provider import (
     AIUsageResponse,
 )
 from app.services.ai import provider as ai_provider_service
+from app.services import account_deletion
 from app.services import auth as auth_service
 from app.services import audit
 from app.services import email_verification as email_verification_service
@@ -656,6 +658,28 @@ def change_my_password(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
+
+
+@router.post("/me/delete", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_account(
+    payload: DeleteAccountRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    audit_ctx: AuditContext = Depends(get_audit_context),
+) -> None:
+    """Delete the caller's own account with its vacancies and applications. Cannot be undone.
+
+    Errors:
+    * 400: missing or wrong current password, or no local password (Google-only)
+    * 403: the caller is an administrator
+    * 429: too many wrong passwords
+    """
+    try:
+        account_deletion.delete_hr_account(db, current_user, payload.current_password, audit_ctx)
+    except account_deletion.AccountDeletionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except current_password.CurrentPasswordError as exc:
+        raise _current_password_http_error(exc) from exc
 
 
 @router.post("/me/profile-image", response_model=UserProfileResponse)

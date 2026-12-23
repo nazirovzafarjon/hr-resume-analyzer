@@ -23,7 +23,6 @@ export default function LegalPage({ page }: LegalPageProps) {
     <article className="legal-page" aria-labelledby="page-title">
       <div className="container legal-page-inner">
         <header className="legal-head">
-          <p className="legal-badge">{t.legal.demoBadge}</p>
           <h1 id="page-title">{doc.title}</h1>
           <p className="legal-updated">
             {t.legal.updatedLabel}: {t.legal.updatedDate}

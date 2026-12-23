@@ -127,6 +127,11 @@
     "confirmPasswordNeeded": "Ro'yxatdan o'tish boshqa brauzerda boshlangan. Akkauntingiz uchun parol kiriting: u ro'yxatdan o'tishda yozilgan parol o'rnini bosadi.",
     "confirmLinkScannerNotice": "Hisobingizni yaratishni yakunlash uchun quyidagi tasdiqlash tugmasini bosing. Bu qadam sizni havolalarni avtomatik ochadigan skanerlardan himoya qiladi.",
     "footerNote": "Barcha huquqlar himoyalangan.",
+    "legal": {
+      "signUpNote": "Hisob ochish orqali siz quyidagi hujjatlarni qabul qilasiz:",
+      "terms": "Foydalanish shartlari",
+      "privacy": "Maxfiylik siyosati"
+    },
     "passwordMinLength": "Parol kamida {min} ta belgidan iborat bo'lishi kerak.",
     "passwordMaxLength": "Parol ko'pi bilan {max} ta belgidan iborat bo'lishi kerak.",
     "showPassword": "Parolni ko'rsatish",

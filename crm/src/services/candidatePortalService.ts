@@ -147,6 +147,14 @@ export function changeCandidatePassword(currentPassword: string, newPassword: st
   });
 }
 
+export function deleteCandidateAccount(password: string): Promise<void> {
+  return apiRequest("/candidate/profile/delete", {
+    ...candidate,
+    method: "POST",
+    body: { current_password: password },
+  });
+}
+
 export function uploadCandidateProfileImage(file: File): Promise<CandidateProfile> {
   const body = new FormData();
   body.append("file", file);

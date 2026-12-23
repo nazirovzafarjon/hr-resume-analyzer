@@ -9,6 +9,7 @@ import PasswordInput from "../../components/auth/PasswordInput";
 import AuthButton from "../../components/auth/AuthButton";
 import AuthMessage from "../../components/auth/AuthMessage";
 import GoogleAuthButton from "../../components/auth/GoogleAuthButton";
+import { SignUpLegalNote } from "../../components/legal/LegalLinks";
 import PasswordRequirements from "../../components/auth/PasswordRequirements";
 import Modal from "../../components/ui/Modal";
 import { FULL_NAME_MAX_LENGTH } from "../../utils/validate";
@@ -149,6 +150,8 @@ export default function RegisterPage() {
             </button>
           </AuthMessage>
         )}
+
+        <SignUpLegalNote />
 
         <GoogleAuthButton disabled={loading} dividerLabel={t("auth.orContinueWithEmail")} />
 

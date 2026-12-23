@@ -89,6 +89,7 @@ NO_FOREIGN_ID = {
     ("post", "/api/candidate/profile/image"),
     ("delete", "/api/candidate/profile/image"),
     ("patch", "/api/candidate/profile/password"),
+    ("post", "/api/candidate/profile/delete"),
     ("get", "/api/candidate/support/conversations"),
     ("post", "/api/candidate/support/conversations"),
     ("get", "/api/candidate/support/stream"),

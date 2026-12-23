@@ -118,6 +118,12 @@ class UserProfileUpdate(BaseModel):
         return value
 
 
+class DeleteAccountRequest(BaseModel):
+    """Payload for deleting one's own account (HR and candidate)."""
+
+    current_password: str | None = Field(default=None, max_length=72)
+
+
 class ChangePasswordRequest(BaseModel):
     """Payload for changing the authenticated user's own password.
 

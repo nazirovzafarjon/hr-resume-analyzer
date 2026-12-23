@@ -73,6 +73,15 @@ export function changePassword(
   });
 }
 
+/** POST /api/auth/me/delete: delete the signed-in HR account for good. */
+export function deleteAccount(password: string): Promise<void> {
+  return apiRequest<void>("/auth/me/delete", {
+    method: "POST",
+    body: { current_password: password },
+    auth: true,
+  });
+}
+
 /**
  * POST /api/auth/me/profile-image — upload/replace the profile image.
  *

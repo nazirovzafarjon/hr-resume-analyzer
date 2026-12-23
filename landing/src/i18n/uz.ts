@@ -321,9 +321,8 @@ export const uz: Dictionary = {
     rights: "Barcha huquqlar himoyalangan.",
   },
   legal: {
-    demoBadge: "Demo versiya",
     updatedLabel: "Oxirgi yangilanish",
-    updatedDate: "2026-yil 8-dekabr",
+    updatedDate: "2026-yil 23-dekabr",
     contactTitle: "Aloqa",
     contactText: "Savolingiz bo'lsa yoki ma'lumotlaringizni o'chirishni so'ramoqchi bo'lsangiz, aloqa formasi orqali yozing.",
     contactFormLink: "Aloqa formasini ochish",
@@ -331,7 +330,7 @@ export const uz: Dictionary = {
     back: "Bosh sahifaga",
     privacy: {
       title: "Maxfiylik siyosati",
-      lead: "YolLab hozir bepul demo versiyada ishlayapti. Bu sahifada demo qanday ma'lumotlarni yig'ishi, nima uchun yig'ishi va ular kimga uzatilishi oddiy tilda tushuntirilgan. Iltimos, real shaxsiy ma'lumotlar o'rniga sinov ma'lumotlaridan foydalaning.",
+      lead: "Bu sahifada YolLab qanday ma'lumotlarni yig'ishi, nima uchun yig'ishi va ular kimga uzatilishi oddiy tilda tushuntirilgan.",
       sections: [
         {
           title: "Qanday ma'lumotlar yig'iladi",
@@ -345,7 +344,7 @@ export const uz: Dictionary = {
         },
         {
           title: "Nima uchun ishlatiladi",
-          text: "Faqat demo ishlashi uchun: CV'ni vakansiya bilan solishtirish, natijani ishga oluvchi jamoaga ko'rsatish, bildirishnomalar yuborish, xizmat xavfsizligini ta'minlash va xabarlaringizga javob berish. Ma'lumotlaringiz sotilmaydi, reklama ko'rsatilmaydi, kuzatuvchi analitika ishlatilmaydi.",
+          text: "Faqat xizmat ishlashi uchun: CV'ni vakansiya bilan solishtirish, natijani ishga oluvchi jamoaga ko'rsatish, bildirishnomalar yuborish, xizmat xavfsizligini ta'minlash va xabarlaringizga javob berish. Ma'lumotlaringiz sotilmaydi, reklama ko'rsatilmaydi, kuzatuvchi analitika ishlatilmaydi.",
         },
         {
           title: "Ma'lumot kimga uzatiladi",
@@ -358,51 +357,51 @@ export const uz: Dictionary = {
           ],
         },
         {
-          title: "Sinov ma'lumotlaridan foydalaning",
-          text: "Demo bepul AI modellaridan foydalanishi mumkin, ularning provayderlari esa yuborilgan matnni o'z qoidalariga ko'ra saqlashi mumkin. Shuning uchun real CV'lar, pasport yoki sog'liq haqidagi ma'lumotlar va boshqa real shaxsiy ma'lumotlarni yuklamang.",
+          title: "Maxfiy ma'lumotlar",
+          text: "AI xizmatiga faqat matnni saqlamaydigan va undan model o'qitishda foydalanmaydigan provayderlarni ishlatish ko'rsatmasi beriladi. HR foydalanuvchi o'z AI kalitini ulasa, o'sha provayder qoidalari amal qiladi. Pasport, sog'liq haqidagi va boshqa maxfiy ma'lumotlarni yuklamang: ishga olish uchun ular kerak emas.",
         },
         {
           title: "Qancha vaqt saqlanadi",
-          text: "Ma'lumotlar demo ishlab turgan vaqtda saqlanadi. Nomzodning arizasi va CV fayli unda oxirgi harakat bo'lganidan 6 oy o'tgach avtomatik o'chiriladi (nomzod ishga olingan bo'lsa, bundan mustasno); saqlanayotgan CV'lar shifrlangan. Ular istalgan vaqtda tozalanishi mumkin va demo tugagach o'chiriladi. Zaxira nusxalarda ular ustidan yozilgunicha 3 oygacha qolishi mumkin.",
+          text: "Hisob va undagi ma'lumotlar hisob mavjud bo'lgan vaqtda saqlanadi. Nomzodning arizasi va CV fayli unda oxirgi harakat bo'lganidan 6 oy o'tgach avtomatik o'chiriladi (nomzod ishga olingan bo'lsa, bundan mustasno); saqlanayotgan CV'lar shifrlangan. O'chirilgan ma'lumotlar zaxira nusxalarda ular ustidan yozilgunicha 3 oygacha qolishi mumkin.",
         },
         {
           title: "Sizning huquqlaringiz",
           items: [
             "Profil ma'lumotlaringizni hisob sozlamalarida ko'rish va tuzatish.",
-            "Hisobingiz va ma'lumotlaringizni o'chirishni aloqa formasi orqali so'rash.",
+            "Hisobingizni sozlamalarda o'zingiz o'chirish. Yuborilgan arizalar saqlash muddati tugaguncha kompaniyalarda qoladi; ularni ertaroq o'chirishni aloqa formasi orqali so'rash mumkin.",
             "Nomzodlarga yuboriladigan emaillarni har bir xatdagi obunani bekor qilish havolasi orqali to'xtatish.",
             "Telegram hisobingizni istalgan vaqtda uzish.",
           ],
         },
         {
           title: "Brauzerda saqlanadigan ma'lumotlar",
-          text: "Cookie fayllari ishlatilmaydi. Brauzeringizda faqat sayt ishlashi uchun kerakli narsalar saqlanadi: tizimga kirish sessiyasi, tanlangan til va mavzu.",
+          text: "Reklama yoki kuzatuv cookie fayllari ishlatilmaydi. Brauzeringizda faqat sayt ishlashi uchun kerakli narsalar saqlanadi: tizimga kirish sessiyasi cookie fayllari, tanlangan til va mavzu.",
         },
         {
           title: "O'zgarishlar",
-          text: "Bu siyosat demo uchun yozilgan. To'liq ishga tushirishdan oldin u to'liq hujjat bilan almashtiriladi. Oxirgi o'zgarish sanasi sahifa boshida ko'rsatilgan.",
+          text: "Bu siyosat yangilanishi mumkin. Oxirgi o'zgarish sanasi sahifa boshida ko'rsatilgan.",
         },
       ],
     },
     terms: {
       title: "Foydalanish shartlari",
-      lead: "Bu shartlar YolLab'ning bepul demo versiyasiga tegishli. Hisob ochish yoki ariza yuborish orqali siz ularga rozilik bildirasiz. Demo mahsulotni sinab ko'rish uchun mo'ljallangan, hozircha real ishga olish uchun emas.",
+      lead: "Bu shartlar YolLab xizmatiga tegishli. Hisob ochish yoki ariza yuborish orqali siz ularga rozilik bildirasiz.",
       sections: [
         {
-          title: "Demo versiya",
-          text: "Demo bepul, unda to'lov olinmaydi. Imkoniyatlar, limitlar va dizayn oldindan ogohlantirmasdan o'zgarishi yoki olib tashlanishi mumkin.",
+          title: "Xizmat haqida",
+          text: "YolLab hozircha bepul, to'lov olinmaydi. Imkoniyatlar va limitlar o'zgarishi mumkin; pullik tariflar joriy etilsa, oldindan e'lon qilamiz.",
         },
         {
           title: "Hisobingiz",
           text: "To'g'ri ma'lumot kiriting, parolingizni sir saqlang va hisobingizdan boshqa birov foydalangan deb o'ylasangiz, bizga xabar bering. Hisobingiz orqali qilingan harakatlar uchun siz javobgarsiz.",
         },
         {
-          title: "Ma'lumotlar tozalanishi mumkin",
-          text: "Demo ma'lumotlari istalgan vaqtda, ogohlantirishsiz o'chirilishi mumkin va ularni tiklash kafolatlanmaydi. Muhim narsalarni faqat shu yerda saqlamang.",
+          title: "Ma'lumotlar va zaxira nusxa",
+          text: "Ma'lumotlardan har kuni zaxira nusxa olinadi, lekin hech bir xizmat hech narsa yo'qolmasligiga kafolat bera olmaydi. Muhim narsalarning nusxasini o'zingizda ham saqlang.",
         },
         {
           title: "Nomzodlar ma'lumoti",
-          text: "CV yoki nomzod ma'lumotini faqat bunga huquqingiz bo'lsa yuklang, iloji bo'lsa sinov CV'laridan foydalaning. Pasport raqami, sog'liq haqidagi ma'lumotlar va boshqa maxfiy ma'lumotlarni yuklamang.",
+          text: "CV yoki nomzod ma'lumotini faqat bunga huquqingiz bo'lsa yuklang va bu haqda nomzodni xabardor qiling. Pasport raqami, sog'liq haqidagi ma'lumotlar va boshqa maxfiy ma'lumotlarni yuklamang.",
         },
         {
           title: "AI natijalari",
@@ -419,11 +418,11 @@ export const uz: Dictionary = {
         },
         {
           title: "Kafolat yo'q",
-          text: "Demo hozirgi holatida taqdim etiladi: uning uzluksiz va xatosiz ishlashiga kafolat berilmaydi. Qonun ruxsat bergan darajada, undan foydalanish natijasida yuzaga kelgan zarar uchun javobgar emasmiz.",
+          text: "Xizmat hozirgi holatida taqdim etiladi: uning uzluksiz va xatosiz ishlashiga kafolat berilmaydi. Qonun ruxsat bergan darajada, undan foydalanish natijasida yuzaga kelgan zarar uchun javobgar emasmiz.",
         },
         {
-          title: "Bloklash va demoni to'xtatish",
-          text: "Shartlarni buzgan hisob bloklanishi mumkin. Demo istalgan vaqtda to'xtatilishi ham mumkin.",
+          title: "Bloklash va xizmatni to'xtatish",
+          text: "Shartlarni buzgan hisob bloklanishi mumkin. Xizmatni to'xtatishga qaror qilsak, ma'lumotlaringizni saqlab olishingiz uchun oldindan e'lon qilamiz.",
         },
         {
           title: "Mualliflik huquqi",

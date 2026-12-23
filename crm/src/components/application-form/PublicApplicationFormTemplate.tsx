@@ -12,10 +12,11 @@
  * model cannot change this UI; only the field data can change.
  */
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Building, CircleAlert, ShieldCheck } from "lucide-react";
 import ApplicationField from "./ApplicationField";
 import Button from "../ui/Button";
+import { LegalLink } from "../legal/LegalLinks";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { sortedFields } from "../../utils/applicationFields";
 import type {
@@ -91,6 +92,10 @@ export default function PublicApplicationFormTemplate({
   const titleId = useId();
   const ordered = sortedFields(fields);
   const isPreview = mode === "preview";
+  const consentId = useId();
+  const consentRef = useRef<HTMLInputElement>(null);
+  const [consent, setConsent] = useState(false);
+  const [consentMissing, setConsentMissing] = useState(false);
   const skills = job.required_skills
     .split(",")
     .map((skill) => skill.trim())
@@ -99,7 +104,13 @@ export default function PublicApplicationFormTemplate({
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!isPreview) onSubmit?.();
+    if (isPreview) return;
+    if (!consent) {
+      setConsentMissing(true);
+      consentRef.current?.focus();
+      return;
+    }
+    onSubmit?.();
   }
 
   return (
@@ -166,6 +177,40 @@ export default function PublicApplicationFormTemplate({
           </div>
         )}
 
+        {!isPreview && (
+          <div className="apply-consent">
+            <p className="apply-privacy">
+              <ShieldCheck size={16} aria-hidden="true" />
+              <span>{t("apply.privacyNotice")}</span>
+            </p>
+            {/* The link stays outside the label: a click on it must not tick the box. */}
+            <div className="apply-checkbox-option">
+              <input
+                ref={consentRef}
+                id={consentId}
+                type="checkbox"
+                required
+                checked={consent}
+                disabled={submitting}
+                aria-invalid={consentMissing || undefined}
+                aria-describedby={consentMissing ? `${consentId}-error` : undefined}
+                onChange={(event) => {
+                  setConsent(event.target.checked);
+                  setConsentMissing(false);
+                }}
+              />
+              <span>
+                <label htmlFor={consentId}>{t("apply.consentLabel")}</label> <LegalLink page="privacy" />
+              </span>
+            </div>
+            {consentMissing && (
+              <p id={`${consentId}-error`} className="apply-consent-error" role="alert">
+                {t("apply.consentRequired")}
+              </p>
+            )}
+          </div>
+        )}
+
         <div className="apply-submit">
           {isPreview ? (
             <Button type="button" size="lg" disabled>
@@ -176,14 +221,7 @@ export default function PublicApplicationFormTemplate({
               {submitting ? t("apply.submitting") : t("apply.submit")}
             </Button>
           )}
-          {isPreview ? (
-            <p className="muted-note">{t("applicationForm.previewNote")}</p>
-          ) : (
-            <p className="apply-privacy">
-              <ShieldCheck size={16} aria-hidden="true" />
-              <span>{t("apply.privacyNotice")}</span>
-            </p>
-          )}
+          {isPreview && <p className="muted-note">{t("applicationForm.previewNote")}</p>}
         </div>
       </form>
     </article>

@@ -683,6 +683,33 @@ def send_email_changed_notice(old_email: str, new_email: str) -> None:
     _post_email(payload, context=f"email change notice to {_mask_email(old_email)}")
 
 
+def send_contact_alert(emails: list[str]) -> None:
+    """Tell the administrators that the contact form has a new message.
+
+    Carries only a link: the visitor's text and address stay in the admin panel.
+    Best effort: failures are only logged.
+    """
+    if not emails or _api_key() is None:
+        logger.warning("Contact form alert not sent: no administrator or RESEND_API_KEY is missing.")
+        return
+    link = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/admin/notifications"
+    payload: dict[str, Any] = {
+        "from": _configured_sender(),
+        "to": emails,
+        "subject": "New YolLab contact form message",
+        "html": _render_email(
+            "New contact form message",
+            f"""\
+                <p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#374151">
+                  Someone wrote to YolLab through the contact form.
+                  <a href="{html.escape(link, quote=True)}">Read it in the admin panel</a>.
+                </p>""",
+        ),
+        "text": f"Someone wrote to YolLab through the contact form. Read it here: {link}",
+    }
+    _post_email(payload, context="contact form alert")
+
+
 def send_reset_password_email(email: str, token: str, path: str = "/reset-password") -> bool:
     """Send the "Reset Your Password" email for ``token`` to ``email``.
 

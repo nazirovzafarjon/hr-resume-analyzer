@@ -8,6 +8,7 @@ import PasswordInput from "../../../components/auth/PasswordInput";
 import AuthButton from "../../../components/auth/AuthButton";
 import AuthMessage from "../../../components/auth/AuthMessage";
 import GoogleAuthButton from "../../../components/auth/GoogleAuthButton";
+import { SignUpLegalNote } from "../../../components/legal/LegalLinks";
 import PageMeta from "../../../components/seo/PageMeta";
 import { safeNext } from "../../../components/candidate/safeNext";
 import { useCandidateAuth } from "../../../context/CandidateAuthContext";
@@ -84,6 +85,8 @@ export default function CandidateRegisterPage() {
         }
       >
         {serverError && <AuthMessage type="error">{serverError}</AuthMessage>}
+
+        <SignUpLegalNote />
 
         <GoogleAuthButton
           target="candidate"

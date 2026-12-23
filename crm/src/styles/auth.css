@@ -170,6 +170,13 @@
   margin: 0;
 }
 
+.auth-legal-note {
+  margin: 0 0 var(--space-md);
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+  color: var(--color-text-muted);
+}
+
 /* ----- Card (Premium SaaS Elevation & Hierarchy) ----- */
 .auth-card {
   width: 100%;
