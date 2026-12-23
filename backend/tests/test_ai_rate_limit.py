@@ -532,6 +532,7 @@ class TestProviderSelection:
         assert "messages" in payload
         assert "response_format" in payload
         assert payload["reasoning"] == {"enabled": False}
+        assert payload["provider"] == {"data_collection": "deny"}
 
     def test_groq_payload_has_no_openrouter_reasoning_flag(self):
         cfg = _make_cfg(provider="groq")
@@ -539,6 +540,7 @@ class TestProviderSelection:
         from app.services.ai.transport import _build_payload
         payload = _build_payload(cfg, _build_prompt("test"), system_prompt="Sys")
         assert "reasoning" not in payload
+        assert "provider" not in payload
 
     def test_gemini_analyze_vacancy(self):
         fake_resp = _FakeResponse(status_code=200, json_data={"candidates": [{"content": {"parts": [{"text": json.dumps(AI_ANALYSIS_RESPONSE)}]}}]})

@@ -318,6 +318,8 @@ jobs:
           image=$(docker compose -f docker-compose.prod.yml config --images | grep '^prom/prometheus:')
           docker run --rm --entrypoint promtool -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
             "$image" check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint promtool -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
+            "$image" test rules /etc/prometheus/alerts_test.yml
 
       - name: Test the production nginx configuration (rendered as on the server)
         run: |
