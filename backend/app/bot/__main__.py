@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import re
 import sys
 from urllib.parse import urlparse
@@ -21,6 +22,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import MenuButtonDefault, MenuButtonWebApp, WebAppInfo
+from prometheus_client import start_http_server
 
 from app.bot.handlers import router
 from app.bot.profile import configure_profile
@@ -55,6 +57,13 @@ def webhook_config_error() -> str | None:
 
 def webhook_path() -> str:
     return urlparse(settings.TELEGRAM_WEBHOOK_URL.strip()).path or "/"
+
+
+def serve_metrics() -> None:
+    """Serve /metrics on ``BOT_METRICS_PORT`` so Prometheus notices a dead bot."""
+    port = os.environ.get("BOT_METRICS_PORT", "").strip()
+    if port:
+        start_http_server(int(port))
 
 
 async def configure_menu_button(bot: Bot) -> None:
@@ -151,4 +160,5 @@ if __name__ == "__main__":
     if problem:
         logger.error("Telegram webhook is misconfigured: %s", problem)
         sys.exit(1)
+    serve_metrics()
     asyncio.run(run_webhook() if settings.TELEGRAM_WEBHOOK_URL.strip() else run_polling())

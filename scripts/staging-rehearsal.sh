@@ -100,16 +100,16 @@ check() {
   compose exec -T worker-notifications sh -c 'test -n "$EMAIL_FROM" && test "$FRONTEND_BASE_URL" = "https://'"$APP"'"' \
     && ok "notifications worker gets EMAIL_FROM and the public FRONTEND_BASE_URL" || bad "notifications worker misses email settings"
   prom() { compose exec -T prometheus wget -qO- "http://localhost:9090$1" 2>/dev/null || true; }
-  # The API and the five workers; a worker's first scrape can take 15s.
+  # The API, the five workers and node-exporter; a worker's first scrape can take 15s.
   up=0
   for _ in $(seq 1 15); do
     up=$(prom /api/v1/targets | grep -o '"health":"up"' | wc -l | tr -d ' ')
-    [ "$up" -ge 6 ] && break
+    [ "$up" -ge 7 ] && break
     sleep 2
   done
-  [ "$up" -ge 6 ] && ok "prometheus scrapes the API and 5 workers" || bad "prometheus: $up healthy targets (want 6)"
+  [ "$up" -ge 7 ] && ok "prometheus scrapes the API, 5 workers and node-exporter" || bad "prometheus: $up healthy targets (want 7)"
   rules=$(prom /api/v1/rules | grep -o '"type":"alerting"' | wc -l | tr -d ' ')
-  [ "$rules" -ge 7 ] && ok "prometheus loaded $rules alert rules" || bad "prometheus loaded $rules alert rules (want 7)"
+  [ "$rules" -ge 11 ] && ok "prometheus loaded $rules alert rules" || bad "prometheus loaded $rules alert rules (want 11)"
   # Beat queues the outbox scan every 30s: its runs must show up as task metrics.
   tasks=""
   for _ in $(seq 1 20); do

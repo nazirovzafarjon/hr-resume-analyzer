@@ -54,7 +54,7 @@ not only written down.
 | Metrics: API | ✅ | HTTP and DB pool metrics, scraped by Prometheus (rehearsal) |
 | Metrics: workers | ✅ | Task, AI provider, resume and batch metrics from the 5 workers (multiprocess mode, rehearsal) |
 | Dashboards | ✅ | 4 Grafana dashboards provisioned with a fixed data source uid (rehearsal) |
-| Alert rules | ✅ | 7 rules (API down, 5xx, latency, DB pool, task failures, AI errors, worker down), `promtool` in CI |
+| Alert rules | ✅ | 11 rules (API, workers, bot and node-exporter down, 5xx, latency, DB pool, task failures, AI errors, old backup, low disk), `promtool` in CI |
 | Alert delivery | ✅ / 🟡 | Alertmanager → Telegram: a stopped API reaches Alertmanager as `APIInstanceDown` (rehearsal); messages need `ALERT_TELEGRAM_CHAT_ID` and the bot token |
 | Error tracking (Sentry) | 🟡 | Integrated with PII scrubbing; needs a Sentry project DSN |
 | Health checks | ✅ | Every long-running service has one that tests the service itself (rehearsal: no container unhealthy) |

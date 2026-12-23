@@ -41,25 +41,29 @@ groups:
           summary: "PostgreSQL Connection Pool Saturation (> 85%)"
           description: "Connection pool is {{ $value | printf \"%.1f\" }}% saturated, risking connection starvation."
 
-      # 5. Celery Task Failures
+      # 5. Celery Task Failures (counts, not rates: traffic is low, and a
+      # per-second threshold would never be reached)
       - alert: HighCeleryTaskFailures
-        expr: sum(rate(celery_task_events_total{status="FAILURE"}[5m])) > 0.5
-        for: 3m
+        expr: sum(increase(celery_task_events_total{status="FAILURE"}[15m])) > 5
         labels:
           severity: warning
         annotations:
           summary: "Elevated Celery Background Task Failures"
-          description: "Background workers are experiencing more than 0.5 task failures per second."
+          description: "{{ $value | printf \"%.0f\" }} background tasks failed in the last 15 minutes."
 
       # 6. Outbound AI Provider Outage / High Error Rate
+      # An expired key or used-up credit fails every request, so a few errors
+      # that are at least half of the hour's requests are enough.
       - alert: AIProviderErrorRate
-        expr: sum(rate(ai_provider_requests_total{status="error"}[5m])) > 0.2
-        for: 3m
+        expr: |
+          sum by (provider) (increase(ai_provider_requests_total{status="error"}[1h])) >= 2
+          and sum by (provider) (increase(ai_provider_requests_total{status="error"}[1h]))
+            >= 0.5 * sum by (provider) (increase(ai_provider_requests_total[1h]))
         labels:
           severity: warning
         annotations:
           summary: "External AI Provider Elevated Errors"
-          description: "Outbound AI requests are failing at an elevated rate for provider {{ $labels.provider }}."
+          description: "At least half of the last hour's AI requests to {{ $labels.provider }} failed. Check the API key, its expiry date and the credit left."
 
       # 7. A Celery worker stopped answering (its queue is no longer served)
       - alert: CeleryWorkerDown
@@ -70,3 +74,47 @@ groups:
         annotations:
           summary: "Celery worker {{ $labels.instance }} is DOWN"
           description: "Prometheus has not reached {{ $labels.instance }} for 2 minutes; the tasks of its queue are not being processed."
+
+      # 8. The Telegram bot stopped. A stopped container leaves Docker's DNS,
+      # so its target disappears; it alerts for a day after it was last seen.
+      - alert: TelegramBotDown
+        expr: |
+          up{job="resume-analyzer-bot"} == 0
+          or (absent_over_time(up{job="resume-analyzer-bot"}[5m])
+              and on() (count(present_over_time(up{job="resume-analyzer-bot"}[1d])) > 0))
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The Telegram bot is DOWN"
+          description: "Prometheus cannot reach the bot; Telegram users get no answers."
+
+      # 9. No good backup: the nightly run failed or did not happen
+      - alert: BackupTooOld
+        expr: time() - backup_last_success_timestamp_seconds > 26 * 3600
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The last good backup is more than 26 hours old"
+          description: "The nightly backup failed or did not run. See: docker compose logs backup."
+
+      # 10. Disk space (deploys need 3 GB free; a full disk stops Postgres)
+      - alert: DiskSpaceLow
+        expr: node_filesystem_avail_bytes{mountpoint="/textfile"} / node_filesystem_size_bytes{mountpoint="/textfile"} * 100 < 15
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The server's disk is almost full"
+          description: "Only {{ $value | printf \"%.0f\" }}% of the disk is free."
+
+      # 11. Without this the two alerts above are blind
+      - alert: ServerMetricsDown
+        expr: up{job="resume-analyzer-node"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "node-exporter is DOWN"
+          description: "Disk space and backup age are not being watched."

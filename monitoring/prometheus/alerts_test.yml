@@ -1,0 +1,59 @@
+# promtool test rules monitoring/prometheus/alerts_test.yml (run in CI)
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  # A used-up AI key at low traffic: three failures in an hour alert.
+  - interval: 1m
+    input_series:
+      - series: 'ai_provider_requests_total{provider="openrouter",status="error"}'
+        values: "0x5 1x5 2x5 3x30"
+      - series: 'ai_provider_requests_total{provider="openrouter",status="success"}'
+        values: "10x50"
+      # Mostly working: no alert.
+      - series: 'ai_provider_requests_total{provider="groq",status="error"}'
+        values: "0x5 3x40"
+      - series: 'ai_provider_requests_total{provider="groq",status="success"}'
+        values: "0+1x50"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="AIProviderErrorRate", provider="openrouter"})
+        eval_time: 30m
+        exp_samples: [{labels: "{}", value: 1}]
+      - expr: count(ALERTS{alertname="AIProviderErrorRate", provider="groq"})
+        eval_time: 30m
+        exp_samples: []
+
+  # The bot's container stops: its target vanishes from DNS.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="resume-analyzer-bot",instance="172.18.0.9:9809"}'
+        values: "1x20 _x40"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="TelegramBotDown", alertstate="firing"})
+        eval_time: 15m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="TelegramBotDown", alertstate="firing"})
+        eval_time: 40m
+        exp_samples: [{labels: "{}", value: 1}]
+
+  # A server that never ran the bot; an old backup; a nearly full disk.
+  - interval: 1m
+    input_series:
+      - series: 'backup_last_success_timestamp_seconds'
+        values: "0x1700"
+      - series: 'node_filesystem_avail_bytes{mountpoint="/textfile"}'
+        values: "10x1700"
+      - series: 'node_filesystem_size_bytes{mountpoint="/textfile"}'
+        values: "100x1700"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="TelegramBotDown"})
+        eval_time: 30m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="BackupTooOld"})
+        eval_time: 25h
+        exp_samples: []
+      - expr: count(ALERTS{alertname="BackupTooOld", alertstate="firing"})
+        eval_time: 27h
+        exp_samples: [{labels: "{}", value: 1}]
+      - expr: count(ALERTS{alertname="DiskSpaceLow", alertstate="firing"})
+        eval_time: 30m
+        exp_samples: [{labels: "{}", value: 1}]

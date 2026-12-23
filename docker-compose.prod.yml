@@ -167,6 +167,7 @@ services:
       - ./scripts/backup:/opt/backup:ro
       - backups-data:/backups
       - uploads-data:/data/uploads:ro
+      - node-metrics:/metrics
     depends_on:
       postgres:
         condition: service_healthy
@@ -597,6 +598,8 @@ services:
       # Webhook mode behind nginx (/telegram/webhook): set TELEGRAM_WEBHOOK_URL
       # and TELEGRAM_WEBHOOK_SECRET in .env; leave the URL empty to poll.
       TELEGRAM_WEBHOOK_PORT: "8081"
+      # Scraped by Prometheus, so a stopped bot raises TelegramBotDown.
+      BOT_METRICS_PORT: "9809"
     expose:
       - "8081"
     # Read-only: the bot sends HR the stored CVs (phase 8).
@@ -609,7 +612,8 @@ services:
       resources:
         limits:
           cpus: "0.5"
-          memory: 256M
+          # Idles at ~230 MB; 256M left no room for sending a CV.
+          memory: 512M
         reservations:
           cpus: "0.1"
           memory: 64M
@@ -635,6 +639,28 @@ services:
         reservations:
           cpus: "0.2"
           memory: 256M
+
+  # Free disk space, and the time of the last good backup, which the `backup`
+  # service writes to the shared volume. That volume lives on the server's
+  # disk, so its filesystem figures are the disk's: no host mount is needed.
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    container_name: resume-analyzer-node-exporter
+    restart: unless-stopped
+    command:
+      - "--collector.disable-defaults"
+      - "--collector.filesystem"
+      - "--collector.textfile"
+      - "--collector.textfile.directory=/textfile"
+    volumes:
+      - node-metrics:/textfile:ro
+    read_only: true
+    cap_drop: ["ALL"]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 64M
 
   # Alert delivery: Prometheus evaluates the rules (monitoring/prometheus/
   # alerts.yml), Alertmanager groups them and sends them to a Telegram chat.
@@ -702,5 +728,6 @@ volumes:
   certs-data:
   certbot-challenge:
   prometheus-data:
+  node-metrics:
   alertmanager-data:
   grafana-data:
