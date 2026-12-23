@@ -3,7 +3,7 @@ and the landing page's Contact Us form."""
 
 import json
 import math
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 from starlette.datastructures import UploadFile as StarletteUploadFile
@@ -23,6 +23,7 @@ from app.schemas.contact_message import ContactMessageCreate, ContactMessageResu
 from app.services import application_form as application_form_service
 from app.services import audit
 from app.services import contact_message as contact_message_service
+from app.services.email import send_contact_alert
 
 router = APIRouter(prefix="/public", tags=["public"])
 
@@ -232,6 +233,7 @@ def _store_submission(
 def public_contact(
     payload: ContactMessageCreate,
     request: Request,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ) -> ContactMessageResult:
     """Store a Contact Us message from the landing page (no auth).
@@ -249,4 +251,7 @@ def public_contact(
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=exc.message
         ) from exc
+    recipients = contact_message_service.alert_recipients(db)
+    if recipients:
+        background_tasks.add_task(send_contact_alert, recipients)
     return ContactMessageResult()

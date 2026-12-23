@@ -79,6 +79,17 @@
     "themeLightDesc": "Clean, high-contrast crisp theme",
     "themeDarkDesc": "Calm, low-light surface hierarchy",
     "themeSystemDesc": "Syncs with your operating system",
+    "deleteAccount": {
+      "title": "Delete account",
+      "hr": "Your account, vacancies, applications, CVs and interviews will be deleted. This cannot be undone.",
+      "candidate": "Your account, profile and Telegram link will be deleted. This cannot be undone. Applications you have already sent stay with the companies until they expire.",
+      "password": "Current password",
+      "needsPassword": "Your account signs in with Google and has no password yet. To delete it, first set a password with 'Forgot password' on the sign-in page.",
+      "button": "Delete my account",
+      "confirmTitle": "Delete your account?",
+      "confirm": "Yes, delete",
+      "done": "Your account was deleted"
+    },
     "emailChange": {
       "title": "Confirm your new email",
       "codeSent": "We sent a 6-digit code to {email}. Enter it to switch your account email; until then your current email stays.",

@@ -79,6 +79,17 @@
     "themeLightDesc": "Toza, yuqori kontrastli yorug' mavzu",
     "themeDarkDesc": "Ko'zni charchatmaydigan qorong'u mavzu",
     "themeSystemDesc": "Qurilmangiz sozlamasiga moslashadi",
+    "deleteAccount": {
+      "title": "Hisobni o'chirish",
+      "hr": "Hisobingiz, vakansiyalar, arizalar, CV'lar va suhbatlar o'chiriladi. Buni ortga qaytarib bo'lmaydi.",
+      "candidate": "Hisobingiz, profilingiz va Telegram ulanishi o'chiriladi. Buni ortga qaytarib bo'lmaydi. Yuborgan arizalaringiz saqlash muddati tugaguncha kompaniyalarda qoladi.",
+      "password": "Joriy parol",
+      "needsPassword": "Hisobingizga Google orqali kiriladi va unda hali parol yo'q. Hisobni o'chirish uchun avval kirish sahifasidagi parolni tiklash orqali parol o'rnating.",
+      "button": "Hisobimni o'chirish",
+      "confirmTitle": "Hisob o'chirilsinmi?",
+      "confirm": "Ha, o'chirilsin",
+      "done": "Hisobingiz o'chirildi"
+    },
     "emailChange": {
       "title": "Yangi emailni tasdiqlang",
       "codeSent": "{email} manziliga 6 xonali kod yubordik. Akkaunt emailini almashtirish uchun uni kiriting; shungacha joriy email saqlanadi.",

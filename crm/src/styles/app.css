@@ -4455,3 +4455,6 @@
   margin: 0;
   font-size: 0.8125rem;
 }
+
+.settings-delete-account { margin-top: var(--space-lg); }
+.delete-account-form { display: flex; flex-direction: column; gap: var(--space-lg); max-width: 540px; }

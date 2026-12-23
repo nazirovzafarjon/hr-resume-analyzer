@@ -17,6 +17,7 @@ POST  /candidate/auth/register | login | refresh | logout
 POST  /candidate/auth/forgot-password | reset-password
 GET   /candidate/profile, PATCH /candidate/profile
 PATCH /candidate/profile/password
+POST  /candidate/profile/delete
 POST  /candidate/profile/image, DELETE /candidate/profile/image
 GET   /candidate/dashboard
 GET   /candidate/applications, GET /candidate/applications/{id}
@@ -62,7 +63,8 @@ from app.schemas.candidate import (
     CandidateResetPasswordRequest,
     CandidateTokens,
 )
-from app.schemas.user import EmailChangeConfirm
+from app.schemas.user import DeleteAccountRequest, EmailChangeConfirm
+from app.services import account_deletion
 from app.services import candidate_auth
 from app.services import candidate_notifications
 from app.services import candidate_portal
@@ -404,6 +406,20 @@ def change_password(
         raise HTTPException(status_code=exc.status_code, detail=exc.message, headers=headers) from exc
     except candidate_auth.CandidateAuthError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post("/profile/delete", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(
+    payload: DeleteAccountRequest,
+    db: Session = Depends(get_db),
+    candidate: CandidateAccount = Depends(get_current_candidate),
+) -> None:
+    """Delete the caller's own account. Sent applications stay with the hiring teams."""
+    try:
+        account_deletion.delete_candidate_account(db, candidate, payload.current_password)
+    except current_password.CurrentPasswordError as exc:
+        headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+        raise HTTPException(status_code=exc.status_code, detail=exc.message, headers=headers) from exc
 
 
 @router.post("/profile/image", response_model=CandidateProfile)

@@ -12,11 +12,13 @@ import { useLanguage } from "../../contexts/LanguageContext";
 import { useNotify } from "../../contexts/ToastContext";
 import { useCandidateAuth } from "../../context/CandidateAuthContext";
 import PendingEmailChange from "../../components/settings/PendingEmailChange";
+import DeleteAccountCard from "../../components/settings/DeleteAccountCard";
 import EmailChangePassword from "../../components/settings/EmailChangePassword";
 import {
   cancelCandidateEmailChange,
   changeCandidatePassword,
   confirmCandidateEmailChange,
+  deleteCandidateAccount,
   removeCandidateProfileImage,
   updateCandidateProfile,
   uploadCandidateProfileImage,
@@ -31,7 +33,7 @@ const PASSWORD_MAX = 72;
 export default function CandidateProfilePage() {
   const { t } = useLanguage();
   const notify = useNotify();
-  const { profile, setProfile, signIn } = useCandidateAuth();
+  const { profile, setProfile, signIn, signOut } = useCandidateAuth();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -282,6 +284,13 @@ export default function CandidateProfilePage() {
         )}
 
         <TelegramLinkCard kind="candidate" hideWhenDisabled />
+
+        <DeleteAccountCard
+          kind="candidate"
+          hasPassword={hasPassword}
+          onDelete={deleteCandidateAccount}
+          onDeleted={() => void signOut()}
+        />
       </div>
     </div>
   );

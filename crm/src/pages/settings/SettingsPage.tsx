@@ -20,6 +20,7 @@ import { useLanguage, type Language } from "../../contexts/LanguageContext";
 import { useNotify } from "../../contexts/ToastContext";
 import {
   changePassword,
+  deleteAccount,
   getCurrentUser,
   profileImageUrl,
   removeProfileImage,
@@ -31,6 +32,7 @@ import {
 import { getErrorMessage } from "../../utils/apiError";
 import { getPasswordError, isValidEmail } from "../../utils/validate";
 import PendingEmailChange from "../../components/settings/PendingEmailChange";
+import DeleteAccountCard from "../../components/settings/DeleteAccountCard";
 import EmailChangePassword from "../../components/settings/EmailChangePassword";
 import type { UserProfile } from "../../types/user";
 
@@ -62,7 +64,7 @@ function isTabKey(value: string | null): value is TabKey {
 
 /** /settings — the signed-in HR user's account, appearance, language and security. */
 export default function SettingsPage() {
-  const { signIn } = useAuth();
+  const { signIn, signOut } = useAuth();
   const { theme, setTheme } = useTheme();
   const { language, setLanguage, t } = useLanguage();
   const notify = useNotify();
@@ -607,6 +609,17 @@ export default function SettingsPage() {
             </div>
           </form>
         </Card>
+      )}
+
+      {activeTab === "security" && !profile.is_superuser && (
+        <div className="settings-delete-account">
+          <DeleteAccountCard
+            kind="hr"
+            hasPassword={profile.has_password}
+            onDelete={deleteAccount}
+            onDeleted={signOut}
+          />
+        </div>
       )}
 
       {activeTab === "ai" && <AIProviderSettings />}

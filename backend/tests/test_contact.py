@@ -149,3 +149,24 @@ class TestContactRateLimit:
             assert client.post(CONTACT_URL, json={}).status_code == 422
 
         assert client.post(CONTACT_URL, json=VALID_PAYLOAD).status_code == 201
+
+
+class TestAdminAlert:
+    @pytest.fixture
+    def alerts(self, monkeypatch):
+        sent: list[list[str]] = []
+        monkeypatch.setattr("app.routers.public.send_contact_alert", sent.append)
+        return sent
+
+    def test_active_administrators_get_an_alert(self, client, user, admin, alerts):
+        assert client.post(CONTACT_URL, json=VALID_PAYLOAD).status_code == 201
+
+        assert alerts == [[admin["email"]]]
+
+    def test_alerts_stop_at_the_daily_cap_but_messages_are_kept(self, client, admin, alerts, db_session, monkeypatch):
+        monkeypatch.setattr(contact_message_service._alert_limiter, "check", lambda key: False)
+
+        assert client.post(CONTACT_URL, json=VALID_PAYLOAD).status_code == 201
+
+        assert alerts == []
+        assert len(_stored(db_session)) == 1
