@@ -368,7 +368,7 @@ export const uz: Dictionary = {
           title: "Sizning huquqlaringiz",
           items: [
             "Profil ma'lumotlaringizni hisob sozlamalarida ko'rish va tuzatish.",
-            "Hisobingiz va ma'lumotlaringizni o'chirishni aloqa formasi orqali so'rash.",
+            "Hisobingizni sozlamalarda o'zingiz o'chirish. Yuborilgan arizalar saqlash muddati tugaguncha kompaniyalarda qoladi; ularni ertaroq o'chirishni aloqa formasi orqali so'rash mumkin.",
             "Nomzodlarga yuboriladigan emaillarni har bir xatdagi obunani bekor qilish havolasi orqali to'xtatish.",
             "Telegram hisobingizni istalgan vaqtda uzish.",
           ],

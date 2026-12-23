@@ -137,6 +137,12 @@ not signed in for as long; export files after a day; and CV files that no
 application references any more (after a deleted job or HR account). The
 audit log records only the counts (`RETENTION_PURGE`). Backups keep deleted
 data until they rotate out.
+People can also delete their own account in the settings
+(`app.services.account_deletion`): an HR user's vacancies and applications go
+with it, while the applications a candidate has sent stay with the companies.
+Administrators get an email when the contact form has a new message (at most 20
+a day); the message itself is in the admin panel.
+
 `/health/readiness` checks the volume is writable or the bucket reachable;
 the admin panel's health page shows which backend is in use and whether
 encryption is on.

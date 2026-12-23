@@ -55,7 +55,7 @@ const privacy: LegalDocument = {
       title: "Your rights",
       items: [
         "See and correct your profile details in your account settings.",
-        "Ask us through the contact form to delete your account and data.",
+        "Delete your account yourself in the account settings. Applications already sent stay with the companies until the retention period ends; ask us through the contact form to delete them earlier.",
         "Stop emails to candidates with the unsubscribe link in each email.",
         "Unlink your Telegram account at any time.",
       ],
