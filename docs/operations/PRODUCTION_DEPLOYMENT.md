@@ -304,7 +304,9 @@ It runs the steps of section 5 and stops at the first failure:
 7. **Start** the release: `up -d --wait` recreates the changed services and
    waits for every health check (API, workers, beat, backup, certificate).
    nginx re-resolves the recreated containers by itself.
-8. **Smoke test:** API readiness and `nginx -t`.
+8. **Reload monitoring:** Prometheus and Alertmanager restart, so they read the
+   new config and alert rules.
+9. **Smoke test:** API readiness and `nginx -t`.
 
 Each release is appended to `.deploy-history`. The script prints the command
 to return to the previous code.

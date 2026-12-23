@@ -42,7 +42,8 @@ if [ -n "$REF" ]; then
     git diff --quiet && git diff --cached --quiet \
         || fail "the checkout has local changes; deploy only committed code"
     git fetch --quiet --prune origin || fail "git fetch failed"
-    TARGET=$(git rev-parse --verify --quiet "$REF^{commit}" || git rev-parse --verify --quiet "origin/$REF^{commit}") \
+    # origin first: the server's own `main` is never updated and would deploy an old release.
+    TARGET=$(git rev-parse --verify --quiet "origin/$REF^{commit}" || git rev-parse --verify --quiet "$REF^{commit}") \
         || fail "unknown git ref: $REF"
 else
     TARGET=$(git rev-parse HEAD 2>/dev/null || echo unknown)
@@ -79,6 +80,11 @@ compose run --rm --no-deps api python -m app.core.migrations \
 step "Start the release (waits for health checks)"
 compose up -d --wait --wait-timeout 600 --remove-orphans \
     || fail "services did not become healthy: docker compose ps; docker compose logs <service>"
+
+# Their mounted config files are replaced by the checkout, which a running
+# container does not see: without this, new alert rules stay switched off.
+step "Reload monitoring"
+compose restart prometheus alertmanager || fail "monitoring did not restart"
 
 step "Smoke test"
 compose exec -T api curl -fsS http://localhost:8000/health/readiness >/dev/null \
