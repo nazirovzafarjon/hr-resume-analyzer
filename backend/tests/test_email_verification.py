@@ -21,6 +21,7 @@ Covers the complete two-phase registration flow:
 """
 
 from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 import pytest
 
@@ -331,6 +332,12 @@ class TestResendAndRateLimiting:
         deleted = auth_service.cleanup_expired_pending(db_session, max_age_hours=1)
         assert deleted == 1
         assert pending_crud.get_by_email(db_session, HR_EMAIL) is None
+
+    def test_resend_works_without_the_task_queue(self, client, capture_emails):
+        _register(client)
+        with patch("celery.app.task.Task.apply_async", side_effect=ConnectionError("redis is down")):
+            assert self._resend(client).status_code == 200
+        assert len(capture_emails) == 2
 
     def test_resend_response_is_generic_even_when_delivery_fails(
         self, client, capture_emails, monkeypatch

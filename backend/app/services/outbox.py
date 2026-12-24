@@ -12,15 +12,15 @@ from typing import Any
 
 from kombu.exceptions import KombuError, OperationalError
 from redis.exceptions import RedisError
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.crud.query_utils import affected_rows
 from app.models.outbox import OutboxEvent, OutboxStatus
 from app.tasks.ai_analysis import (
     analyze_single_application_task,
     dispatch_batch_analysis_task,
 )
-from app.tasks.exports import generate_export_task
 from app.tasks.notifications import (
     send_candidate_notification_task,
     send_email_task,
@@ -28,6 +28,9 @@ from app.tasks.notifications import (
 )
 
 logger = logging.getLogger(__name__)
+
+#: Published and given-up events are kept this long to look into problems.
+RETENTION_DAYS = 30
 
 
 def _utcnow() -> datetime:
@@ -65,8 +68,6 @@ def dispatch_event(event: OutboxEvent) -> None:
         send_candidate_notification_task.delay(**payload)
     elif event_type == "send_telegram":
         send_telegram_task.delay(**payload)
-    elif event_type == "generate_export":
-        generate_export_task.delay(**payload)
     else:
         raise ValueError(f"Unknown outbox event_type: {event_type}")
 
@@ -162,3 +163,17 @@ def process_pending_outbox_events(db: Session, limit: int = 50) -> int:
             published_count += 1
 
     return published_count
+
+
+def purge_old(db: Session) -> int:
+    """Delete finished events past their retention; pending ones are never deleted."""
+    result = db.execute(
+        delete(OutboxEvent)
+        .where(
+            OutboxEvent.status != OutboxStatus.PENDING,
+            OutboxEvent.created_at < _utcnow() - timedelta(days=RETENTION_DAYS),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
+    return affected_rows(result)

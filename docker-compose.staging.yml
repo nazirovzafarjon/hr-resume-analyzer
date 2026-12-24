@@ -47,11 +47,6 @@ services:
     env_file: !override
       - path: .env.staging
         required: true
-  worker-exports:
-    container_name: ra-staging-worker-exports
-    env_file: !override
-      - path: .env.staging
-        required: true
   worker-default:
     container_name: ra-staging-worker-default
     env_file: !override

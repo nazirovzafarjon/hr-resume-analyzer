@@ -176,37 +176,6 @@ services:
       test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d worker_notifications@$$HOSTNAME --timeout 10"]
     command: ["celery", "-A", "app.core.celery_app", "worker", "-Q", "notifications", "-c", "2", "-l", "info", "-n", "worker_notifications@%h", "--max-tasks-per-child=100", "--max-memory-per-child=250000"]
 
-  # Celery Worker: File Exports (PDF, Excel, Word)
-  worker-exports:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: resume-analyzer-worker-exports
-    restart: unless-stopped
-    stop_grace_period: 60s
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    env_file:
-      - path: ./backend/.env
-        required: false
-    environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-resume_analyzer}
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/1
-      - UPLOAD_DIR=/app/uploads
-      - SECRET_KEY=${SECRET_KEY:-change-me-in-production}
-    volumes:
-      - uploads-data:/app/uploads
-    # Override the Dockerfile HEALTHCHECK (API on :8000): ping this Celery node
-    healthcheck:
-      <<: *celery-worker-healthcheck
-      test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d worker_exports@$$HOSTNAME --timeout 10"]
-    command: ["celery", "-A", "app.core.celery_app", "worker", "-Q", "exports", "-c", "2", "-l", "info", "-n", "worker_exports@%h", "--max-tasks-per-child=100", "--max-memory-per-child=250000"]
-
   # Celery Worker: Default Queue
   worker-default:
     build:

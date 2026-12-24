@@ -30,7 +30,7 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.services.resume_text import _extract_docx_text
+from app.services.resume_text import _decode_text_file, _extract_docx_text
 
 logger = logging.getLogger(__name__)
 
@@ -211,22 +211,6 @@ def _jpeg_size(content: bytes) -> tuple[int, int] | None:
 # ---------------------------------------------------------------------------
 
 
-def _decode_text(content: bytes) -> str:
-    """Plain text: UTF-8 (with or without BOM), UTF-16 with BOM, else Windows-1251.
-
-    Windows-1251 is the legacy encoding of Uzbek and Russian documents, so it
-    goes before the Western ones the CV reader tries.
-    """
-    if content.startswith((b"\xff\xfe", b"\xfe\xff")):
-        return content.decode("utf-16", errors="replace")
-    for encoding in ("utf-8-sig", "cp1251"):
-        try:
-            return content.decode(encoding)
-        except UnicodeDecodeError:
-            continue
-    return content.decode("latin-1")
-
-
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _BLANK_LINES = re.compile(r"\n{3,}")
 _SPACES = re.compile(r"[ \t ]+")
@@ -309,7 +293,7 @@ def extract(filename: str, content_type: str, content: bytes) -> RequirementText
     pages = pages_read = 1
     ocr = False
     if kind == "txt":
-        text = _decode_text(content)
+        text = _decode_text_file(content)
     elif kind == "docx":
         text = _extract_docx_text(content)
     else:

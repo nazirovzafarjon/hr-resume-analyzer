@@ -349,15 +349,9 @@ def resend_verification_code(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=exc.message
         ) from exc
     if job is not None:
-        from app.tasks.notifications import send_email_task
-
-        email_key, raw_token, code = job
-        send_email_task.delay(
-            email_type="hr_registration",
-            recipient=email_key,
-            token=raw_token,
-            code=code,
-        )
+        # Not through Celery: the new code is saved already, so a Redis outage
+        # must not lose it, and the raw code stays out of the broker.
+        background_tasks.add_task(auth_service.dispatch_registration_email, *job)
     return {"message": email_verification_service.CODE_SENT_MESSAGE}
 
 

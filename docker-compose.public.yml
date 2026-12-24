@@ -39,9 +39,6 @@ services:
   worker-notifications:
     environment:
       <<: *public-url
-  worker-exports:
-    environment:
-      <<: *public-url
   worker-default:
     environment:
       <<: *public-url

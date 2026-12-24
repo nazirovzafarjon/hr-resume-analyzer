@@ -280,20 +280,22 @@ def dispatch_batch_analysis_task(self: Task, batch_id: int) -> dict[str, Any]:
             logger.info("Dispatch aborted: Batch %s was cancelled", batch_id)
             return {"status": "cancelled", "batch_id": batch_id}
 
-        # Transition to RUNNING
-        batch.status = AnalysisBatchStatus.RUNNING
-        db.commit()
-
         # Query all items in this batch ordered by primary key
         items = (
             db.execute(
-                select(AnalysisBatchItem)
+                select(AnalysisBatchItem.id, AnalysisBatchItem.application_id)
                 .where(AnalysisBatchItem.batch_id == batch_id)
                 .order_by(AnalysisBatchItem.id)
             )
-            .scalars()
             .all()
         )
+
+        # Transition to RUNNING. Items of applications deleted since the batch
+        # was created are gone with them; uncounted, the batch would never end.
+        if batch.status == AnalysisBatchStatus.QUEUED:
+            batch.skipped_count += batch.total - len(items)
+        batch.status = AnalysisBatchStatus.RUNNING
+        db.commit()
 
         logger.info(
             "Batch %s has %d items to process. Dispatching tasks to batch_analysis queue...",
@@ -307,6 +309,8 @@ def dispatch_batch_analysis_task(self: Task, batch_id: int) -> dict[str, Any]:
                 item_id=item.id,
                 application_id=item.application_id,
             )
+        if not items:
+            batch_crud.check_and_complete_batch(db, batch_id)
 
         return {
             "status": "dispatched",
@@ -351,6 +355,9 @@ def analyze_batch_item_task(
 
         item = db.get(AnalysisBatchItem, item_id)
         if item is None:
+            # The application was deleted while this item waited in the queue.
+            batch_crud.increment_batch_counter(db, batch_id, skipped=True)
+            batch_crud.check_and_complete_batch(db, batch_id)
             return {"status": "item_not_found"}
 
         if item.status == BatchItemStatus.COMPLETED:
@@ -427,6 +434,22 @@ def analyze_batch_item_task(
             )
             return {"status": "failed", "application_id": application_id, "error": exc.message}
 
+        except ai_provider_service.AIMonthlyLimitError as exc:
+            # Not attempted: back to "new" (run_analysis marked it failed), so
+            # a batch started next month picks it up.
+            application.analysis_status = AnalysisStatus.NEW
+            application.analysis_error = None
+            batch_crud.update_batch_item(
+                db,
+                item,
+                status=BatchItemStatus.SKIPPED,
+                error_message=exc.message,
+                completed_at=_utcnow(),
+            )
+            batch_crud.increment_batch_counter(db, batch_id, skipped=True)
+            batch_crud.check_and_complete_batch(db, batch_id)
+            return {"status": "skipped", "application_id": application_id}
+
         except AIServiceError as exc:
             batch_crud.update_batch_item(
                 db,
@@ -456,6 +479,8 @@ def analyze_batch_item_task(
 
         except Exception as exc:
             logger.exception("Unexpected error processing batch item: item_id=%s", item_id)
+            # After a database error the session refuses work until rolled back.
+            db.rollback()
             batch_crud.update_batch_item(
                 db,
                 item,

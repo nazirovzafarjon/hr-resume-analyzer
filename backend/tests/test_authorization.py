@@ -11,13 +11,13 @@ workspace) owns nothing. The tests check that
 * user management stays admin-only.
 """
 
-import asyncio
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from app.core.security import create_access_token
 from app.schemas.application_analysis import ApplicationAnalysis
+from app.tasks.ai_analysis import dispatch_batch_analysis_task
 from tests.payloads import APPLICATION_PAYLOAD, INTERVIEW_PAYLOAD, JOB_PAYLOAD
 
 ANALYSIS = ApplicationAnalysis(
@@ -301,7 +301,7 @@ class TestAdminHasEveryHRPermission:
             "app.services.application_analysis.analyze_application", new_callable=AsyncMock
         ) as mock_analyze:
             mock_analyze.return_value = ANALYSIS
-            asyncio.run(batch_service.run_batch_analysis(batch.id))
+            dispatch_batch_analysis_task.apply(kwargs={"batch_id": batch.id})
 
         progress = client.get(f"/api/applications/auto-analyze/{batch.id}", headers=world["admin"]["headers"])
         assert progress.status_code == 200

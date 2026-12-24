@@ -173,11 +173,8 @@ def test_stale_candidate_accounts_go_active_ones_stay(application_factory, sampl
     assert not get_file_storage().exists(image)
 
 
-def test_old_exports_and_orphaned_cvs_are_swept(application_factory, sample_job):
+def test_orphaned_cvs_are_swept(application_factory, sample_job):
     storage = get_file_storage()
-    storage.save("exports/old_report.xlsx", b"table")
-    storage.save("exports/new_report.xlsx", b"table")
-    _age_file("exports/old_report.xlsx", NOW - timedelta(days=2))
     orphan = _cv(b"%PDF orphan")
     fresh_orphan = _cv(b"%PDF just uploaded")
     _age_file(orphan, NOW - timedelta(days=3))
@@ -186,8 +183,7 @@ def test_old_exports_and_orphaned_cvs_are_swept(application_factory, sample_job)
 
     result = _purge()
 
-    assert result.exports == 1 and result.orphaned_files == 1
-    assert not storage.exists("exports/old_report.xlsx") and storage.exists("exports/new_report.xlsx")
+    assert result.orphaned_files == 1
     assert not storage.exists(orphan)
     assert storage.exists(fresh_orphan)  # may belong to a submission in flight
     assert storage.exists(_resume_of(kept))

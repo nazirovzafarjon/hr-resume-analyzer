@@ -38,7 +38,7 @@ def send_email_task(
 
     Args:
         self: Celery Task instance for retry handling.
-        email_type: Type of email ('hr_registration', 'verification_code', 'reset_password', 'verification_link').
+        email_type: Type of email ('verification_code', 'reset_password', 'verification_link').
         recipient: Destination email address.
         **kwargs: Parameters needed for the specific email type (e.g., token, code, path).
 
@@ -53,17 +53,7 @@ def send_email_task(
     )
 
     try:
-        if email_type == "hr_registration":
-            from app.services import auth as auth_service
-
-            token = kwargs.get("token", "")
-            code = kwargs.get("code") or ""
-            auth_service.dispatch_registration_email(recipient, token, code)
-            success = True
-            message_id = None
-            error = None
-
-        elif email_type == "verification_code":
+        if email_type == "verification_code":
             code = kwargs.get("code", "")
             result = email_service.send_verification_code_email(recipient, code=code)
             success = result.success

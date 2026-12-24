@@ -2,7 +2,7 @@
 
 Resumes are stored exactly as the applicant uploaded them (PDF/DOC/DOCX/TXT):
 
-* ``.txt``  — decoded directly (UTF-8 with a Windows-1252 fallback).
+* ``.txt``  — decoded directly (UTF-8, else Windows-1251 or 1252).
 * ``.docx`` — a ZIP archive; paragraph text is read from ``word/document.xml``
   with the standard library only.
 * ``.pdf``  — read by PDFium (``pypdfium2``) in ``document_reader``, a separate
@@ -75,14 +75,20 @@ def _storage_key(relative_path: str) -> str | None:
         return None
 
 
+#: Three high bytes in a row: a Cyrillic word. Western text has single accents.
+_CYRILLIC_BYTES = re.compile(rb"[\xc0-\xff]{3}")
+
+
 def _decode_text_file(content: bytes) -> str:
-    """Decode a plain-text resume, falling back to single-byte encodings."""
-    for encoding in ("utf-8-sig", "cp1252", "latin-1"):
-        try:
-            return content.decode(encoding)
-        except UnicodeDecodeError:
-            continue
-    return content.decode("utf-8", errors="replace")
+    """Plain text: UTF-8 (with or without BOM), UTF-16 with BOM, else the legacy
+    Windows encoding: 1251 for Russian and Uzbek Cyrillic, 1252 for Western text."""
+    if content.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return content.decode("utf-16", errors="replace")
+    try:
+        return content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        encoding = "cp1251" if _CYRILLIC_BYTES.search(content) else "cp1252"
+        return content.decode(encoding, errors="replace")
 
 
 _PDF_READER = Path(__file__).with_name("document_reader.py")

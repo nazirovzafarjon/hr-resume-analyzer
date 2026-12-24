@@ -427,6 +427,23 @@ class TestApplicationExports:
         assert len(rows) == 2
         assert "John Doe" in str(rows[1])
 
+    def test_export_search_finds_names_with_wildcard_characters(self, client, user, sample_applications, db_session):
+        application = db_session.query(Application).filter(Application.name == "Jane Smith").one()
+        application.email = "jane_smith@example.com"
+        db_session.commit()
+        response = client.post(
+            "/api/exports",
+            headers=user["headers"],
+            json={
+                "resource": "applications",
+                "filters": {"search": "jane_smith"},
+                "columns": ["name", "email"],
+                "format": "xlsx",
+            },
+        )
+        rows = list(load_workbook(io.BytesIO(response.content)).active.values)
+        assert len(rows) == 2 and "Jane Smith" in str(rows[1])
+
     def test_export_applications_with_search(self, client, user, sample_applications):
         """Export applications with search filter."""
         response = client.post(

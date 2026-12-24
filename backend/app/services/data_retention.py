@@ -61,7 +61,6 @@ class RetentionResult:
     applications: int = 0
     files: int = 0
     candidate_accounts: int = 0
-    exports: int = 0
     orphaned_files: int = 0
 
     def as_dict(self) -> dict[str, int]:
@@ -177,17 +176,6 @@ def _is_key(value: str) -> bool:
         return False
 
 
-def _purge_exports(now: datetime, result: RetentionResult) -> None:
-    storage = get_file_storage()
-    cutoff = (now - EXPORT_FILE_TTL).timestamp()
-    try:
-        old = [key for key, modified in storage.keys("exports") if modified < cutoff]
-    except StorageError:
-        logger.warning("Retention: could not list export files")
-        return
-    result.exports += delete_stored_files(set(old))
-
-
 def _referenced_resume_keys(db: Session) -> set[str]:
     keys = {path for path in db.scalars(select(Application.resume_path).where(Application.resume_path != "")) if path}
     for responses in db.scalars(select(ApplicationResponse.responses)):
@@ -215,7 +203,6 @@ def purge_expired_candidate_data(db: Session, now: datetime | None = None) -> Re
     """Delete what the retention policy says must go; return the counts."""
     now = now or datetime.now(timezone.utc)
     result = RetentionResult()
-    _purge_exports(now, result)
     _purge_orphaned_resumes(db, now, result)
     cutoff = retention_cutoff(now)
     if cutoff is None:

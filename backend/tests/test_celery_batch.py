@@ -158,14 +158,48 @@ def test_batch_partial_failures_and_skips(client, user, sample_job, db_session):
     assert refreshed_batch.skipped_count == 1
     assert refreshed_batch.processed == 3
 
-    item1 = batch_crud.get_batch_item_by_application(db_session, batch.id, app1.id)
-    item2 = batch_crud.get_batch_item_by_application(db_session, batch.id, app2.id)
-    item3 = batch_crud.get_batch_item_by_application(db_session, batch.id, app3.id)
+    item1, item2, item3 = refreshed_batch.items
 
     assert item1.status == BatchItemStatus.COMPLETED
     assert item2.status == BatchItemStatus.FAILED
     assert "Invalid resume content" in item2.error_message
     assert item3.status == BatchItemStatus.SKIPPED
+
+
+def test_an_item_deleted_in_the_queue_does_not_block_the_batch(client, user, sample_job, db_session):
+    """Deleting an application deletes its item: the batch must still finish."""
+    (app,) = _create_test_applications(db_session, sample_job["id"], 1)
+    batch = batch_crud.create_batch(db_session, owner_id=user["id"], application_ids=[app.id])
+    batch_crud.update_batch(db_session, batch, status=AnalysisBatchStatus.RUNNING)
+    queued = {"batch_id": batch.id, "item_id": batch.items[0].id, "application_id": app.id}
+    client.delete(f"/api/applications/{app.id}", headers=user["headers"])
+
+    assert analyze_batch_item_task.apply(kwargs=queued).result["status"] == "item_not_found"
+
+    db_session.refresh(batch)
+    assert (batch.status, batch.skipped_count) == (AnalysisBatchStatus.COMPLETED, 1)
+
+
+def test_a_database_error_fails_the_item_and_the_batch_goes_on(client, user, sample_job, db_session):
+    """The session is unusable after a database error until it is rolled back."""
+    apps = _create_test_applications(db_session, sample_job["id"], 2)
+    batch = batch_crud.create_batch(db_session, owner_id=user["id"], application_ids=[a.id for a in apps])
+    calls = []
+
+    async def run(db, application, **_):
+        calls.append(application.id)
+        if len(calls) == 1:
+            db.add(AnalysisBatchItem(batch_id=batch_id, application_id=application.id))  # duplicate
+            db.flush()
+
+    batch_id = batch.id
+    with patch("app.services.application_analysis.run_analysis", run):
+        dispatch_batch_analysis_task.apply(kwargs={"batch_id": batch_id})
+
+    db_session.expire_all()
+    batch = db_session.get(AnalysisBatch, batch_id)
+    assert (batch.failed_count, batch.successful_count) == (1, 1)
+    assert batch.status == AnalysisBatchStatus.COMPLETED
 
 
 def test_batch_item_creation_up_to_1000(client, user, sample_job, db_session):

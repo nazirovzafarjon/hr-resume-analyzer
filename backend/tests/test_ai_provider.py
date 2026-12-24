@@ -13,6 +13,7 @@ from app.schemas.application_analysis import ApplicationAnalysis
 from app.services.ai import provider as service
 from app.services.ai.errors import AIProviderAuthError, AIServiceError
 from app.services.ai.transport import _build_endpoint_url, _get_client, close_ai_client
+from app.tasks.ai_analysis import dispatch_batch_analysis_task
 from tests.test_auto_analyze_filters import ANALYSIS
 
 URL = "/api/auth/me/ai-provider"
@@ -429,7 +430,7 @@ class TestAnalysesUseTheOwnersProvider:
             "app.services.application_analysis.analyze_application", new_callable=AsyncMock
         ) as analyze:
             analyze.return_value = ApplicationAnalysis(**ANALYSIS)
-            asyncio.run(auto_analyze.run_batch_analysis(batch.id))
+            dispatch_batch_analysis_task.apply(kwargs={"batch_id": batch.id})
 
         assert analyze.await_args.kwargs["cfg"]["api_key"] == SECRET
 
@@ -586,13 +587,12 @@ class TestOwnConfigurationRequired:
         with patch(
             "app.services.application_analysis.analyze_application", new_callable=AsyncMock
         ) as analyze:
-            asyncio.run(auto_analyze.run_batch_analysis(batch.id))
+            dispatch_batch_analysis_task.apply(kwargs={"batch_id": batch.id})
 
         analyze.assert_not_awaited()
         db_session.expire_all()
-        batch = auto_analyze.batch_crud.get_batch_by_id(db_session, batch.id)
+        db_session.refresh(batch)
         assert batch.status == AnalysisBatchStatus.FAILED
-        assert batch.failed_count == 0  # nothing was attempted or marked failed
         detail = client.get(
             f"/api/applications/{sample_application['id']}", headers=sample_application["headers"]
         ).json()

@@ -155,6 +155,23 @@ class TestEnforcement:
         assert app.analysis_status == AnalysisStatus.FAILED
         assert "free AI CV checks" in app.analysis_error
 
+    def test_batch_leaves_applications_over_the_limit_new(self, db_session, sample_application, user):
+        """They were never analysed: next month's batch must still pick them."""
+        from app.crud import batch as batch_crud
+        from app.tasks.ai_analysis import dispatch_batch_analysis_task
+
+        _add_runs(db_session, user["id"], 2)
+        batch = batch_crud.create_batch(
+            db_session, owner_id=user["id"], application_ids=[sample_application["id"]]
+        )
+        dispatch_batch_analysis_task.apply(kwargs={"batch_id": batch.id})
+
+        db_session.expire_all()
+        app = db_session.get(Application, sample_application["id"])
+        assert (app.analysis_status, app.analysis_error) == (AnalysisStatus.NEW, None)
+        assert (batch.status.value, batch.skipped_count, batch.failed_count) == ("completed", 1, 0)
+        assert "free AI CV checks" in batch.items[0].error_message
+
     def test_vacancy_analysis_enforces_monthly_job_limit(self, client, db_session, user):
         r1, a1 = _analyze_job(client, user["headers"])
         assert r1.status_code == 200, r1.text

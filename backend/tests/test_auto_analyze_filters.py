@@ -1,11 +1,9 @@
 """Auto Analyze: filters, ordering, eligibility and batch processing.
 
 Selection is tested through the service and the HTTP endpoints; batch
-processing calls ``run_batch_analysis`` directly (no background task) with the
-AI call patched out.
+processing runs the Celery tasks eagerly with the AI call patched out.
 """
 
-import asyncio
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 
@@ -16,6 +14,7 @@ from app.models.application import AnalysisStatus, Application, ApplicationStatu
 from app.schemas.application_analysis import ApplicationAnalysis
 from app.services.ai import batch as service
 from app.services.ai.errors import AIProviderUnavailableError
+from app.tasks.ai_analysis import dispatch_batch_analysis_task
 from tests.payloads import JOB_PAYLOAD, APPLICATION_PAYLOAD
 
 ANALYSIS = {
@@ -254,7 +253,7 @@ class TestBatchProcessing:
         batch = service.create_auto_analyze_batch(
             db_session, db_session.get(User, user_id), count=kwargs.pop("count", 10), **kwargs
         )
-        asyncio.run(service.run_batch_analysis(batch.id))
+        dispatch_batch_analysis_task.apply(kwargs={"batch_id": batch.id})
         db_session.expire_all()
         return db_session.get(AnalysisBatch, batch.id)
 
@@ -321,12 +320,13 @@ class TestBatchProcessing:
             "app.services.application_analysis.analyze_application", new_callable=AsyncMock
         ) as analyze:
             analyze.return_value = _analysis()
-            asyncio.run(service.run_batch_analysis(batch.id))
+            dispatch_batch_analysis_task.apply(kwargs={"batch_id": batch.id})
 
         db_session.expire_all()
         batch = db_session.get(AnalysisBatch, batch.id)
         assert analyze.await_count == 1
         assert (batch.successful_count, batch.failed_count, batch.skipped_count) == (1, 0, 2)
+        assert batch.status.value == "completed"
         assert db_session.get(Application, pending).analysis_status == AnalysisStatus.COMPLETED
 
     def test_progress_endpoint_reports_skipped(self, client, db_session, user, make_job, make_app):

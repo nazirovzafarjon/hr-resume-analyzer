@@ -212,7 +212,7 @@ hr-resume-analyzer/
 │   │   ├── routers/               # API router modules (auth, jobs, applications, admin, support, etc.)
 │   │   ├── schemas/               # Pydantic validation and serialization schemas
 │   │   ├── services/              # Business logic (AI pipelines, exports, auth, email, parsing, outbox)
-│   │   └── tasks/                 # Celery background tasks (ai_analysis, notifications, exports)
+│   │   └── tasks/                 # Celery background tasks (ai_analysis, notifications, outbox, retention)
 │   ├── tests/                     # 1,650+ test functions covering all backend domains & background queues
 │   └── uploads/                   # Shared file storage (profile avatars, uploaded resumes, exports)
 │
