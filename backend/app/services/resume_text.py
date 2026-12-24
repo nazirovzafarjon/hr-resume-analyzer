@@ -190,8 +190,13 @@ def _extract_pdf_text(content: bytes) -> tuple[str, bool, str | None]:
     return text, bool(result.get("truncated")), None
 
 
-_DOCX_PARAGRAPH_RE = re.compile(rb"<w:p[ >].*?</w:p>", re.DOTALL)
-_DOCX_TEXT_RE = re.compile(rb"<w:t[^>]*>(.*?)</w:t>", re.DOTALL)
+#: One pass over the document: a text run, a tab / line break, or a paragraph's
+#: end. No part can run past the next tag, so the time grows with the file's
+#: size only: matching up to a closing tag that never comes was quadratic, and
+#: a small crafted file froze the API process for hours.
+_DOCX_TOKEN_RE = re.compile(
+    rb"<w:t(?: [^<>]*)?>([^<]*)|(<w:(?:tab|br|cr)[ />])|(</w:p>)"
+)
 
 
 def _extract_docx_text(content: bytes) -> str:
@@ -209,14 +214,21 @@ def _extract_docx_text(content: bytes) -> str:
         return ""
 
     paragraphs: list[str] = []
-    for paragraph in _DOCX_PARAGRAPH_RE.findall(document):
-        chunk = b"".join(_DOCX_TEXT_RE.findall(paragraph))
-        text = html.unescape(
-            re.sub(rb"<[^>]+>", b" ", chunk).decode("utf-8", "replace")
-        )
-        text = " ".join(text.split())
+    chunk: list[bytes] = []
+
+    def end_paragraph() -> None:
+        text = " ".join(html.unescape(b"".join(chunk).decode("utf-8", "replace")).split())
+        chunk.clear()
         if text:
             paragraphs.append(text)
+
+    for match in _DOCX_TOKEN_RE.finditer(document):
+        run, space, paragraph_end = match.groups()
+        if paragraph_end:
+            end_paragraph()
+        else:
+            chunk.append(b" " if space else run)
+    end_paragraph()
     return "\n".join(paragraphs)
 
 

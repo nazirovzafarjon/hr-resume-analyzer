@@ -3,7 +3,6 @@
 from sqlalchemy import distinct, func
 from sqlalchemy.orm import Session
 
-from app.crud.job import get_job
 from app.crud.query_utils import owner_filter
 from app.models.job import Job
 from app.models.application import Application
@@ -17,18 +16,6 @@ _GROUPABLE_COLUMNS = {
     "required_experience": Job.required_experience,
     "experience": Job.required_experience,
 }
-
-
-def increment_leads_count(db: Session, job_id: int) -> Job | None:
-    """Increment a job's lead count by one and return the refreshed job."""
-    job = get_job(db, job_id)
-    if job is None:
-        return None
-
-    job.leads_count += 1
-    db.commit()
-    db.refresh(job)
-    return job
 
 
 def job_analytics(db: Session, owner_id: int | None, category: str = "company") -> dict:

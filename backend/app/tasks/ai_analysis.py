@@ -466,3 +466,13 @@ def analyze_batch_item_task(
             batch_crud.increment_batch_counter(db, batch_id, failed=True)
             batch_crud.check_and_complete_batch(db, batch_id)
             return {"status": "failed", "application_id": application_id, "error": str(exc)}
+
+
+@celery_app.task(name="app.tasks.ai_analysis.fail_stale_analyses_task")
+def fail_stale_analyses_task() -> dict[str, Any]:
+    """Mark interrupted analyses as failed so HR can retry them (Celery beat)."""
+    with SessionLocal() as db:
+        failed = single_analysis.fail_stale_runs(db)
+    if failed:
+        logger.warning("Marked %d interrupted analyses as failed", failed)
+    return {"failed": failed}

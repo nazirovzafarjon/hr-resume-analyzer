@@ -1,5 +1,7 @@
 """Unit and integration tests for Celery app and Redis configuration."""
 
+from celery.schedules import crontab
+
 from app.core.celery_app import celery_app, check_celery_broker_health
 from app.core.redis import check_redis_health
 
@@ -31,6 +33,13 @@ def test_celery_app_initialization():
     assert conf.task_routes["app.tasks.ai_analysis.dispatch_batch_analysis_task"]["queue"] == "batch_analysis"
     assert conf.task_routes["app.tasks.notifications.*"]["queue"] == "notifications"
     assert conf.task_routes["app.tasks.exports.*"]["queue"] == "exports"
+
+
+def test_nightly_jobs_run_at_a_clock_time():
+    """An interval would restart with every deploy and might never elapse."""
+    schedule = celery_app.conf.beat_schedule
+    for name in ("purge-old-notifications-daily", "purge-expired-candidate-data-daily"):
+        assert isinstance(schedule[name]["schedule"], crontab), name
 
 
 def test_redis_connection_and_health():

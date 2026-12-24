@@ -22,6 +22,7 @@ from tests.payloads import JOB_PAYLOAD
 
 from app.core.config import settings
 from app.crud.application_response import get_response_by_application
+from app.models.application import Application
 from app.schemas.application_form import (
     MAX_FIELDS,
     FormValidationError,
@@ -426,6 +427,28 @@ class TestPublicSubmit:
         assert by_field[resume_id]["value"] == application["resume_path"]
 
         # Job lead count incremented.
+        fetched = client.get(f"/api/jobs/{job['id']}", headers=user["headers"]).json()
+        assert fetched["leads_count"] == 1
+
+    def test_a_failed_save_leaves_nothing_behind(self, client, user, db_session, monkeypatch):
+        """No application without its answers, and the applicant can retry at once."""
+        from app.crud import application as application_crud
+
+        job = create_job_with_form(client, user["headers"], [DEFAULT_FIELDS[0], DEFAULT_FIELDS[1]])
+        token = job["application_form"]["public_token"]
+        name_id, email_id = [f["id"] for f in job["application_form"]["fields"]]
+        values = {name_id: "Jane Doe", email_id: "jane@example.com"}
+
+        def broken(**_):
+            raise RuntimeError("the database went away")
+
+        with monkeypatch.context() as patched:
+            patched.setattr(application_crud, "ApplicationResponse", broken)
+            with pytest.raises(RuntimeError):
+                submit_application(client, token, values)
+        assert db_session.query(Application).count() == 0
+
+        assert submit_application(client, token, values).status_code == 201
         fetched = client.get(f"/api/jobs/{job['id']}", headers=user["headers"]).json()
         assert fetched["leads_count"] == 1
 

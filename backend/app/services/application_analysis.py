@@ -20,7 +20,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from pydantic import ValidationError
-from sqlalchemy import update
+from sqlalchemy import or_, update
 from sqlalchemy.orm import Session
 
 from app.crud.query_utils import affected_rows
@@ -49,6 +49,10 @@ STALE_ANALYSIS_SECONDS = 600
 UNEXPECTED_FAILURE_MESSAGE = (
     "The analysis could not be completed. Please try again."
 )
+
+
+#: Stored on a run that was cut off, so HR sees why and can retry.
+INTERRUPTED_MESSAGE = "The analysis was interrupted. Please try again."
 
 
 class AnalysisInProgressError(Exception):
@@ -165,6 +169,33 @@ def _is_run_active(application: Application) -> bool:
     if started.tzinfo is None:  # Defensive: treat naive values as UTC.
         started = started.replace(tzinfo=timezone.utc)
     return _utcnow() - started < timedelta(seconds=STALE_ANALYSIS_SECONDS)
+
+
+def fail_stale_runs(db: Session) -> int:
+    """Mark runs that never finished as failed; return how many (Celery beat).
+
+    A worker killed mid-run (a deploy, out of memory) leaves the application
+    "analyzing", and the CRM and the bot offer no retry in that state.
+    """
+    cutoff = _utcnow() - timedelta(seconds=STALE_ANALYSIS_SECONDS)
+    result = db.execute(
+        update(Application)
+        .where(
+            Application.analysis_status == AnalysisStatus.ANALYZING,
+            or_(
+                Application.analysis_started_at.is_(None),
+                Application.analysis_started_at < cutoff,
+            ),
+        )
+        .values(
+            analysis_status=AnalysisStatus.FAILED,
+            analysis_error=INTERRUPTED_MESSAGE,
+            analysis_started_at=None,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
+    return affected_rows(result)
 
 
 def claim_run(application: Application) -> str:

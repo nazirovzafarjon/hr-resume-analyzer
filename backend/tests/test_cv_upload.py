@@ -604,3 +604,25 @@ class TestDecompressionCaps:
             archive.writestr("word/document.xml", body)
         assert resume_text._extract_docx_text(buffer.getvalue()) == "Aziz Karimov"
 
+    @pytest.mark.parametrize("tag", [b"<w:p>", b"<w:t>", b"<w:t ", b"<w:tab"])
+    def test_unclosed_tags_are_read_in_linear_time(self, tag):
+        # These took hours: every opening tag was searched to the end of the file.
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("word/document.xml", tag * (resume_text.MAX_INFLATED_BYTES // len(tag)))
+        started = time.monotonic()
+        assert resume_text._extract_docx_text(buffer.getvalue()) == ""
+        assert time.monotonic() - started < 30
+
+
+def test_docx_runs_tabs_and_paragraphs():
+    body = (
+        b'<w:p w:rsidR="1"><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr>'
+        b'<w:r><w:t xml:space="preserve">Az</w:t></w:r><w:r><w:t>iz</w:t><w:tab/><w:t>A &amp; B</w:t></w:r></w:p>'
+        b"<w:p/><w:p><w:r><w:t>Python</w:t><w:br/><w:t>SQL</w:t></w:r></w:p>"
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("word/document.xml", body)
+    assert resume_text._extract_docx_text(buffer.getvalue()) == "Aziz A & B\nPython SQL"
+

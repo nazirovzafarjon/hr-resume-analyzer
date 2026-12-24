@@ -26,7 +26,6 @@ from sqlalchemy.orm import Session
 
 from app.core.file_storage import get_file_storage
 from app.crud import application_form as application_form_crud
-from app.crud import application_response as application_response_crud
 from app.crud import application as application_crud
 from app.models.application_form import ApplicationForm
 from app.models.job import Job
@@ -41,7 +40,6 @@ from app.schemas.application_form import (
     validate_application_form_fields,
 )
 from app.schemas.application import ApplicationCreate
-from app.services import job as job_service
 from app.services import profile_links
 
 logger = logging.getLogger(__name__)
@@ -619,12 +617,9 @@ def submit_public_application(
             ApplicationCreate(name=name, email=email, resume_path=resume_path),
             candidate_account_id=candidate_account_id,
             notify_owner=True,
+            responses=_build_response_snapshot(fields, values, stored_files),
         )
     except Exception:
         _delete_stored_files(stored_files.values())
         raise
-    application_response_crud.create_response(
-        db, application.id, _build_response_snapshot(fields, values, stored_files)
-    )
-    job_service.increment_leads_count(db, job.id)
     return application.id
