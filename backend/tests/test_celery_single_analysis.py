@@ -137,7 +137,7 @@ def test_interrupted_analyses_become_failed_and_running_ones_stay(
 ):
     """A run cut off by a killed worker must not stay "analyzing" forever."""
     now = datetime.now(timezone.utc)
-    stale, running = (application_factory(sample_job["id"])["id"] for _ in range(2))
+    stale, running = (application_factory(sample_job["id"]).json()["id"] for _ in range(2))
     set_application_fields(
         stale, analysis_status=AnalysisStatus.ANALYZING, analysis_started_at=now - timedelta(minutes=11)
     )
