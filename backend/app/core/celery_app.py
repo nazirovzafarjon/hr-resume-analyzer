@@ -29,6 +29,7 @@ import logging
 from typing import Any
 
 from celery import Celery
+from celery.schedules import crontab
 from kombu import Queue
 
 from app.core.config import settings
@@ -119,12 +120,23 @@ celery_app.autodiscover_tasks([
     "app.tasks.retention",
 ])
 
+#: 22:00 UTC, 03:00 in Tashkent. A clock time, not "every 24 hours": beat keeps
+#: its state inside the container, so each deploy restarted the 24 hours and
+#: daily deploys kept the job from ever running.
+_NIGHTLY = crontab(hour=22, minute=0)
+
 # Periodic Celery Beat Schedule
 celery_app.conf.beat_schedule = {
     # Scan for pending outbox events every 30 seconds for guaranteed delivery
     "process-pending-outbox-events-every-30s": {
         "task": "app.tasks.outbox.process_outbox_recovery_task",
         "schedule": 30.0,
+        "options": {"queue": "default"},
+    },
+    # Analyses cut off by a killed worker: "failed", so HR can retry them.
+    "fail-stale-analyses-every-5m": {
+        "task": "app.tasks.ai_analysis.fail_stale_analyses_task",
+        "schedule": 300.0,
         "options": {"queue": "default"},
     },
     # Telegram interview reminders (24h / 1h before); a no-op while the bot is off.
@@ -148,13 +160,13 @@ celery_app.conf.beat_schedule = {
     # CRM inbox retention (90 days).
     "purge-old-notifications-daily": {
         "task": "app.tasks.notifications.purge_notifications_task",
-        "schedule": 86400.0,
+        "schedule": _NIGHTLY,
         "options": {"queue": "notifications"},
     },
     # Candidate data retention (CANDIDATE_DATA_RETENTION_DAYS, ~6 months).
     "purge-expired-candidate-data-daily": {
         "task": "app.tasks.retention.purge_expired_candidate_data_task",
-        "schedule": 86400.0,
+        "schedule": _NIGHTLY,
         "options": {"queue": "default"},
     },
 }

@@ -302,7 +302,7 @@ The root `docker-compose.yml` provides production-grade orchestration:
 - **`worker-notifications`**: Dedicated container for `notifications` queue (concurrency: 2).
 - **`worker-exports`**: Dedicated container for `exports` queue (concurrency: 2).
 - **`worker-default`**: Dedicated container for `default` queue (concurrency: 1).
-- **`celery-beat`**: Celery Beat scheduler executing periodic jobs (outbox recovery scan every 30s).
+- **`celery-beat`**: Celery Beat scheduler executing periodic jobs (outbox recovery scan every 30s, interrupted analyses marked failed every 5 min, nightly retention at 22:00 UTC).
 - **`flower`**: Real-time Celery task monitoring dashboard on port `5555`.
 - **Shared Volume (`uploads-data`)**: Mounted at `/app/uploads` across `api`, `worker-ai`, `worker-batch`, and `worker-exports`.
 

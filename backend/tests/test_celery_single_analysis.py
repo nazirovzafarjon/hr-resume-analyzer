@@ -1,11 +1,13 @@
 """Tests for Celery single application AI analysis task."""
 
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 
 from app.models.application import AnalysisStatus, Application
 from app.schemas.application_analysis import ApplicationAnalysis
 from app.services.ai.errors import AIServiceError
-from app.tasks.ai_analysis import analyze_single_application_task
+from app.tasks.ai_analysis import analyze_single_application_task, fail_stale_analyses_task
+from tests.helpers import set_application_fields
 
 SAMPLE_RESULT = {
     "match_percentage": 91.0,
@@ -128,3 +130,23 @@ def test_celery_single_analysis_failure_handling(client, sample_application, db_
     app = db_session.get(Application, sample_application["id"])
     assert app.analysis_status == AnalysisStatus.FAILED
     assert "Unprocessable" in app.analysis_error
+
+
+def test_interrupted_analyses_become_failed_and_running_ones_stay(
+    client, application_factory, sample_job, db_session
+):
+    """A run cut off by a killed worker must not stay "analyzing" forever."""
+    now = datetime.now(timezone.utc)
+    stale, running = (application_factory(sample_job["id"])["id"] for _ in range(2))
+    set_application_fields(
+        stale, analysis_status=AnalysisStatus.ANALYZING, analysis_started_at=now - timedelta(minutes=11)
+    )
+    set_application_fields(
+        running, analysis_status=AnalysisStatus.ANALYZING, analysis_started_at=now - timedelta(minutes=9)
+    )
+
+    assert fail_stale_analyses_task.run() == {"failed": 1}
+
+    assert db_session.get(Application, stale).analysis_status == AnalysisStatus.FAILED
+    assert db_session.get(Application, stale).analysis_error
+    assert db_session.get(Application, running).analysis_status == AnalysisStatus.ANALYZING
