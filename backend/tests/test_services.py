@@ -7,7 +7,7 @@
 import pytest
 
 from app.models.application import HiringStatus
-from app.services.job import increment_leads_count, job_analytics
+from app.services.job import job_analytics
 from app.services.ai.heuristic import (
     _extract_skills,
     analyze_resume,
@@ -105,28 +105,6 @@ class TestScoreCandidate:
 
 
 # ---------------------------------------------------------------------------
-# job service: increment_leads_count
-# ---------------------------------------------------------------------------
-
-
-class TestIncrementLeadsCount:
-    def test_increments_leads_count(self, db_session):
-        from app.crud import user as user_crud
-        from app.crud.job import create_job
-        from app.schemas.job import JobCreate
-        from app.schemas.user import UserCreate
-        from tests.payloads import JOB_PAYLOAD
-
-        owner = user_crud.create_user(
-            db_session, UserCreate(email="owner@example.com", full_name="Owner", password="PassPass123")
-        )
-        job = create_job(db_session, owner_id=owner.id, payload=JobCreate(**JOB_PAYLOAD))
-        increment_leads_count(db_session, job.id)
-        assert increment_leads_count(db_session, job.id).leads_count == 2
-
-    def test_missing_job_returns_none(self, db_session):
-        assert increment_leads_count(db_session, 999999) is None
-# ---------------------------------------------------------------------------
 # job service: job_analytics
 # ---------------------------------------------------------------------------
 
@@ -182,6 +160,7 @@ class TestJobAnalytics:
 
         assert result["total_jobs"] == 2  # only owner 1's jobs
         assert result["total_candidates"] == 3
+        assert result["total_leads"] == 3  # counted with each application
         breakdown = {row["category"]: row for row in result["breakdown"]}
         assert breakdown["Acme"] == {"category": "Acme", "jobs": 2, "candidates": 3}
 # ---------------------------------------------------------------------------

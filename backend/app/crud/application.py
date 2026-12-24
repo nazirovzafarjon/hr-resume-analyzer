@@ -15,6 +15,7 @@ from app.models.application import (
     InterviewStatus,
     Application,
 )
+from app.models.application_form import ApplicationResponse
 from app.models.application_status_history import ApplicationStatusHistory
 from app.schemas.application import ApplicationCreate, ApplicationUpdate
 
@@ -62,8 +63,12 @@ def create_application(
     candidate_account_id: int | None = None,
     *,
     notify_owner: bool = False,
+    responses: list[dict] | None = None,
 ) -> Application:
     """Create and return a new application for a job.
+
+    The application, its form answers (``responses``) and the job's lead count
+    are saved in one commit: all of them or none.
 
     ``candidate_account_id`` links it to the Candidate Portal account that
     submitted it while signed in. ``notify_owner`` tells the job's HR owner on
@@ -84,6 +89,12 @@ def create_application(
         owner_event = notifier.queue_new_application(db, application)
         # The owner's in-app notification commits together with the application.
         notifications.stage_application_received(db, application)
+    if responses is not None:
+        db.add(ApplicationResponse(application_id=application.id, responses=responses))
+    # Counted in SQL, so applications arriving together are all counted.
+    db.query(Job).filter(Job.id == job_id).update(
+        {Job.leads_count: Job.leads_count + 1}, synchronize_session=False
+    )
     db.commit()
     db.refresh(application)
     _publish_notification(db, candidate_event, owner_event)

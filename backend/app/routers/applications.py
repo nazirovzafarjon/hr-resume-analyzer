@@ -127,11 +127,8 @@ def create_application(
     audit_ctx: AuditContext = Depends(get_audit_context),
 ) -> Application:
     """Record a new application by hand and bump the job's lead count."""
-    from app.services import job as job_service
-
     job = _get_owned_job(db, job_id, scope)
     application = application_crud.create_application(db, job.id, payload.to_create())
-    job_service.increment_leads_count(db, job.id)
     audit.record(
         db,
         AuditAction.CREATE_APPLICATION,

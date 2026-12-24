@@ -41,11 +41,9 @@ from app.core.file_storage import StorageError, StoredFileNotFoundError, get_fil
 from app.core.redis import get_redis_client
 from app.core.security import create_cv_draft_token, decode_cv_draft_token
 from app.crud import application as application_crud
-from app.crud import application_response as application_response_crud
 from app.models.application import SOURCE_HR_UPLOAD, Application
 from app.models.job import Job
 from app.schemas.application import ApplicationCreate
-from app.services import job as job_service
 
 logger = logging.getLogger(__name__)
 
@@ -395,11 +393,9 @@ def confirm_draft(
             ApplicationCreate(
                 name=fields.name, email=fields.email, resume_path=resume_path, source=SOURCE_HR_UPLOAD
             ),
+            responses=_answers(fields, resume_path),
         )
     except Exception:
         storage.discard(resume_path)
         raise
-    application_response_crud.create_response(db, application.id, _answers(fields, resume_path))
-    job_service.increment_leads_count(db, job.id)
-    db.refresh(application)
     return application
