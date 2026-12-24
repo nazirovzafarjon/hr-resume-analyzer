@@ -25,7 +25,6 @@ Internet (HTTPS 443 / HTTP 80)
                           - worker-ai (2 concurrency)
                           - worker-batch (4 concurrency)
                           - worker-notifications (2 concurrency)
-                          - worker-exports (2 concurrency)
                           - worker-default (1 concurrency)
                           - celery-beat (outbox recovery scanner)
 ```
@@ -133,7 +132,7 @@ Commands (run in the `api` container, e.g.
 (no status change, no interview) for `CANDIDATE_DATA_RETENTION_DAYS` (default
 183, about 6 months) whose candidate was not hired, with their answers,
 interviews and files; candidate accounts with no application left that have
-not signed in for as long; export files after a day; and CV files that no
+not signed in for as long; and CV files that no
 application references any more (after a deleted job or HR account). The
 audit log records only the counts (`RETENTION_PURGE`). Backups keep deleted
 data until they rotate out.

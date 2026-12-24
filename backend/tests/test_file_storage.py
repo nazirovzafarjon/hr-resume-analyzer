@@ -7,7 +7,6 @@ ciphertext while the owner still downloads (and the AI reads) the original.
 from __future__ import annotations
 
 import base64
-import io
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -450,24 +449,3 @@ def test_without_redis_only_local_storage_confirms(monkeypatch, s3):
     with pytest.raises(cv_upload.CVUploadError) as error:
         cv_upload._claim_draft("b.pdf")
     assert error.value.status_code == 503
-
-
-def test_export_files_are_stored_by_name_only(encrypted, monkeypatch):
-    from app.tasks import exports
-
-    class Service:
-        def __init__(self, *args) -> None:
-            pass
-
-        def export(self, **kwargs):
-            return io.BytesIO(b"report"), "applications_report.xlsx", 1
-
-    monkeypatch.setattr(exports, "ExportService", Service)
-    result = exports.generate_export_task.run(
-        resource="applications", filters=None, columns=None, format="xlsx",
-        output_filename="../../etc/evil.xlsx",
-    )
-    assert result["status"] == "completed"
-    assert result["filename"] == "evil.xlsx"
-    assert encrypted.load("exports/evil.xlsx") == b"report"
-    assert not (Path(settings.UPLOAD_DIR).parent / "etc").exists()

@@ -615,6 +615,18 @@ class TestDecompressionCaps:
         assert time.monotonic() - started < 30
 
 
+@pytest.mark.parametrize(
+    ("text", "encoding"),
+    [
+        ("Опыт работы: Python, 3 года", "cp1251"),
+        ("Résumé of José Núñez", "cp1252"),
+        ("Тажриба: O‘zbekiston", "utf-8"),
+    ],
+)
+def test_plain_text_cvs_in_legacy_encodings(text, encoding):
+    assert resume_text._decode_text_file(text.encode(encoding)) == text
+
+
 def test_docx_runs_tabs_and_paragraphs():
     body = (
         b'<w:p w:rsidR="1"><w:pPr><w:tabs><w:tab w:val="left"/></w:tabs></w:pPr>'

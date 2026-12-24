@@ -93,21 +93,21 @@ check() {
   ready=$(compose exec -T api curl -s http://localhost:8000/health/readiness || true)
   case "$ready" in *'"status":"ready"'*) ok "API ready (database, broker, storage)";; *) bad "API readiness: $ready";; esac
   pongs=$(compose exec -T worker-default celery -A app.core.celery_app inspect ping -t 5 2>/dev/null | grep -c pong || true)
-  [ "${pongs:-0}" -ge 5 ] && ok "$pongs Celery workers answer ping" || bad "only ${pongs:-0} Celery workers answer ping (want 5)"
+  [ "${pongs:-0}" -ge 4 ] && ok "$pongs Celery workers answer ping" || bad "only ${pongs:-0} Celery workers answer ping (want 4)"
   compose logs celery-beat 2>/dev/null | grep -q "beat: Starting" && ok "celery beat running" || bad "celery beat not started"
   compose exec -T api sh -c 'test "$DEBUG" = false && test ${#SECRET_KEY} -ge 32' \
     && ok "API runs with DEBUG=false and a strong SECRET_KEY" || bad "API environment is not production-safe"
   compose exec -T worker-notifications sh -c 'test -n "$EMAIL_FROM" && test "$FRONTEND_BASE_URL" = "https://'"$APP"'"' \
     && ok "notifications worker gets EMAIL_FROM and the public FRONTEND_BASE_URL" || bad "notifications worker misses email settings"
   prom() { compose exec -T prometheus wget -qO- "http://localhost:9090$1" 2>/dev/null || true; }
-  # The API, the five workers and node-exporter; a worker's first scrape can take 15s.
+  # The API, the four workers and node-exporter; a worker's first scrape can take 15s.
   up=0
   for _ in $(seq 1 15); do
     up=$(prom /api/v1/targets | grep -o '"health":"up"' | wc -l | tr -d ' ')
-    [ "$up" -ge 7 ] && break
+    [ "$up" -ge 6 ] && break
     sleep 2
   done
-  [ "$up" -ge 7 ] && ok "prometheus scrapes the API, 5 workers and node-exporter" || bad "prometheus: $up healthy targets (want 7)"
+  [ "$up" -ge 6 ] && ok "prometheus scrapes the API, 4 workers and node-exporter" || bad "prometheus: $up healthy targets (want 6)"
   rules=$(prom /api/v1/rules | grep -o '"type":"alerting"' | wc -l | tr -d ' ')
   [ "$rules" -ge 11 ] && ok "prometheus loaded $rules alert rules" || bad "prometheus loaded $rules alert rules (want 11)"
   # Beat queues the outbox scan every 30s: its runs must show up as task metrics.

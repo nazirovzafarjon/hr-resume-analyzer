@@ -61,45 +61,18 @@ def get_batch(db: Session, batch_id: int, owner_id: int | None) -> AnalysisBatch
     )
 
 
-def get_batch_by_id(db: Session, batch_id: int) -> AnalysisBatch | None:
-    """Return the batch by ID without ownership check (for internal use)."""
-    return db.get(AnalysisBatch, batch_id)
-
-
 def update_batch(
     db: Session,
     batch: AnalysisBatch,
     *,
-    status: AnalysisBatchStatus | None = None,
-    current_index: int | None = None,
-    successful_count: int | None = None,
-    failed_count: int | None = None,
-    skipped_count: int | None = None,
-    current_application_id: int | None = None,
+    status: AnalysisBatchStatus,
     finished_at: bool = False,
 ) -> AnalysisBatch:
-    """Update batch fields and return the refreshed instance."""
+    """Set the batch's status and return the refreshed instance."""
     finishing = status in FINAL_STATUSES and batch.status not in FINAL_STATUSES
-    update_data: dict[str, object] = {}
-    if status is not None:
-        update_data["status"] = status
-    if current_index is not None:
-        update_data["current_index"] = current_index
-    if successful_count is not None:
-        update_data["successful_count"] = successful_count
-    if failed_count is not None:
-        update_data["failed_count"] = failed_count
-    if skipped_count is not None:
-        update_data["skipped_count"] = skipped_count
-    if current_application_id is not None:
-        update_data["current_application_id"] = current_application_id
+    batch.status = status
     if finished_at:
-        from datetime import datetime, timezone
-
-        update_data["finished_at"] = datetime.now(timezone.utc)
-
-    for field, value in update_data.items():
-        setattr(batch, field, value)
+        batch.finished_at = datetime.now(timezone.utc)
 
     db.commit()
     if finishing:
@@ -134,21 +107,6 @@ def cancel_batch(db: Session, batch: AnalysisBatch) -> AnalysisBatch:
 def get_batch_item(db: Session, item_id: int) -> AnalysisBatchItem | None:
     """Retrieve an AnalysisBatchItem by primary key."""
     return db.get(AnalysisBatchItem, item_id)
-
-
-def get_batch_item_by_application(
-    db: Session, batch_id: int, application_id: int
-) -> AnalysisBatchItem | None:
-    """Retrieve an AnalysisBatchItem by (batch_id, application_id)."""
-    return (
-        db.execute(
-            select(AnalysisBatchItem).filter(
-                AnalysisBatchItem.batch_id == batch_id,
-                AnalysisBatchItem.application_id == application_id,
-            )
-        )
-        .scalar_one_or_none()
-    )
 
 
 def update_batch_item(

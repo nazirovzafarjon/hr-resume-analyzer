@@ -121,7 +121,7 @@ services:
       api: { condition: service_healthy }
     environment:
       <<: *backend-env
-    command: ["celery", "-A", "app.core.celery_app", "worker", "-Q", "ai_analysis,batch_analysis,notifications,exports,default", "-c", "2", "-l", "info"]
+    command: ["celery", "-A", "app.core.celery_app", "worker", "-Q", "ai_analysis,batch_analysis,notifications,default", "-c", "2", "-l", "info"]
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10"]
       interval: 10s

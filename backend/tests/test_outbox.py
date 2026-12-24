@@ -3,7 +3,9 @@
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
-from app.models.outbox import OutboxStatus
+from sqlalchemy import select
+
+from app.models.outbox import OutboxEvent, OutboxStatus
 from app.services.outbox import (
     process_pending_outbox_events,
     publish_outbox_event,
@@ -155,3 +157,25 @@ def test_errors_of_the_task_itself_still_reach_the_caller(db_session):
                 event_type="analyze_single_application",
                 payload={"application_id": 1, "force": False, "actor_id": 42},
             )
+
+
+def test_old_finished_events_are_purged_and_pending_ones_kept(db_session):
+    from app.tasks.outbox import purge_outbox_task
+
+    old = datetime.now(timezone.utc) - timedelta(days=31)
+    kept = []
+    for status, created_at, keep in (
+        (OutboxStatus.PUBLISHED, old, False),
+        (OutboxStatus.FAILED, old, False),
+        (OutboxStatus.PENDING, old, True),
+        (OutboxStatus.PUBLISHED, datetime.now(timezone.utc), True),
+    ):
+        event = record_outbox_event(db_session, "send_email", {})
+        event.status, event.created_at = status, created_at
+        db_session.flush()
+        if keep:
+            kept.append(event.id)
+    db_session.commit()
+
+    assert purge_outbox_task.run() == {"deleted": 2}
+    assert sorted(db_session.scalars(select(OutboxEvent.id))) == kept

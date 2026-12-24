@@ -24,7 +24,7 @@ def test_celery_app_initialization():
 
     # Queues
     queue_names = {q.name for q in conf.task_queues}
-    expected_queues = {"default", "ai_analysis", "batch_analysis", "notifications", "exports"}
+    expected_queues = {"default", "ai_analysis", "batch_analysis", "notifications"}
     assert expected_queues.issubset(queue_names)
 
     # Routes
@@ -32,13 +32,12 @@ def test_celery_app_initialization():
     assert conf.task_routes["app.tasks.ai_analysis.analyze_batch_item_task"]["queue"] == "batch_analysis"
     assert conf.task_routes["app.tasks.ai_analysis.dispatch_batch_analysis_task"]["queue"] == "batch_analysis"
     assert conf.task_routes["app.tasks.notifications.*"]["queue"] == "notifications"
-    assert conf.task_routes["app.tasks.exports.*"]["queue"] == "exports"
 
 
 def test_nightly_jobs_run_at_a_clock_time():
     """An interval would restart with every deploy and might never elapse."""
     schedule = celery_app.conf.beat_schedule
-    for name in ("purge-old-notifications-daily", "purge-expired-candidate-data-daily"):
+    for name in ("purge-old-notifications-daily", "purge-old-outbox-events-daily", "purge-expired-candidate-data-daily"):
         assert isinstance(schedule[name]["schedule"], crontab), name
 
 

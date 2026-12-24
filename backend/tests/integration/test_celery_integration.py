@@ -4,7 +4,7 @@ Unlike unit tests running with task_always_eager=True, these integration tests
 execute against a real Redis instance to verify:
 1. Redis broker connectivity and ping.
 2. Celery configuration and broker health check.
-3. Queue routing rules (ai_analysis, batch_analysis, notifications, exports, default).
+3. Queue routing rules (ai_analysis, batch_analysis, notifications, default).
 4. Task submission, real queue delivery, and result persistence in Redis.
 5. Task failure handling and error state recording.
 6. Transactional Outbox atomic dispatch and recovery.
@@ -50,7 +50,7 @@ class TestCeleryRedisIntegration:
     def test_queue_routing_configuration(self):
         """Verify queue definitions and routing rules are properly configured."""
         queue_names = {q.name for q in CELERY_QUEUES}
-        expected_queues = {"default", "ai_analysis", "batch_analysis", "notifications", "exports"}
+        expected_queues = {"default", "ai_analysis", "batch_analysis", "notifications"}
         assert expected_queues.issubset(queue_names), f"Missing queues: {expected_queues - queue_names}"
 
         assert (
@@ -62,7 +62,6 @@ class TestCeleryRedisIntegration:
             == "batch_analysis"
         )
         assert CELERY_ROUTES["app.tasks.notifications.*"]["queue"] == "notifications"
-        assert CELERY_ROUTES["app.tasks.exports.*"]["queue"] == "exports"
         assert CELERY_ROUTES["app.tasks.outbox.*"]["queue"] == "default"
 
     @pytest.mark.skipif(not is_redis_available(), reason="Redis broker is not reachable")

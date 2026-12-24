@@ -2,12 +2,12 @@
 
 This module initializes and configures the Celery application instance used across
 the YolLab platform for asynchronous background workloads (AI resume
-evaluations, batch processing, transactional notifications, and exports).
+evaluations, batch processing and transactional notifications).
 
 Key Architecture and Design Decisions:
 1. Separation of Queues:
    Workloads are routed to dedicated queues (ai_analysis, batch_analysis, notifications,
-   exports, default) to prevent fast, lightweight tasks (e.g., transactional emails)
+   default) to prevent fast, lightweight tasks (e.g., transactional emails)
    from being starved by long-running LLM inferences.
 2. Reliability & Acknowledgments:
    - task_acks_late = True: Tasks are acknowledged ONLY AFTER successful completion.
@@ -45,7 +45,6 @@ CELERY_QUEUES: tuple[Queue, ...] = (
     Queue("ai_analysis", routing_key="ai.#"),
     Queue("batch_analysis", routing_key="batch.#"),
     Queue("notifications", routing_key="notify.#"),
-    Queue("exports", routing_key="export.#"),
 )
 
 # Route tasks to their designated queues based on module or task name
@@ -68,11 +67,6 @@ CELERY_ROUTES: dict[str, dict[str, str]] = {
     "app.tasks.notifications.*": {
         "queue": "notifications",
         "routing_key": "notify.#",
-    },
-    # Document exports (Excel, PDF, Word)
-    "app.tasks.exports.*": {
-        "queue": "exports",
-        "routing_key": "export.#",
     },
     # Transactional Outbox recovery scanner
     "app.tasks.outbox.*": {
@@ -115,7 +109,6 @@ celery_app.conf.update(
 celery_app.autodiscover_tasks([
     "app.tasks.ai_analysis",
     "app.tasks.notifications",
-    "app.tasks.exports",
     "app.tasks.outbox",
     "app.tasks.retention",
 ])
@@ -162,6 +155,12 @@ celery_app.conf.beat_schedule = {
         "task": "app.tasks.notifications.purge_notifications_task",
         "schedule": _NIGHTLY,
         "options": {"queue": "notifications"},
+    },
+    # Published outbox events (30 days).
+    "purge-old-outbox-events-daily": {
+        "task": "app.tasks.outbox.purge_outbox_task",
+        "schedule": _NIGHTLY,
+        "options": {"queue": "default"},
     },
     # Candidate data retention (CANDIDATE_DATA_RETENTION_DAYS, ~6 months).
     "purge-expired-candidate-data-daily": {

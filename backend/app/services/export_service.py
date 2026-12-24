@@ -25,7 +25,7 @@ from reportlab.platypus import Image, SimpleDocTemplate, Table, TableStyle, Para
 from sqlalchemy import select, or_
 from sqlalchemy.orm import Session, contains_eager
 
-from app.crud.query_utils import owner_filter, contains_pattern, escape_like
+from app.crud.query_utils import owner_filter, contains_pattern
 from app.models.application import Application, ApplicationStatus, AnalysisStatus, HiringStatus, InterviewStatus as AppInterviewStatus
 from app.models.interview import Interview, InterviewStatus
 from app.models.job import Job
@@ -299,7 +299,7 @@ class ExportService:
 
         # Apply search filter (name or email)
         if filters.search:
-            search_pattern = contains_pattern(escape_like(filters.search))
+            search_pattern = contains_pattern(filters.search)
             stmt = stmt.where(
                 or_(
                     Application.name.ilike(search_pattern),
@@ -365,7 +365,7 @@ class ExportService:
 
         # Apply search filter (candidate name or interviewer)
         if filters.search:
-            search_pattern = contains_pattern(escape_like(filters.search))
+            search_pattern = contains_pattern(filters.search)
             stmt = stmt.where(
                 or_(
                     Application.name.ilike(search_pattern),

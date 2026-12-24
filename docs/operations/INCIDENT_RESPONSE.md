@@ -110,7 +110,7 @@ docker compose -f docker-compose.prod.yml exec redis redis-cli ping
 docker compose -f docker-compose.prod.yml restart redis
 
 # 3. Restart Celery workers so connections re-establish cleanly
-docker compose -f docker-compose.prod.yml restart worker-ai worker-batch worker-notifications worker-exports worker-default
+docker compose -f docker-compose.prod.yml restart worker-ai worker-batch worker-notifications worker-default
 ```
 
 ### Verification Steps
@@ -147,7 +147,7 @@ docker compose -f docker-compose.prod.yml exec postgres psql -U postgres -d resu
 docker compose -f docker-compose.prod.yml restart celery-beat
 
 # 2. Restart workers with graceful timeout (60s)
-docker compose -f docker-compose.prod.yml restart worker-ai worker-batch worker-notifications worker-exports worker-default
+docker compose -f docker-compose.prod.yml restart worker-ai worker-batch worker-notifications worker-default
 
 # 3. Trigger manual outbox recovery sweep
 docker compose -f docker-compose.prod.yml exec api python -c \

@@ -14,7 +14,7 @@ from celery import Task
 
 from app.core.celery_app import celery_app
 from app.core.database import SessionLocal
-from app.services.outbox import process_pending_outbox_events
+from app.services.outbox import process_pending_outbox_events, purge_old
 
 logger = logging.getLogger(__name__)
 
@@ -35,3 +35,10 @@ def process_outbox_recovery_task(self: Task, limit: int = 50) -> dict[str, Any]:
             "status": "success",
             "recovered_count": recovered,
         }
+
+
+@celery_app.task(name="app.tasks.outbox.purge_outbox_task")
+def purge_outbox_task() -> dict[str, Any]:
+    """Delete finished outbox events past their retention (Celery beat, daily)."""
+    with SessionLocal() as db:
+        return {"deleted": purge_old(db)}

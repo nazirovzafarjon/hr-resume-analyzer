@@ -42,7 +42,6 @@ graph TB
         QueueAI["Queue: ai_analysis"]
         QueueBatch["Queue: batch_analysis"]
         QueueNotify["Queue: notifications"]
-        QueueExport["Queue: exports"]
         QueueDefault["Queue: default"]
     end
 
@@ -50,7 +49,6 @@ graph TB
         WorkerAI["AI Worker (c=2)<br/>analyze_single_application_task"]
         WorkerBatch["Batch Worker (c=4)<br/>analyze_batch_item_task<br/>dispatch_batch_analysis_task"]
         WorkerNotify["Notifications Worker (c=2)<br/>send_email_task"]
-        WorkerExport["Exports Worker (c=2)<br/>generate_export_task"]
         WorkerDefault["Default Worker (c=1)<br/>General Housekeeping"]
     end
 
@@ -72,12 +70,10 @@ graph TB
     OutboxWriter -->|Publish Event| QueueAI
     OutboxWriter -->|Publish Event| QueueBatch
     OutboxWriter -->|Publish Event| QueueNotify
-    OutboxWriter -->|Publish Event| QueueExport
 
     QueueAI --> WorkerAI
     QueueBatch --> WorkerBatch
     QueueNotify --> WorkerNotify
-    QueueExport --> WorkerExport
     QueueDefault --> WorkerDefault
 
     WorkerAI -->|Decrypt API Keys & Read Resumes| Database
@@ -89,7 +85,6 @@ graph TB
     WorkerBatch -->|Update Item Status| BatchItems
 
     WorkerNotify -->|Send Transactional Emails| ResendAPI
-    WorkerExport -->|Write Generated PDF/XLSX/DOCX| SharedStorage
     WorkerAI -->|Read Resume Files| SharedStorage
 ```
 
@@ -104,7 +99,6 @@ Tasks are strictly partitioned into dedicated Kombu queues to prevent noisy-neig
 | `ai_analysis` | `ai.#` | `app.tasks.ai_analysis.analyze_single_application_task` | 2 processes | Executes single-resume AI scoring. Limited concurrency respects provider rate limits. |
 | `batch_analysis` | `batch.#` | `app.tasks.ai_analysis.analyze_batch_item_task`, `dispatch_batch_analysis_task` | 4 processes | High-throughput batch processing for bulk candidate evaluations (up to 1,000 items). |
 | `notifications` | `notify.#` | `app.tasks.notifications.send_email_task` | 2 processes | Transactional email delivery via Resend (verification codes, password reset). Completely isolated so notifications are never delayed by LLM queues. |
-| `exports` | `export.#` | `app.tasks.exports.generate_export_task` | 2 processes | Generates Excel, PDF, and Word export files and persists them to shared volume. |
 | `default` | `default.#` | Unrouted tasks, outbox maintenance, periodic cleanup | 1 process | Fallback queue for general asynchronous tasks. |
 
 ---
@@ -145,20 +139,11 @@ Tasks are strictly partitioned into dedicated Kombu queues to prevent noisy-neig
    - **Item State Tracking**: Detailed item row in `analysis_batch_items` records `started_at`, `completed_at`, `celery_task_id`, and exact error messages on failure.
    - **Batch Completion**: The last item to finish automatically transitions the parent batch to `status="completed"` and records `finished_at`.
 
-#### C. Document Export Generation Workflow
-1. **Trigger**: Recruiter requests filtered table export (`POST /api/exports`).
-2. **Dispatch**: API dispatches `generate_export_task` to the `exports` queue with resource name, column definitions, and format (`pdf`, `xlsx`, `docx`).
-3. **Execution**:
-   - `worker-exports` opens a DB session and applies recruiter data scoping.
-   - Invokes `ExportService.export()` to stream records from PostgreSQL and compile document binary.
-   - Writes generated document to `/app/uploads/exports/{filename}` in the shared volume.
-   - Returns structured metadata (`status="completed"`, `filename`, `file_size`, `record_count`).
-
-#### D. Transactional Email Dispatch Workflow
+#### C. Transactional Email Dispatch Workflow
 1. **Trigger**: User registers or requests verification code resend (`POST /api/auth/resend-verification-code`).
-2. **Dispatch**: Task `send_email_task` is dispatched to the `notifications` queue.
+2. **Dispatch**: The API sends it itself after the response (FastAPI background task), so a Redis outage does not block sign-up. Candidate emails (`send_candidate_notification_task`) go through the outbox and the `notifications` queue.
 3. **Delivery**:
-   - `worker-notifications` calls Resend REST API via `httpx`.
+   - The sender calls Resend REST API via `httpx`.
    - Permanent rejections (e.g., sandbox 403, bad email format) fail fast without retrying.
    - Transient errors (HTTP 429, 500, 502, 503, 504) trigger Celery exponential backoff retries (countdown 5s, 10s, 20s up to 3 attempts).
 
@@ -171,7 +156,6 @@ Tasks are strictly partitioned into dedicated Kombu queues to prevent noisy-neig
 | `worker-ai` | `ai_analysis` | 2 processes | 512 MB – 1 GB | Kept low to avoid exceeding per-minute rate limits (RPM/TPM) of third-party AI provider tiers. |
 | `worker-batch` | `batch_analysis` | 4 processes | 1 GB – 2 GB | High throughput for processing 1,000 resumes. Scale out horizontally with additional nodes if batch volume increases. |
 | `worker-notifications` | `notifications` | 2 processes | 256 MB – 512 MB | Fast I/O workers. Processes hundreds of emails per minute with low CPU overhead. |
-| `worker-exports` | `exports` | 2 processes | 1 GB – 2 GB | High memory headroom for generating large PDFs and Excel workbooks with ReportLab and OpenPyXL. |
 | `worker-default` | `default` | 1 process | 256 MB | Single-process housekeeping worker. |
 
 ---
@@ -281,10 +265,7 @@ celery -A app.core.celery_app worker -Q batch_analysis -c 4 -l info -n worker_ba
 # 3. Notifications Worker
 celery -A app.core.celery_app worker -Q notifications -c 2 -l info -n worker_notifications@%h
 
-# 4. Exports Worker
-celery -A app.core.celery_app worker -Q exports -c 2 -l info -n worker_exports@%h
-
-# 5. Default Queue Worker
+# 4. Default Queue Worker
 celery -A app.core.celery_app worker -Q default -c 1 -l info -n worker_default@%h
 ```
 
@@ -300,11 +281,10 @@ The root `docker-compose.yml` provides production-grade orchestration:
 - **`worker-ai`**: Dedicated container for `ai_analysis` queue (concurrency: 2).
 - **`worker-batch`**: Dedicated container for `batch_analysis` queue (concurrency: 4).
 - **`worker-notifications`**: Dedicated container for `notifications` queue (concurrency: 2).
-- **`worker-exports`**: Dedicated container for `exports` queue (concurrency: 2).
 - **`worker-default`**: Dedicated container for `default` queue (concurrency: 1).
 - **`celery-beat`**: Celery Beat scheduler executing periodic jobs (outbox recovery scan every 30s, interrupted analyses marked failed every 5 min, nightly retention at 22:00 UTC).
 - **`flower`**: Real-time Celery task monitoring dashboard on port `5555`.
-- **Shared Volume (`uploads-data`)**: Mounted at `/app/uploads` across `api`, `worker-ai`, `worker-batch`, and `worker-exports`.
+- **Shared Volume (`uploads-data`)**: Mounted at `/app/uploads` across `api`, `worker-ai`, `worker-batch`, and `worker-default`.
 
 ---
 
