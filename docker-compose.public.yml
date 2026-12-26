@@ -109,7 +109,7 @@ services:
   # ngrok agent: HTTPS on the account's dev domain -> edge:80.
   # Traffic inspector: http://localhost:4040
   ngrok:
-    image: ngrok/ngrok:3.39.16-alpine
+    image: ngrok/ngrok:3.39.17-alpine
     container_name: resume-analyzer-ngrok
     restart: unless-stopped
     depends_on:
