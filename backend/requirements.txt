@@ -261,13 +261,13 @@ billiard==4.3.2 \
     --hash=sha256:37735a7b4117aafa73532b3b493db4c02fb85c0e69d5f3447f113fd30ff27872 \
     --hash=sha256:9eb83c99b1cf7acb1fed86c1dfd477157000a1a2c0108005c1e5837b55d2acba
     # via celery
-boto3==1.45.5 \
-    --hash=sha256:2c409a88c1da3402fbd6d0db87dc4bd77d0815b4ae95f9dc8a79cd7164900b82 \
-    --hash=sha256:f1f254d8a83fcc177244188361172ebfc33a6de4b033523b9a233f8f73a722b8
+boto3==1.45.7 \
+    --hash=sha256:b9d0a13ee218f57a56d29d179af3d1f32b44ee60780cab62594648bb99a881eb \
+    --hash=sha256:dca529420c690925ab33b4ff2e1e73902800ffd2dc97a2306f9c00685d14b2cd
     # via -r requirements.in
-botocore==1.45.6 \
-    --hash=sha256:60cb9947081ac55aff1c9a8de6adfb5e54a3684d927719c76ced6a3112d9c846 \
-    --hash=sha256:9f5d6e7e005b4823eecaf7473332bcf6807c7894f76a69d5c022719c21d7718d
+botocore==1.45.8 \
+    --hash=sha256:5f17347946d1d13293c2ffba1b8c3ea614adf7a1e55f15190db1325527f05464 \
+    --hash=sha256:af24fc2f48b7219ebf327d277c0f1be9bced28151f8a3635e98a5c3c8f4f48b6
     # via
     #   boto3
     #   s3transfer
